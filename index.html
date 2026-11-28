@@ -2350,12 +2350,17 @@ function rpAutoFloors(R,want){
  const zs=[];R.tracks.forEach(t=>t.points.forEach(p=>zs.push(p[3])));if(!zs.length)return[{z0:-1e9,z1:1e9}];
  let zmin=Infinity,zmax=-Infinity;for(const z of zs){if(z<zmin)zmin=z;if(z>zmax)zmax=z}const lo=Math.floor(zmin),hi=Math.ceil(zmax),bins=new Array(Math.max(1,Math.round((hi-lo)/0.5))+1).fill(0);
  zs.forEach(z=>bins[Math.round((z-lo)/0.5)]++);
- const find=frac=>{const min=zs.length*frac,pk=[];bins.forEach((c,i)=>{if(c>=min&&c>=(bins[i-1]||0)&&c>=(bins[i+1]||0)){const z=lo+i*0.5;if(!pk.length||z-pk[pk.length-1].z>=2.5)pk.push({z,c});else if(c>pk[pk.length-1].c)pk[pk.length-1]={z,c}}});return pk};
+ // the busiest heights first, each at least 2.5 m from a busier one (so a stair landing between two floors can't join them)
+ const find=frac=>{const min=zs.length*frac,loc=[];bins.forEach((c,i)=>{if(c>=min&&c>=(bins[i-1]||0)&&c>=(bins[i+1]||0))loc.push({z:lo+i*0.5,c,i})});loc.sort((a,b)=>b.c-a.c);const pk=[];for(const p of loc)if(pk.every(q=>Math.abs(q.z-p.z)>=2.5))pk.push(p);return pk.sort((a,b)=>a.z-b.z)};
  let peaks=find(0.03);
  if(want&&peaks.length<want){const more=find(0.004);if(more.length>peaks.length)peaks=[...more].sort((a,b)=>b.c-a.c).slice(0,want).sort((a,b)=>a.z-b.z)}
  if(!peaks.length)return[{z0:-1e9,z1:1e9}];
- return peaks.map((p,i)=>({z0:i?(peaks[i-1].z+p.z)/2:-1e9,z1:i<peaks.length-1?(p.z+peaks[i+1].z)/2:1e9,z:p.z}));
+ const cuts=peaks.slice(1).map((p,i)=>rpCut(bins,lo,peaks[i].z,p.z));
+ return peaks.map((p,i)=>({z0:i?cuts[i-1]:-1e9,z1:i<peaks.length-1?cuts[i]:1e9,z:p.z,n:p.c}));
 }
+// two floors split at the height between them where the fewest players stand (bins of 0.5 m from lo)
+function rpCut(bins,lo,za,zb){const a=Math.round((za-lo)/0.5),b=Math.round((zb-lo)/0.5);let bi=-1,bc=Infinity;for(let i=a+1;i<b;i++){const c=(bins[i]||0)+0.5*((bins[i-1]||0)+(bins[i+1]||0));if(c<bc||(c===bc&&Math.abs(i-(a+b)/2)<Math.abs(bi-(a+b)/2))){bc=c;bi=i}}return bi<0?(za+zb)/2:lo+bi*0.5}
+function rpZBins(R){let lo=Infinity,hi=-Infinity;R.tracks.forEach(t=>t.points.forEach(p=>{if(p[3]<lo)lo=p[3];if(p[3]>hi)hi=p[3]}));if(lo>hi)return{bins:[0],lo:0};lo=Math.floor(lo);const bins=new Array(Math.max(1,Math.round((Math.ceil(hi)-lo)/0.5))+1).fill(0);R.tracks.forEach(t=>t.points.forEach(p=>bins[Math.round((p[3]-lo)/0.5)]++));return{bins,lo}}
 // ---- the map setup for a round: floor plans (blueprints) with how they line up, or plain positions
 function rpMapSetup(R){
  const map=mapCanon(R.map),cfg=siteSet?.replay_maps?.[map]||{},bps=bpFloors(map,prep?.bp||adm.bp?.rows||[]);
@@ -2982,6 +2987,21 @@ async function rpcSpotsFit(c,M,panels,bands,paint,saved){
  const cols={};saved.forEach(s=>cols[norm(s.name)]=s);const same=(a,b)=>norm(siteCanon(c.map,a))===norm(siteCanon(c.map,b));
  const spots=rppSiteSpots(paint,M,panels,cols);if(!c.sites)await rpcSiteData(c);
  const bandOf=z=>bands.findIndex(bd=>z>=bd.z0&&z<bd.z1);
+ // the floor heights from the coloured sites: the left picture is the top floor, so the sites on each picture give its
+ // height (its defenders stand there at the start); a picture without a site takes the busiest height between its
+ // neighbours. So two floors close in height (or outside ground between them) are never taken as one.
+ let fixed=null;{const all=spots.map(s=>{const w=(c.sites||[]).find(x=>same(x.name,s.name));return w?{z:w.z,p:s.p,name:s.name}:null}).filter(Boolean),byP={},nmP={};all.forEach(s=>{(byP[s.p]=byP[s.p]||[]).push(s.z);(nmP[s.p]=nmP[s.p]||[]).push(s.name)});
+  const anc=new Map(Object.entries(byP).map(([p,zs])=>[+p,zs.sort((a,b)=>a-b)[zs.length>>1]])),ps=[...anc.keys()].sort((a,b)=>a-b);
+  if(ps.length&&ps.every((p,i)=>!i||anc.get(ps[i-1])-anc.get(p)>=1.5)){
+   const TR={tracks:[...c.Rs,...(c.more||[])].flatMap(R=>R.tracks)},pk=rpAutoFloors(TR,12).filter(b=>b.z!=null),zs=new Map(),{bins,lo}=rpZBins(TR);
+   for(let p=0;p<panels.length;p++){if(anc.has(p)){zs.set(p,anc.get(p));continue}
+    let hi=1e9,lo2=-1e9;for(let q=p-1;q>=0;q--)if(zs.has(q)){hi=zs.get(q);break}for(let q=p+1;q<panels.length;q++)if(anc.has(q)){lo2=anc.get(q);break}
+    const ok=pk.filter(b=>b.z<hi-1.5&&b.z>lo2+1.5).sort((a,b)=>b.n-a.n)[0];if(ok)zs.set(p,ok.z)}
+   const fl=[...zs.entries()].sort((a,b)=>a[1]-b[1]),cuts=fl.slice(1).map(([,z],i)=>rpCut(bins,lo,fl[i][1],z));
+   bands.splice(0,bands.length,...fl.map(([,z],i)=>({z0:i?cuts[i-1]:-1e9,z1:i<fl.length-1?cuts[i]:1e9,z})));
+   fixed=fl.map(([p],i)=>[i,p])}
+  else if(ps.length>1){const i=ps.findIndex((p,i)=>i&&anc.get(ps[i-1])-anc.get(p)<1.5),a=ps[i-1],b=ps[i];
+   return{err:`in your replays ${nmP[b].join(' / ')} (picture ${b+1} from the left) is not lower than ${nmP[a].join(' / ')} (picture ${a+1}), (the left picture is the top floor: check those sites are painted on the right floor)`}}}
  const pin=spots.map(s=>{const w=(c.sites||[]).find(x=>same(x.name,s.name));return w?{x:w.x,y:w.y,z:w.z,bi:bandOf(w.z),u:s.u-panels[s.p][0],v:s.v,p:s.p,name:s.name}:null}).filter(x=>x&&x.bi>=0);
  if(pin.length<2)return{err:'fewer than 2 coloured sites match bomb sites in your replays'};
  const stairs=rpcStairs(c,bands);M.blueD=M.blueD||rpcDist(M.blue,M.W,M.H);
@@ -2997,12 +3017,10 @@ async function rpcSpotsFit(c,M,panels,bands,paint,saved){
  // mirrored or not: with 3 or more sites the better fit; with 2, the staircases decide
  let f=fits.map(x=>({...x,c:cost(x)})).sort((a,b)=>pin.length>=3?a.res-b.res:a.c-b.c)[0];
  for(let round=0;round<3;round++){const B={...f},st=Math.max(M.W,M.H)*0.003/(round+1);for(const dr of [-1,0,1])for(const ds of [0.99,1,1.01])for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++){const g={...B,r:B.r+dr/(round+1),s:B.s*ds,tx:B.tx+dx*st,ty:B.ty+dy*st},cc=cost(g);if(cc<f.c)f={...g,c:cc}}}
- // heights with a coloured site go to that picture, so the pictures can be in any order; the other heights go where the
- // most of their dots land inside the building (the usual order, top floor on the left, wins a near tie)
- const perms=a=>a.length<2?[a]:a.flatMap((x,i)=>perms([...a.slice(0,i),...a.slice(i+1)]).map(r=>[x,...r]));
+ // heights without a coloured site follow the order (top floor on the left, lowest on the right)
  const pts=rpcPts(c),k=panels.length,nb=bands.length,inPanel=(bi,p)=>{const l=pts.filter(q=>q[2]>=bands[bi].z0&&q[2]<bands[bi].z1);if(l.length<30)return 0;let n=0;for(const q of l){const [u,v]=proj(f,q[0],q[1],p);if(u<panels[p][0]||u>=panels[p][1]||v<0||v>=M.H)continue;if(!M.out[(v|0)*M.W+(u|0)])n++}return n/l.length*Math.sqrt(l.length)};
- let best=null;for(let m=Math.min(nb,k);m>=1&&!best;m--)for(const bs of rpcCombos(nb,m))for(const ps0 of rpcCombos(k,m))for(const ps of perms(ps0)){const pairs=bs.map((bi,j)=>[bi,ps[j]]);if(Object.entries(pOf).some(([bi,p])=>!pairs.some(x=>x[0]===+bi&&x[1]===p)))continue;const inOrder=bs.every((_,j)=>ps[j]===ps0[m-1-j]),sc=pairs.reduce((s,[bi,p])=>s+inPanel(bi,p),0)*(inOrder?1.05:1);if(!best||sc>best.sc)best={sc,pairs}}
- if(!best)return{err:'the coloured sites could not be matched to floors'};
+ let best=null;for(let m=Math.min(nb,k);m>=1&&!best;m--)if(fixed)best={pairs:fixed};else for(const bs of rpcCombos(nb,m))for(const ps of rpcCombos(k,m)){const pairs=bs.map((bi,j)=>[bi,ps[m-1-j]]);if(Object.entries(pOf).some(([bi,p])=>!pairs.some(x=>x[0]===+bi&&x[1]===p)))continue;const sc=pairs.reduce((s,[bi,p])=>s+inPanel(bi,p),0);if(!best||sc>best.sc)best={sc,pairs}}
+ if(!best)return{err:'the coloured sites are not in floor order (top floor on the left)'};
  // then the real fit: the size and turn are shared by all floors, each floor has its own place on its drawing
  const fs=rpcShapeFit(c,M,panels,bands,best.pairs,pin,f,M.nBlue>20?stairs:[],rppSiteMasks(paint,M,cols));
  return{f,fs,pairs:best.pairs,n:pin.length};
