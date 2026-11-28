@@ -2924,7 +2924,7 @@ function rppSiteMasks(paint,M,cols){
  for(let i=0;i<M.W*M.H;i++){if(d[i*4+3]<128)continue;let best=null,bd=60*60;for(const s of list){const e=(s.rgb[0]-d[i*4])**2+(s.rgb[1]-d[i*4+1])**2+(s.rgb[2]-d[i*4+2])**2;if(e<bd){bd=e;best=s}}if(best){best.m[i]=1;best.n++}}
  const out={};list.forEach(s=>{if(s.n>=6)out[s.k]=rpcDist(s.m,M.W,M.H)});return out;
 }
-// Lines every floor up on its own drawing. Floor plans are drawn straight (a quarter turn at most) and every floor at the
+// Lines every floor up on its own drawing. Floor plans are drawn straight (a quarter turn at most) and mostly at the
 // same size, but each floor sits at its own spot in its part of the picture. Every place where players changed floors
 // votes for the positions that put it on a blue staircase, and every site's defender start for the positions that put it
 // inside its colour; the position with the most votes wins. Counting votes (not adding distances) means a few odd spots
@@ -2942,22 +2942,28 @@ function rpcShapeFit(c,M,panels,bands,pairs,pin,f0,stairs,masks){
   const DP=[];[...c.Rs,...(c.more||[])].forEach(R0=>{const di=R0.teams.findIndex(x=>x.role==='Defense'),pe=R0.clock?.prepSeconds||40;R0.tracks.forEach(tr=>{if(tr.teamIndex!==di)return;tr.points.forEach(q=>{if(q[0]>3&&q[0]<pe&&bOf(q[3])===bi)DP.push([q[1],q[2]])})})});
   const dst=Math.max(1,Math.floor(DP.length/300)),dp=DP.filter((_,i)=>i%dst===0);
   const S0=useStairs?ch.filter(q=>q.lo===bi||q.hi===bi):[],sst0=Math.max(1,Math.ceil(S0.length/400)),S=S0.filter((_,i)=>i%sst0===0),pins=pin.filter(q=>q.bi===bi&&q.p===p&&masks[norm(q.name)]);
-  return{bi,p,L,R,S,dp,blue:useStairs?pix(i=>M.blue[i],L,R,1800):[],pins:pins.map(q=>({x:q.x,y:q.y,px:pix(i=>masks[norm(q.name)][i]===0,L,R,1800)}))}}).filter(F=>(F.S.length&&F.blue.length)||F.pins.length);
+  // every defender's own start at a coloured site of this floor (not just the middle of them): each one votes for its colour
+  const pxOf={},dOf={};pins.forEach(q=>{const k=norm(siteCanon(c.map,q.name));pxOf[k]=pix(i=>masks[norm(q.name)][i]===0,L,R,1200);dOf[k]=masks[norm(q.name)]});const ST0=[];
+  [...c.Rs,...(c.more||[])].forEach(R0=>{const k=R0.site&&norm(siteCanon(c.map,R0.site));if(!k||!pxOf[k])return;const di=R0.teams.findIndex(x=>x.role==='Defense');R0.tracks.forEach(tr=>{if(tr.teamIndex!==di)return;const q=tr.points.find(q=>q[0]>3);if(q&&bOf(q[3])===bi)ST0.push({x:q[1],y:q[2],px:pxOf[k],D:dOf[k]})})});
+  const sst=Math.max(1,Math.ceil(ST0.length/150)),starts=ST0.filter((_,i)=>i%sst===0);
+  return{bi,p,L,R,S,dp,starts,blue:useStairs?pix(i=>M.blue[i],L,R,1800):[],pins:pins.map(q=>({x:q.x,y:q.y,px:pix(i=>masks[norm(q.name)][i]===0,L,R,1800)}))}}).filter(F=>(F.S.length&&F.blue.length)||F.pins.length);
  if(!floors.length)return{};
  // a site start counts as much as a fifth of the floor changes (and at least 8)
  const nS=floors.reduce((s,F)=>s+F.S.length,0),nP=floors.reduce((s,F)=>s+F.pins.length,0)||1,PW=Math.max(8,nS*0.2/nP);
  let acc=new Float32Array(0),seen=new Int32Array(0),stamp=0;
  const vote=(F,s,r,fx)=>{const rad=r*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad),rot=(x,y)=>{const X=fx?-x:x;return[s*(X*cs-y*sn),-s*(X*sn+y*cs)]};
-  const SP=F.S.map(q=>rot(q.x,q.y)),PP=F.pins.map(q=>rot(q.x,q.y));const all=[...SP,...PP];if(!all.length)return null;
+  const SP=F.S.map(q=>rot(q.x,q.y)),PP=F.pins.map(q=>rot(q.x,q.y)),TP=F.starts.map(q=>rot(q.x,q.y));const all=[...SP,...PP,...TP];if(!all.length)return null;
   // positions that keep the middle of the voting spots within a panel's width of the panel (outside spots, on slopes, roofs
   // and spawns, may land anywhere)
   const us=all.map(a=>a[0]).sort((a,b)=>a-b),vs=all.map(a=>a[1]).sort((a,b)=>a-b),pw=F.R-F.L,um=us[us.length>>1],vm=vs[vs.length>>1];
   const ox=Math.floor(F.L-um-pw),oy=Math.floor(-vm-H),AW=Math.ceil(3*pw)+2,AH=Math.ceil(3*H)+2;if(AW*AH>acc.length){acc=new Float32Array(AW*AH);seen=new Int32Array(AW*AH)}
   const touched=[];const add=(u,v,px,w)=>{stamp++;for(let i=0;i<px.length;i+=2){const X=(px[i]-u-ox)|0,Y=(px[i+1]-v-oy)|0;if(X<1||Y<1||X>=AW-1||Y>=AH-1)continue;const k=Y*AW+X;if(seen[k]===stamp)continue;seen[k]=stamp;if(!acc[k])touched.push(k);acc[k]+=w}};
-  SP.forEach(([u,v])=>add(u,v,F.blue,1));PP.forEach(([u,v],i)=>add(u,v,F.pins[i].px,PW));
+  // the site starts weigh as much as the floor changes together (many floor changes are hatches, jumps and ladders)
+  const WS=F.starts.length?Math.max(1,Math.max(F.S.length,30)/F.starts.length):0;
+  SP.forEach(([u,v])=>add(u,v,F.blue,1));if(WS)TP.forEach(([u,v],i)=>add(u,v,F.starts[i].px,WS));else PP.forEach(([u,v],i)=>add(u,v,F.pins[i].px,PW));
   // the best spots by votes; each is then also judged by how many prep defenders land inside the building there
   const blur=k=>{let t=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)t+=acc[k+dy*AW+dx]||0;return t};
-  const DPr=F.dp.map(q=>rot(q[0],q[1])),IW=F.S.length+PW*F.pins.length;
+  const DPr=F.dp.map(q=>rot(q[0],q[1])),IW=F.S.length+(WS?WS*F.starts.length/2:PW*F.pins.length);
   const inFrac=k=>{if(!DPr.length)return 0;const tx=(k%AW)+ox,ty=((k/AW)|0)+oy;let n=0;for(const [u0,v0] of DPr){const u=(u0+tx)|0,v=(v0+ty)|0;if(u<F.L||u>=F.R||v<0||v>=H)continue;const i=v*W+u;if(OK[i]||M.dark[i])n++}return n/DPr.length};
   const cand=touched.map(k=>[k,blur(k)]).sort((a,b)=>b[1]-a[1]),picks=[];for(const [k,v] of cand){if(picks.length>=10)break;if(picks.some(([j])=>Math.abs(j%AW-k%AW)<4&&Math.abs(((j/AW)|0)-((k/AW)|0))<4))continue;picks.push([k,v])}
   let best=-1,bk=0;for(const [k,v] of picks){const sc=v+IW*inFrac(k);if(sc>best){best=sc;bk=k}}
@@ -2973,14 +2979,31 @@ function rpcShapeFit(c,M,panels,bands,pairs,pin,f0,stairs,masks){
  const big=new Set((M.comps||[]).map(o=>o.id)),box=F=>{let a=1e9,b=-1e9,c2=1e9,d=-1e9;for(let y=0;y<H;y++)for(let x=Math.ceil(F.L);x<Math.min(W,F.R);x++){if(!big.has(M.comp[y*W+x]))continue;if(x<a)a=x;if(x>b)b=x;if(y<c2)c2=y;if(y>d)d=y}return b-a>(F.R-F.L)*0.15&&d-c2>H*0.15?[b-a,d-c2]:[F.R-F.L,H]};
  const q=(a,p)=>a[Math.floor(p*(a.length-1))],est=[];
  floors.forEach(F=>{const X=[],Y=[];[...c.Rs,...(c.more||[])].forEach(R=>{const di=R.teams.findIndex(x=>x.role==='Defense'),pe=R.clock?.prepSeconds||40;R.tracks.forEach(tr=>{if(tr.teamIndex!==di)return;tr.points.forEach(p=>{if(p[0]>3&&p[0]<pe&&bOf(p[3])===F.bi){X.push(p[1]);Y.push(p[2])}})})});
-  if(X.length<100)return;X.sort((a,b)=>a-b);Y.sort((a,b)=>a-b);const ex=q(X,0.97)-q(X,0.03),ey=q(Y,0.97)-q(Y,0.03);if(ex>1&&ey>1){const [bw,bh]=box(F);est.push(Math.sqrt(bw*bh/(ex*ey)))}});
+  if(X.length<100)return;X.sort((a,b)=>a-b);Y.sort((a,b)=>a-b);const ex=q(X,0.97)-q(X,0.03),ey=q(Y,0.97)-q(Y,0.03);if(ex>1&&ey>1){const [bw,bh]=box(F);est.push(F.est=Math.sqrt(bw*bh/(ex*ey)))}});
  est.sort((a,b)=>a-b);const sE=est.length?est[est.length>>1]:f0.s/0.65,tried=[];
  // straight or a quarter turn, mirrored or not; then finer around the best few
  for(const fx of [false,true])for(const r of [0,90,180,270])for(let s=sE*0.4;s<sE*1.05;s*=1.02)tried.push(total(s,r,fx));
  tried.sort((a,b)=>b.v-a.v);let top=tried.slice(0,6).filter(t=>t.v>0);if(!top.length)return{};
  for(const [dr,ds] of [[0,1.015],[1,1.007],[0.5,1.003]]){const next=[...top];for(const T of top)for(const r of dr?[-dr,0,dr]:[0])for(const m of [1/ds,1,ds]){if(!r&&m===1)continue;const t=total(T.s*m,T.r+r,T.fx);if(t.v>0)next.push(t)}next.sort((a,b)=>b.v-a.v);top=next.slice(0,4)}
  const B=top[0],out={};if(window.__DIAG)console.log('shape fit',JSON.stringify({s:B.s,r:B.r,fx:B.fx,v:B.v,sE,est}));
- floors.forEach((F,i)=>out[F.bi]={...f0,s:B.s,r:((B.r%360)+360)%360,fx:B.fx,tx:B.pl[i].tx,ty:B.pl[i].ty});
+ // each floor may be drawn at its own size on the picture (Bank, Clubhouse and Nighthaven basements are), so each floor's
+ // size is then tuned on its own, with the shared turn
+ // (Nighthaven's basement is drawn 1.66 times as big): from 0.6 to 2 times, a size far off the shared one must win clearly
+ const per=floors.map((F,i)=>{const b0=B.pl[i];let bv=b0.v,bm=1,bq=b0;for(let m=0.6;m<=2.0;m*=1.025){const q=vote(F,B.s*m,B.r,B.fx);if(!q)continue;const need=m<0.85||m>1.18?Math.max(bv,b0.v*1.1):bv;if(q.v>need){bv=q.v;bm=m;bq=q}}
+  for(const d of [0.99,1.01,0.996,1.004,0.998,1.002]){const q=vote(F,B.s*bm*d,B.r,B.fx);if(q&&q.v>bv){bv=q.v;bm*=d;bq=q}}return{s:B.s*bm,q:bq}});
+ // last, each floor fine-tuned (a few pixels, a few percent of size) for the most site starts inside their colour, floor
+ // changes on blue stairs and prep defenders inside the building, counted directly
+ const B2=M.blueD||(useStairs?rpcDist(M.blue,W,H):null),rad=B.r*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad);
+ floors.forEach((F,i)=>{const P=per[i],st=F.starts.map(q=>({x:q.x,y:q.y,D:q.D})),S2=B2?F.S:[],dp=F.dp;if(!st.length&&!S2.length)return;
+  const J=(s,tx,ty)=>{const pr=(x,y)=>{const X=B.fx?-x:x;return[F.L+tx+s*(X*cs-y*sn),ty-s*(X*sn+y*cs)]},at=(D,u,v)=>{u=u|0;v=v|0;return u<F.L||u>=F.R||v<0||v>=H?99:D[v*W+u]};
+   let a=0;for(const q of st){const [u,v]=pr(q.x,q.y);a+=Math.max(0,1-at(q.D,u,v)/4)}let b=0;for(const q of S2){const [u,v]=pr(q.x,q.y);b+=Math.max(0,1-at(B2,u,v)/5)}
+   let c2=0;for(const q of dp){const [u,v]=pr(q[0],q[1]);const uu=u|0,vv=v|0;if(uu>=F.L&&uu<F.R&&vv>=0&&vv<H&&(OK[vv*W+uu]||M.dark[vv*W+uu]))c2++}
+   return(st.length?a/st.length:0)+(S2.length?b/S2.length:0)+(dp.length?0.5*c2/dp.length:0)};
+  let bs=P.s,bx=P.q.tx,by=P.q.ty,bj=J(bs,bx,by);
+  for(const step of [3,1]){const s0=bs,x0=bx,y0=by;for(let m=-3;m<=3;m++)for(let dx=-4;dx<=4;dx++)for(let dy=-4;dy<=4;dy++){const s1=s0*(1+m*0.01*step/1.5),x1=x0+dx*step,y1=y0+dy*step,j=J(s1,x1,y1);if(j>bj+1e-9){bj=j;bs=s1;bx=x1;by=y1}}}
+  per[i]={s:bs,q:{...P.q,tx:bx,ty:by}}});
+ if(window.__DIAG)console.log('shape fit per floor',JSON.stringify(per.map((x,i)=>({bi:floors[i].bi,est:floors[i].est,ratio:floors[i].est?+(x.s/floors[i].est).toFixed(3):null,m:+(x.s/B.s).toFixed(3),v:+x.q.v.toFixed(1),v0:+B.pl[i].v.toFixed(1)}))));
+ floors.forEach((F,i)=>out[F.bi]={...f0,s:per[i].s,r:((B.r%360)+360)%360,fx:B.fx,tx:per[i].q.tx,ty:per[i].q.ty});
  return out;
 }
 async function rpcSpotsFit(c,M,panels,bands,paint,saved){
