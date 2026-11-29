@@ -1019,7 +1019,7 @@ async function evSave(b){
 }
 async function evRefresh(id,b){
  const a=an,e=a.ev.list.find(x=>x.id===id);if(!e)return;b.disabled=true;const job=actStart('Updating '+e.name);
- try{const r=await evScan(e.page,e.pages.length>1&&e.pages.some(p=>/qualif|open|last chance|lcq/i.test(p)));const w=await sb.from('scout_events').update({teams:r.teams,pages:r.pages,updated_at:new Date().toISOString()}).eq('id',id);if(w.error)throw w.error;
+ try{const r=await evScan(e.page,e.pages.length>1&&e.pages.some(p=>/qualif|open|last chance|lcq/i.test(p)));const rm=e.removed_teams||[],ex=e.extra_teams||[],tl=[...r.teams.filter(n=>!rm.some(x=>evSq(x)===evSq(n))),...ex].filter((n,i,l)=>l.findIndex(x=>evSq(x)===evSq(n))===i).sort((x,y)=>x.localeCompare(y));r.teams=tl;const w=await sb.from('scout_events').update({teams:r.teams,pages:r.pages,updated_at:new Date().toISOString()}).eq('id',id);if(w.error)throw w.error;
   const miss=r.teams.filter(n=>!(a.ev.st||[]).some(t=>evHas({teams:[n]},t)));let added=0;for(let i=0;i<miss.length;i+=10){try{added+=(await evCall({action:'teams',names:miss.slice(i,i+10),league:''})).added.length}catch{}}
   if(sco?.tid===a.tid){sco.events=null;sco.loaded=false}if(added)refreshTeams();
   actEnd(job,'ok',e.name+': '+plural(r.teams.length,'team')+(added?' · '+plural(added,'new team')+' added to Scouting':''))}
@@ -1036,9 +1036,9 @@ const evManual=e=>/^manual:/.test(e?.page||'');
 const evPickable=()=>{const st=an.ev.st||[],seen=new Set(st.map(t=>evSq(t.name))),o=st.map(t=>({name:t.name,sub:[t.short_name,t.region,t.league].filter(Boolean).join(' ')}));
  (teams||[]).forEach(t=>{if(t.id===an.tid||st.some(x=>x.site_team_id===t.id)||seen.has(evSq(t.name)))return;seen.add(evSq(t.name));o.push({name:t.name,sub:[t.region,t.league].filter(Boolean).join(' '),site:t})});
  return o.sort((x,y)=>x.name.localeCompare(y.name))};
-async function evManOpen(id){const a=an,v=a.ev;await refreshTeams();const r=await sb.from('scout_teams').select('*').eq('owner_team_id',a.tid);if(an!==a)return;if(!r.error)v.st=r.data||[];const e=id&&v.list.find(x=>x.id===id);v.found=null;v.err='';v.man={id:e?e.id:'',name:e?e.name:'',q:'',sel:new Set(e?(v.st||[]).filter(t=>evHas(e,t)).map(t=>t.name):[]),err:''};render();$('#evmn')?.focus()}
+async function evManOpen(id){const a=an,v=a.ev;await refreshTeams();const r=await sb.from('scout_teams').select('*').eq('owner_team_id',a.tid);if(an!==a)return;if(!r.error)v.st=r.data||[];const e=id&&v.list.find(x=>x.id===id);v.found=null;v.err='';v.man={id:e?e.id:'',name:e?e.name:'',q:'',lq:!!e&&!evManual(e),add:'',sel:new Set(e?(evManual(e)?(v.st||[]).filter(t=>evHas(e,t)).map(t=>t.name):e.teams.map(n=>(v.st||[]).find(t=>evHas({teams:[n]},t))?.name||n)):[]),err:''};render();$('#evmn')?.focus()}
 const evManKeep=()=>{const m=an.ev.man;if(!m)return;const n=$('#evmn'),q=$('#evmq');if(n)m.name=n.value;if(q)m.q=q.value};
-function evManToggle(n){const m=an.ev.man;if(!m)return;evManKeep();m.sel.has(n)?m.sel.delete(n):m.sel.add(n);m.err='';render();$('#evmq')?.focus()}
+function evManToggle(n){const m=an.ev.man;if(!m)return;evManKeep();const add=!m.sel.has(n);add?m.sel.add(n):m.sel.delete(n);m.err='';if(m.lq&&add){m.add='';m.q=''}render();if(!m.lq)$('#evmq')?.focus()}
 function evManFilter(){const q=evSq($('#evmq')?.value);document.querySelectorAll('#evmlist [data-n]').forEach(b=>{b.hidden=!!q&&!evSq(b.dataset.n+' '+(b.dataset.r||'')).includes(q)})}
 async function evManSave(b){
  const a=an,m=a.ev.man;if(!m)return;evManKeep();const name=m.name.trim(),teams=[...m.sel].sort((x,y)=>x.localeCompare(y));
@@ -1047,17 +1047,61 @@ async function evManSave(b){
  // picked site teams that are not on Scouting yet are added to it, with their region, league, colour and logo
  for(const x of evPickable().filter(x=>x.site&&m.sel.has(x.name))){const t=x.site,r=await sb.from('scout_teams').insert({owner_team_id:a.tid,name:t.name,site_team_id:t.id,region:t.region||'',league:t.league||'',color:/^#[0-9a-f]{6}$/i.test(t.color||'')?t.color:'#e07cc0',logo_url:/^https:\/\//.test(t.logo_url||'')?t.logo_url:'',aliases:t.aliases||[],source_ids:t.liquipedia?{liquipedia:t.liquipedia}:{}}).select().single();
   if(r.error){m.err='Could not add '+t.name+' to Scouting: '+evErr(r.error);b.disabled=false;return render()}a.ev.st=[...(a.ev.st||[]),r.data]}
- const w=m.id?await sb.from('scout_events').update({name,teams,updated_at:now}).eq('id',m.id):await sb.from('scout_events').insert({owner_team_id:a.tid,name,page:'manual:'+crypto.randomUUID(),url:'',pages:[],teams,updated_at:now});
- if(w.error){m.err=evErr(w.error);b.disabled=false;return render()}
+ const e0=m.id&&a.ev.list.find(x=>x.id===m.id);let row={name,teams,updated_at:now};
+ if(e0&&!evManual(e0)){const st=a.ev.st||[],mOf=n=>st.find(t=>evHas({teams:[n]},t)),sq=evSq,has=(l,n)=>l.some(x=>sq(x)===sq(n));
+  const nm0=n=>mOf(n)?.name||n,kept=e0.teams.filter(n=>m.sel.has(nm0(n))),gone=e0.teams.filter(n=>!m.sel.has(nm0(n))),added=teams.filter(nm=>!e0.teams.some(n=>nm0(n)===nm));
+  const extra=[...(e0.extra_teams||[]),...added].filter((n,i,l)=>m.sel.has(mOf(n)?.name||n)&&l.findIndex(x=>sq(x)===sq(n))===i),removed=[...(e0.removed_teams||[]),...gone].filter((n,i,l)=>!m.sel.has(mOf(n)?.name||n)&&l.findIndex(x=>sq(x)===sq(n))===i);
+  row={name,teams:[...kept,...added.filter(n=>!has(kept,n))].sort((x,y)=>x.localeCompare(y)),extra_teams:extra,removed_teams:removed,updated_at:now}}
+ const w=m.id?await sb.from('scout_events').update(row).eq('id',m.id):await sb.from('scout_events').insert({owner_team_id:a.tid,name,page:'manual:'+crypto.randomUUID(),url:'',pages:[],teams,updated_at:now});
+ if(w.error){m.err=/extra_teams|removed_teams/.test(w.error.message||'')?'Editing teams of a Liquipedia event needs a database update. Paste stage52.sql into the Supabase SQL Editor and run it.':evErr(w.error);b.disabled=false;return render()}
  a.ev.man=null;if(sco?.tid===a.tid){sco.events=null;sco.loaded=false}toast((m.id?'Saved ':'Added ')+name+': '+plural(teams.length,'team')+'.');if(an===a)evLoad();
 }
+function evLqB(){
+ const m=an.ev.man,all=evPickable(),cur=[...m.sel].sort((x,y)=>x.localeCompare(y)),q=evSq(m.q);
+ const chips=cur.map(n=>`<span class="ch" style="cursor:default;gap:6px">${esc(n)}<button type="button" class="no" style="height:20px;width:20px;padding:0;border-radius:50%;font-size:12px" data-a="evmt" data-n="${esc(n)}" aria-label="Take ${esc(n)} off this event">×</button></span>`).join('')||'<p class="mu">No teams.</p>';
+ const pick=m.add==='pick'?`<div class="tr" style="gap:8px;padding:10px"><div class="row wrap" style="gap:8px"><input id="evmq" class="fi" style="flex:1 1 220px;min-width:0" type="search" placeholder="Search teams by name, region or league" value="${esc(m.q)}"><button type="button" class="no" data-a="evmnew">+ Create a new team</button><button type="button" class="no" data-a="evmaddx">Close</button></div>
+  <div id="evmlist" class="row wrap" style="gap:6px;max-height:240px;overflow:auto">${all.filter(t=>!m.sel.has(t.name)).map(t=>`<button type="button" class="ch" data-a="evmt" data-n="${esc(t.name)}" data-r="${esc(t.sub)}"${t.site?' style="border-style:dashed" title="Not on Scouting yet: added when you save"':''}${q&&!evSq(t.name+' '+t.sub).includes(q)?' hidden':''}>+ ${esc(t.name)}</button>`).join('')||'<p class="mu">Every team is already in this event.</p>'}</div></div>`
+ :m.add==='new'?evNewB():`<div><button type="button" class="no" data-a="evmadd">+ Add team</button></div>`;
+ return `<section class="cd" style="gap:12px"><h2 style="font-size:15px;font-weight:600">Edit event</h2>
+  <div><label for="evmn">Event name</label><input id="evmn" class="fi" maxlength="120" value="${esc(m.name)}"></div>
+  <div><span class="lb">Teams · ${m.sel.size}</span><div class="row wrap" style="gap:6px;margin-top:6px">${chips}</div></div>${pick}
+  <p class="mu" style="font-size:13px">This event is from Liquipedia. Teams you add or take off here stay that way when you Update from Liquipedia.</p>
+  ${m.err?`<p class="over">${esc(m.err)}</p>`:''}
+  <div class="row" style="justify-content:flex-end;gap:8px"><button class="no" data-a="evmcancel">Cancel</button><button class="go" data-a="evmsave">Save event</button></div></section>`;
+}
+// a new team, set up like adding a team on Scouting
+function evNewB(){const regs=[...REG,OTHER_REGION],half='flex:1;min-width:180px';
+ return `<div class="tr" style="gap:10px;padding:12px"><b style="font-weight:600">New team</b>
+ <div class="row wrap" style="gap:12px;align-items:flex-start"><div style="flex:2;min-width:200px"><label for="evtn">Name</label><input id="evtn" class="fi" maxlength="120" value="${esc(an.ev.man.q||'')}"></div><div style="${half}"><label for="evts">Short name</label><input id="evts" class="fi" maxlength="20"></div></div>
+ <div class="row wrap" style="gap:12px;align-items:flex-start"><div style="${half}"><label for="evtr">Region</label><select id="evtr" class="fi">${regs.map(r=>`<option>${esc(r)}</option>`).join('')}</select></div><div style="${half}"><label for="evtl">League</label><input id="evtl" class="fi" maxlength="80"></div></div>
+ <div class="row wrap" style="gap:12px;align-items:flex-start"><div style="flex:2;min-width:200px"><label for="evtu">Logo (PNG or SVG, up to 2 MB)</label><input id="evtu" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" style="min-width:0;max-width:100%"></div><div style="${half}"><label for="evtc">Color (hex code)</label><input id="evtc" class="fi" maxlength="7" value="#e07cc0"></div></div>
+ <div><label for="evtlp">Liquipedia link</label><input id="evtlp" class="fi" inputmode="url" placeholder="https://liquipedia.net/rainbowsix/Cloud9"></div>
+ ${aliasField('evta',[])}
+ <div class="row" style="justify-content:flex-end;gap:8px"><button type="button" class="no" data-a="evmaddx">Cancel</button><button type="button" class="go" data-a="evtsave">Create team and add it</button></div></div>`}
+async function evNewSave(b){
+ const a=an,m=a.ev.man;if(!m)return;const st=a.ev.st||[],nm=($('#evtn')?.value||'').trim(),box=b.closest('.tr'),err=t=>{let p=box.querySelector('.over');if(!p){p=document.createElement('p');p.className='over';box.appendChild(p)}p.textContent=t};
+ if(!nm)return err("Enter the new team's name.");if(isOwnName(nm))return err('That is your own team.');
+ const dup=st.find(t=>scSame(t,nm));if(dup){evManKeep();m.sel.add(dup.name);m.add='';m.err='';toast(dup.name+' is already on Scouting, so it was added to this event.');return render()}
+ const color=normHex($('#evtc').value);if(!color)return err('Enter a hex color like #e07cc0');
+ const f=$('#evtu').files[0];if(f&&f.size>2097152)return err('The logo must be 2 MB or smaller');
+ const lpRaw=$('#evtlp').value.trim(),lpName=lpTeamOf(lpRaw);if(lpRaw&&!lpName)return err('Paste a Liquipedia Rainbow Six team link, like https://liquipedia.net/rainbowsix/Cloud9');
+ const aliases=aliasList($('#evta').value),clash=aliases.find(x=>st.some(o=>scKeys(o).has(norm(x))));if(clash)return err(`"${clash}" is already used by another team`);
+ const row={owner_team_id:a.tid,name:nm,short_name:$('#evts').value.trim(),region:$('#evtr').value,league:$('#evtl').value.trim(),color,aliases,source_ids:lpName?{liquipedia:lpName}:{}};
+ const site=(teams||[]).find(x=>x.id!==a.tid&&[x.name,...(x.aliases||[])].some(y=>sameName(y,nm)));if(site)row.site_team_id=site.id;
+ b.disabled=true;
+ if(f){const path=crypto.randomUUID()+'.'+(f.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,''),up=await sb.storage.from('logos').upload(path,f,{contentType:f.type});if(up.error){b.disabled=false;return err(/row-level security/i.test(up.error.message)?'Only coaches and assistant coaches can upload logos. Nothing was saved.':up.error.message)}row.logo_url=sb.storage.from('logos').getPublicUrl(path).data.publicUrl}
+ const r=await sb.from('scout_teams').insert(row).select().single();b.disabled=false;if(r.error)return err(scErr(r.error));
+ evManKeep();a.ev.st=[...st,r.data];m.sel.add(r.data.name);m.add='';m.q='';m.err='';if(sco?.tid===a.tid){sco.loaded=false;sco.events=null}toast(r.data.name+' added to Scouting and to this event. Save the event to keep it.');render();
+}
 function evManB(){
+ if(an.ev.man.lq)return evLqB();
  const m=an.ev.man,q=evSq(m.q),st=evPickable();
  const chip=t=>`<button type="button" class="ch" data-a="evmt" data-n="${esc(t.name)}" data-r="${esc(t.sub)}" aria-pressed="${m.sel.has(t.name)}"${t.site?' style="border-style:dashed" title="Not on Scouting yet: added when you save"':''}${q&&!evSq(t.name+' '+t.sub).includes(q)?' hidden':''}>${esc(t.name)}</button>`;
  return `<section class="cd" style="gap:12px"><h2 style="font-size:15px;font-weight:600">${m.id?'Edit event':'Create an event'}</h2>
   <div><label for="evmn">Event name</label><input id="evmn" class="fi" maxlength="120" placeholder="e.g. Six Invitational 2027" value="${esc(m.name)}"></div>
   <div><label for="evmq">Teams · ${m.sel.size} picked</label><input id="evmq" class="fi" type="search" placeholder="Search teams by name, region or league" value="${esc(m.q)}"></div>
   ${st.length?`<div id="evmlist" class="row wrap" style="gap:6px;max-height:320px;overflow:auto">${st.map(chip).join('')}</div>`:'<p class="mu">No teams in Scouting yet. Add teams on the Scouting page first.</p>'}
+  ${m.id&&!evManual(an.ev.list.find(x=>x.id===m.id))?'<p class="mu" style="font-size:13px">This event is from Liquipedia. Teams you add or take off here stay that way when you Update from Liquipedia.</p>':''}
   ${st.some(t=>t.site)?'<p class="mu" style="font-size:13px">Dashed teams are not on Scouting yet. Picked ones are added to it when you save.</p>':''}
   ${m.err?`<p class="over">${esc(m.err)}</p>`:''}
   <div class="row" style="justify-content:flex-end;gap:8px"><button class="no" data-a="evmcancel">Cancel</button><button class="go" data-a="evmsave">${m.id?'Save event':'Create event'}</button></div></section>`;
@@ -1074,7 +1118,7 @@ function eventsB(){
   <div class="row wrap" style="gap:8px"><input id="evu" class="fi" style="flex:1 1 280px;min-width:0" inputmode="url" aria-label="Liquipedia event link" placeholder="https://liquipedia.net/rainbowsix/BLAST/Major/2026/November" value="${esc(v.url)}"><button class="go" data-a="evfind" ${v.busy?'disabled':''}>${v.busy?'Finding teams…':'Find teams'}</button></div>
   <label class="row" style="gap:8px;color:var(--tx);margin:0;font-size:14px"><input id="evq" type="checkbox"${v.quals?' checked':''}><span>Include qualifier teams</span></label>${v.err?`<p class="over">${esc(v.err)}</p>`:''}
   <div class="row wrap" style="gap:8px;align-items:center;border-top:1px solid var(--bd);padding-top:10px"><span class="mu" style="flex:1 1 220px">No Liquipedia page? Name the event and pick its teams yourself.</span><button class="no" data-a="evman">Create without a link</button></div></section>`;
- const list=v.list.length?v.list.map(e=>`<div class="row wrap" style="gap:8px;padding:10px 0;border-top:1px solid var(--bd)"><div style="flex:1 1 220px;min-width:0"><b style="font-weight:600;overflow-wrap:anywhere">${esc(e.name)}</b><p class="mu" style="font-size:13px">${plural(e.teams.length,'team')}${evManual(e)?' · made by hand':''} · updated ${esc(fmtD(String(e.updated_at).slice(0,10)))}${e.url?` · <a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Liquipedia</a>`:''}</p></div>${evManual(e)?`<button class="no" style="height:32px" data-a="evman" data-id="${e.id}">Edit teams</button>`:`<button class="no" style="height:32px" data-a="evre" data-id="${e.id}">Update teams</button>`}<button class="no" style="height:32px" data-a="evdel" data-id="${e.id}">Remove</button></div>`).join(''):'<p class="mu">No events yet.</p>';
+ const list=v.list.length?v.list.map(e=>`<div class="row wrap" style="gap:8px;padding:10px 0;border-top:1px solid var(--bd)"><div style="flex:1 1 220px;min-width:0"><b style="font-weight:600;overflow-wrap:anywhere">${esc(e.name)}</b><p class="mu" style="font-size:13px">${plural(e.teams.length,'team')}${evManual(e)?' · made by hand':(e.extra_teams||[]).length||(e.removed_teams||[]).length?' · edited by hand':''} · updated ${esc(fmtD(String(e.updated_at).slice(0,10)))}${e.url?` · <a href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">Liquipedia</a>`:''}</p></div><button class="no" style="height:32px" data-a="evman" data-id="${e.id}">Edit teams</button>${evManual(e)?'':`<button class="no" style="height:32px" data-a="evre" data-id="${e.id}" title="Read the teams from Liquipedia again. Teams you added or took off by hand stay that way.">Update from Liquipedia</button>`}<button class="no" style="height:32px" data-a="evdel" data-id="${e.id}">Remove</button></div>`).join(''):'<p class="mu">No events yet.</p>';
  return `<div style="display:flex;flex-direction:column;gap:16px">${add}<section class="cd" style="gap:4px"><h2 style="font-size:15px;font-weight:600;margin-bottom:6px">Events on the Scouting page</h2>${list}</section></div>`;
 }
 function analystV(){
@@ -6040,7 +6084,7 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},prepside:d=>{pre
  scout:()=>{if(an)an.opp=null;openAnalyst('scout')},
  scoutopen:d=>{an.opp=d.k;render()},
  scoutback:()=>{an.opp=null;render()},
- aover:()=>openAnalyst('over'),astats:()=>openAnalyst('stats'),aimport:()=>openAnalyst('import'),aparse:()=>openAnalyst('parse'),aevents:async()=>{await openAnalyst('events');evLoad()},evfind:(d,b)=>evFind(b),evsave:(d,b)=>evSave(b),evcancel:()=>{an.ev.found=null;render()},evman:d=>evManOpen(d.id||''),evmt:d=>evManToggle(d.n),evmsave:(d,b)=>evManSave(b),evmcancel:()=>{an.ev.man=null;render()},evdel:d=>evDel(d.id),evre:(d,b)=>evRefresh(d.id,b),scevent:d=>{sco.event=d.id||'';render()},
+ aover:()=>openAnalyst('over'),astats:()=>openAnalyst('stats'),aimport:()=>openAnalyst('import'),aparse:()=>openAnalyst('parse'),aevents:async()=>{await openAnalyst('events');evLoad()},evfind:(d,b)=>evFind(b),evsave:(d,b)=>evSave(b),evcancel:()=>{an.ev.found=null;render()},evman:d=>evManOpen(d.id||''),evmt:d=>evManToggle(d.n),evmadd:()=>{const m=an.ev.man;evManKeep();m.add='pick';m.q='';render();$('#evmq')?.focus()},evmaddx:()=>{const m=an.ev.man;evManKeep();m.add='';m.err='';render()},evmnew:()=>{const m=an.ev.man;evManKeep();m.add='new';render();$('#evtn')?.focus()},evtsave:(d,b)=>evNewSave(b),evmsave:(d,b)=>evManSave(b),evmcancel:()=>{an.ev.man=null;render()},evdel:d=>evDel(d.id),evre:(d,b)=>evRefresh(d.id,b),scevent:d=>{sco.event=d.id||'';render()},
  asopen:async d=>{await A.scrims();await A.sopen(d)},
  amode:d=>{an.mode=d.m;render()},
  aclear:()=>{Object.assign(an,{from:'',to:'',map:''});render()},
