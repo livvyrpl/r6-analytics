@@ -1031,7 +1031,11 @@ async function evDel(id){
 }
 // an event made by hand, without a Liquipedia link: a name and the teams picked from Scouting
 const evManual=e=>/^manual:/.test(e?.page||'');
-function evManOpen(id){const v=an.ev,e=id&&v.list.find(x=>x.id===id);v.found=null;v.err='';v.man={id:e?e.id:'',name:e?e.name:'',q:'',sel:new Set(e?(v.st||[]).filter(t=>evHas(e,t)).map(t=>t.name):[]),err:''};render();$('#evmn')?.focus()}
+// the teams to pick from: this team's Scouting teams, then site teams (made in Settings or Admin) not on Scouting yet
+const evPickable=()=>{const st=an.ev.st||[],seen=new Set(st.map(t=>evSq(t.name))),o=st.map(t=>({name:t.name,sub:[t.short_name,t.region,t.league].filter(Boolean).join(' ')}));
+ (teams||[]).forEach(t=>{if(t.id===an.tid||st.some(x=>x.site_team_id===t.id)||seen.has(evSq(t.name)))return;seen.add(evSq(t.name));o.push({name:t.name,sub:[t.region,t.league].filter(Boolean).join(' '),site:t})});
+ return o.sort((x,y)=>x.name.localeCompare(y.name))};
+async function evManOpen(id){const a=an,v=a.ev;await refreshTeams();const r=await sb.from('scout_teams').select('*').eq('owner_team_id',a.tid);if(an!==a)return;if(!r.error)v.st=r.data||[];const e=id&&v.list.find(x=>x.id===id);v.found=null;v.err='';v.man={id:e?e.id:'',name:e?e.name:'',q:'',sel:new Set(e?(v.st||[]).filter(t=>evHas(e,t)).map(t=>t.name):[]),err:''};render();$('#evmn')?.focus()}
 const evManKeep=()=>{const m=an.ev.man;if(!m)return;const n=$('#evmn'),q=$('#evmq');if(n)m.name=n.value;if(q)m.q=q.value};
 function evManToggle(n){const m=an.ev.man;if(!m)return;evManKeep();m.sel.has(n)?m.sel.delete(n):m.sel.add(n);m.err='';render();$('#evmq')?.focus()}
 function evManFilter(){const q=evSq($('#evmq')?.value);document.querySelectorAll('#evmlist [data-n]').forEach(b=>{b.hidden=!!q&&!evSq(b.dataset.n+' '+(b.dataset.r||'')).includes(q)})}
@@ -1039,17 +1043,21 @@ async function evManSave(b){
  const a=an,m=a.ev.man;if(!m)return;evManKeep();const name=m.name.trim(),teams=[...m.sel].sort((x,y)=>x.localeCompare(y));
  if(!name){m.err='Give the event a name.';return render()}if(!teams.length){m.err='Pick at least one team.';return render()}
  b.disabled=true;const now=new Date().toISOString();
+ // picked site teams that are not on Scouting yet are added to it, with their region, league, colour and logo
+ for(const x of evPickable().filter(x=>x.site&&m.sel.has(x.name))){const t=x.site,r=await sb.from('scout_teams').insert({owner_team_id:a.tid,name:t.name,site_team_id:t.id,region:t.region||'',league:t.league||'',color:/^#[0-9a-f]{6}$/i.test(t.color||'')?t.color:'#e07cc0',logo_url:/^https:\/\//.test(t.logo_url||'')?t.logo_url:'',aliases:t.aliases||[],source_ids:t.liquipedia?{liquipedia:t.liquipedia}:{}}).select().single();
+  if(r.error){m.err='Could not add '+t.name+' to Scouting: '+evErr(r.error);b.disabled=false;return render()}a.ev.st=[...(a.ev.st||[]),r.data]}
  const w=m.id?await sb.from('scout_events').update({name,teams,updated_at:now}).eq('id',m.id):await sb.from('scout_events').insert({owner_team_id:a.tid,name,page:'manual:'+crypto.randomUUID(),url:'',pages:[],teams,updated_at:now});
  if(w.error){m.err=evErr(w.error);b.disabled=false;return render()}
  a.ev.man=null;if(sco?.tid===a.tid){sco.events=null;sco.loaded=false}toast((m.id?'Saved ':'Added ')+name+': '+plural(teams.length,'team')+'.');if(an===a)evLoad();
 }
 function evManB(){
- const m=an.ev.man,q=evSq(m.q),st=[...(an.ev.st||[])].sort((x,y)=>x.name.localeCompare(y.name));
- const chip=t=>`<button type="button" class="ch" data-a="evmt" data-n="${esc(t.name)}" data-r="${esc([t.short_name,t.region,t.league].filter(Boolean).join(' '))}" aria-pressed="${m.sel.has(t.name)}"${q&&!evSq(t.name+' '+t.short_name+' '+t.region+' '+t.league).includes(q)?' hidden':''}>${esc(t.name)}</button>`;
+ const m=an.ev.man,q=evSq(m.q),st=evPickable();
+ const chip=t=>`<button type="button" class="ch" data-a="evmt" data-n="${esc(t.name)}" data-r="${esc(t.sub)}" aria-pressed="${m.sel.has(t.name)}"${t.site?' style="border-style:dashed" title="Not on Scouting yet: added when you save"':''}${q&&!evSq(t.name+' '+t.sub).includes(q)?' hidden':''}>${esc(t.name)}</button>`;
  return `<section class="cd" style="gap:12px"><h2 style="font-size:15px;font-weight:600">${m.id?'Edit event':'Create an event'}</h2>
   <div><label for="evmn">Event name</label><input id="evmn" class="fi" maxlength="120" placeholder="e.g. Six Invitational 2027" value="${esc(m.name)}"></div>
   <div><label for="evmq">Teams · ${m.sel.size} picked</label><input id="evmq" class="fi" type="search" placeholder="Search teams by name, region or league" value="${esc(m.q)}"></div>
   ${st.length?`<div id="evmlist" class="row wrap" style="gap:6px;max-height:320px;overflow:auto">${st.map(chip).join('')}</div>`:'<p class="mu">No teams in Scouting yet. Add teams on the Scouting page first.</p>'}
+  ${st.some(t=>t.site)?'<p class="mu" style="font-size:13px">Dashed teams are not on Scouting yet. Picked ones are added to it when you save.</p>':''}
   ${m.err?`<p class="over">${esc(m.err)}</p>`:''}
   <div class="row" style="justify-content:flex-end;gap:8px"><button class="no" data-a="evmcancel">Cancel</button><button class="go" data-a="evmsave">${m.id?'Save event':'Create event'}</button></div></section>`;
 }
