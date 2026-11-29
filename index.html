@@ -228,7 +228,9 @@ function noteWrite(u,o,r){
  clearTimeout(noteWrite.t);noteWrite.t=setTimeout(()=>{if(Date.now()-(toast.last||0)>900)toast(word)},700);
 }
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{global:{fetch:(u,o)=>{const w=svWrite(u,o);if(w){sv.n++;svPaint()}return fetch(u,o).then(r=>{noteWrite(u,o,r);if(w){sv.n--;if(!r.ok)sv.bad='the database refused it';else if(sv.bad==='the database refused it')sv.bad='';svPaint()}return r},e=>{if(w){sv.n--;sv.bad='no connection';svPaint()}throw e})}}});
-const R={coach:'Coach',assistant_coach:'Assistant Coach',analyst:'Analyst',player:'Player'},ALL=Object.keys(R);
+const R={coach:'Coach',assistant_coach:'Assistant Coach',analyst:'Analyst',captain:'Captain',player:'Player'},ALL=Object.keys(R);
+// a captain is also a player: own goals, journal, stats and off days
+const plR=l=>(l||[]).includes('player')||(l||[]).includes('captain');
 const REG=['North America','South America','Europe','Asia Pacific','China'],COL=['#e07cc0','#7cc0e0','#e0c07c','#9ae07c','#c07ce0','#e07c7c','#7ce0c0','#ece8f0'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s),ico=p=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -397,7 +399,8 @@ function loginV(){return `<div class="login"><img src="logo.png" alt="Liv Analyt
 const HUBS=[['Scouting',['coach','assistant_coach','analyst'],'<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>',[['Scouting','tracked opponents by region and league','sct'],['Match Library','all teams, every game','slm'],['Round Library','all teams, every round','slr'],['Vetoes','bans and picks per team','slv'],['Export to Sheets','pick league and teams, then export','sx']]],
 ['Coach Deck',['coach','assistant_coach'],'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',[['Overview','everything for coaches','cover'],['Scrims','results, bans, notes per player','scrims'],['Schedule','scrims, gamedays, off days','schedule'],['Strats','open slides in the site','strats'],['Player Hub','stats, journals, off days for every player','phub'],['Drone Prep','where drones sit at 2:40, per map','dprep'],['Anti-Strat','their strats per site, with VODs, bans and the map','sprep'],['Game Deck','your team’s games, search and open any series','gdeck'],['Events','create events and pick their teams, or use a Liquipedia link','aevents'],['Team Settings','name, region, league, color, logo','tset']]],
 ['Analyst Deck',['analyst','coach','assistant_coach'],'<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>',[['Overview','analyst summary','aover'],['Scrims','results, bans, notes per player','scrims'],['Schedule','scrims, gamedays, off days','schedule'],['Strats','open slides in the site','strats'],['Stats','your team and opponents','astats'],['Import','replays and scrims','aimport'],['Parse','drop in .rec replay files','aparse'],['Events','events to filter Scouting by, with or without Liquipedia','aevents']]],
-['Player Deck',['player'],'<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/>',[['Overview','your week at a glance','pover'],['My Schedule','team schedule, add off days','pmysch'],['Journal','goals with deadlines','pjournal'],['My Stats','KOST, K/D, operators','pstats'],['Strats','open slides in the site','strats']]]];
+['Captain Deck',['captain'],'<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>',[['Overview','your week at a glance','pover'],['Player Hub','stats, goals and off days for every player','phub'],['Scrims','results, bans, notes per player','scrims'],['Schedule','scrims, gamedays, off days','schedule'],['Strats','open slides in the site','strats'],['Analyst Overview','analyst summary, read only','aover'],['Analyst Stats','your team and opponents, read only','astats'],['Journal','your goals with deadlines','pjournal'],['My Stats','KOST, K/D, operators','pstats']]],
+['Player Deck',['player'],'<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/>',[['Overview','your week at a glance','pover'],['My Schedule','team schedule, add off days','pmysch'],['Journal','goals with deadlines','pjournal'],['My Stats','KOST, K/D, operators','pstats'],['Scrims','results, bans, notes per player','scrims'],['Strats','open slides in the site','strats']]]];
 function dashV(){
  if(!cur)return `<div class="cd"><h2 class="serif" style="font-size:28px">No team yet</h2><p class="mu">${staff()?'Create a team in Admin, or open one from the Teams list.':'Ask the owner to add you to a team.'}</p></div>`;
  const roles=staff()?ALL:(mem[cur.id]||[]);
@@ -405,7 +408,7 @@ function dashV(){
  return `<div class="row wrap" style="margin-bottom:24px;gap:14px">${tile(cur,48)}<h1 class="serif" style="font-size:24px;color:var(--pk)">${esc(cur.name)}</h1><span class="badge">${esc(badge)}</span></div>`+
  HUBS.filter(h=>h[1].some(r=>roles.includes(r))).map(h=>`<h2 class="hh">${h[0]}</h2><div class="g">${h[3].filter(c=>!c[2]||(!seen.has(c[2])&&seen.add(c[2]))).map(c=>`<button class="c" data-a="${c[2]||'soon'}"><span class="ic">${ico(h[2])}</span><span><b>${c[0]}</b><small>${c[1]}</small></span>${c[2]?'':'<span class="soon">Soon</span>'}</button>`).join('')}</div>`).join('');
 }
-const hasR=l=>staff()||(cur&&(mem[cur.id]||[]).some(r=>l.includes(r))),canSeeS=()=>hasR(['coach','assistant_coach','analyst']),canEditS=()=>hasR(['coach','assistant_coach','analyst']);
+const hasR=l=>staff()||(cur&&(mem[cur.id]||[]).some(r=>l.includes(r))),canSeeS=()=>hasR(['coach','assistant_coach','analyst']),canSeeScr=()=>staff()||!!(cur&&mem[cur.id]),canEditScr=()=>hasR(['coach','assistant_coach','analyst','captain']),canEditS=()=>hasR(['coach','assistant_coach','analyst']);
 const toList=s=>s.split(',').map(x=>x.trim()).filter(Boolean),fact=(k,v)=>`<div><span class="mu">${k}</span><b>${esc(v)||'—'}</b></div>`;
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)},fmtD=s=>new Date(s+'T00:00').toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'});
 const sErr=e=>/schema cache|does not exist/i.test(e.message)?'The scrims database tables are not set up yet. Paste stage2.sql into the Supabase SQL Editor and run it.':e.code==='PGRST116'||/row-level security/i.test(e.message)?'You do not have permission to change scrims for this team.':e.message;
@@ -413,8 +416,8 @@ const curScrim=()=>(scr.list||[]).find(x=>x.id===scr.id);
 const backDash=`<button class="no" data-a="sdash">Back to dashboard</button>`;
 function scrimsV(){
  if(!cur||!scr||scr.tid!==cur.id)return `<div class="cd"><p>Open Scrims from a team's dashboard.</p><div>${backDash}</div></div>`;
- if(!canSeeS())return `<div class="cd"><p>Scrims are for this team's coaches, assistant coaches and analysts.</p><div>${backDash}</div></div>`;
- return scr.st==='import'&&canEditS()?scrimImport():scr.st==='form'&&canEditS()?scrimForm():scr.st==='detail'?scrimDetail():scrimList();
+ if(!canSeeScr())return `<div class="cd"><p>Scrims are for this team's members.</p><div>${backDash}</div></div>`;
+ return scr.st==='import'&&canEditScr()?scrimImport():scr.st==='form'&&canEditScr()?scrimForm():scr.st==='detail'?scrimDetail():scrimList();
 }
 // SCRIMS: Overview and the list are tabs; Needs info is its own page; a scrim opens as a display and Edit changes it
 const scrTeam=n=>(scr.teams||[]).find(t=>scSame(t,n));
@@ -423,12 +426,12 @@ const scrMapRes=r=>{const q=roundScore(r);return q?resOf(q.a,q.b):null};
 const scrRes=s=>{const l=scrRows(s).map(scrMapRes).filter(Boolean);if(l.length)return resOf(l.filter(x=>x==='W').length,l.filter(x=>x==='L').length);const sc=parseScore(s.score);return sc?resOf(sc.a,sc.b):null};
 const scrFm=r=>r?`<span class="fm f${r}" title="${resWord[r]}">${r}</span>`:'';
 function scrHead(){
- const can=canEditS()&&scr.list&&!scr.err,n=scr.list?scr.list.filter(s=>scrimGaps(s).length).length:0,tab=scr.tab||'over';
+ const can=canEditScr()&&scr.list&&!scr.err,n=scr.list?scr.list.filter(s=>scrimGaps(s).length).length:0,tab=scr.tab||'over';
  return `<div class="row wrap" style="margin-bottom:12px">${tile(cur,48)}<div style="flex:1 1 200px;min-width:0"><h1 class="serif" style="font-size:24px">Scrims</h1><p class="mu">${esc(cur.name)}</p></div><div class="row wrap" style="gap:8px">${backDash}${scr.allMr?`<button class="no" data-a="scrtab" data-t="gaps" aria-pressed="${tab==='gaps'}">${gapIco}Needs info <b style="font-weight:700;margin-left:4px;color:${n?'#ff8a8a':'#34c46a'}">${n}</b></button>`:''}${can?'<button class="no" data-a="simp">Import scrims</button><button class="go" data-a="sform">Add scrim</button>':''}</div></div>
  <div class="row" style="gap:8px;margin-bottom:14px" role="group" aria-label="Scrim pages">${[['over','Overview'],['list','Scrims'+(scr.list?' ('+scr.list.length+')':'')]].map(x=>`<button class="ch" data-a="scrtab" data-t="${x[0]}" aria-pressed="${tab===x[0]}">${x[1]}</button>`).join('')}</div>`;
 }
 function scrimList(){
- const body=!scr.list?'<p class="mu">Loading scrims…</p>':scr.err?`<div class="cd"><p>${esc(scr.err)}</p></div>`:!scr.list.length?`<div class="cd"><p class="mu">No scrims yet.${canEditS()?' Add one, or import them from your spreadsheet.':''}</p></div>`:({gaps:scrGapsTab,list:scrListTab}[scr.tab]||scrOverTab)();
+ const body=!scr.list?'<p class="mu">Loading scrims…</p>':scr.err?`<div class="cd"><p>${esc(scr.err)}</p></div>`:!scr.list.length?`<div class="cd"><p class="mu">No scrims yet.${canEditScr()?' Add one, or import them from your spreadsheet.':''}</p></div>`:({gaps:scrGapsTab,list:scrListTab}[scr.tab]||scrOverTab)();
  return scrHead()+body;
 }
 function scrOverTab(){
@@ -468,7 +471,7 @@ function scrGapsTab(){
 }
 function scrimDetail(){
  const s=curScrim();if(!s)return scrimList();
- const can=canEditS(),t=scrTeam(s.opponent),res=scrRes(s),mr=scr.mr||[];
+ const can=canEditScr(),t=scrTeam(s.opponent),res=scrRes(s),mr=scr.mr||[];
  const ops=(l,lab)=>l&&l.length?`<div><span class="mu" style="font-size:12px">${lab}</span><div class="row wrap" style="gap:4px 10px">${l.map(o=>`<span class="opr" style="gap:5px;font-size:13px">${opIcon(o)}${esc(o)}</span>`).join('')}</div></div>`:`<div><span class="mu" style="font-size:12px">${lab}</span><div class="mu" style="font-size:13px">—</div></div>`;
  const card=m=>{const o=mr.find(x=>norm(x.map)===norm(m)),r=o&&scrMapRes(o),sd=o&&sideOf(o),vods=[[o?.vod_link,1],[o?.vod_link_2,2]].filter(x=>/^https?:\/\//i.test(x[0]||''));
   return `<section class="cd omap" style="gap:8px"><figure style="margin:0">${mapPhoto(m,'w')}<figcaption>${esc(m)}</figcaption></figure>
@@ -515,7 +518,7 @@ async function loadDetail(id){
  const mr=await sb.from('scrim_map_results').select('*').eq('scrim_id',id);
  if(scr?.id!==id)return;
  scr.mr=mr.data||[];scr.mrErr=mr.error?aErr(mr.error):'';
- const pl=allMem.filter(m=>m.team_id===tid&&m.roles.includes('player')).map(m=>m.user_id);
+ const pl=allMem.filter(m=>m.team_id===tid&&plR(m.roles)).map(m=>m.user_id);
  const ids=[...new Set([...pl,...n.data.filter(x=>x.notes.trim()).map(x=>x.user_id)])];
  const p=ids.length?await sb.from('profiles').select('id,email,display_name').in('id',ids):{data:[]};
  if(scr?.id!==id)return;
@@ -769,7 +772,7 @@ async function fetchSch(){
  if(sch?.tid!==tid)return;
  sch.names=Object.fromEntries((p.data||[]).map(x=>[x.id,x.display_name||(canEditSch()||x.id===me.id?x.email:'Team member')]));
  sch.members=mids.filter(i=>sch.names[i]).map(i=>({id:i,name:sch.names[i]})).sort((a,b)=>a.name.localeCompare(b.name));
- sch.players=sch.members.filter(p=>allMem.some(m=>m.team_id===tid&&m.user_id===p.id&&m.roles.includes('player')));
+ sch.players=sch.members.filter(p=>allMem.some(m=>m.team_id===tid&&m.user_id===p.id&&plR(m.roles)));
  const mg=isPl()?await sb.from('journal_goals').select('id,title,deadline,status').eq('team_id',tid).eq('user_id',me.id):{data:[]};
  if(sch?.tid!==tid)return;
  sch.goals=(mg.data||[]).filter(g=>g.deadline&&g.status!=='done').map(goalEvent);
@@ -787,7 +790,7 @@ async function saveSch(form,qt){
  if(qt){const i=(sch.list||[]).findIndex(x=>x.id===r.data.id);if(i>=0)sch.list[i]=r.data;return{}}
  sdirty=false;sch.st='list';sch.id=null;sch.anchor=schLocal(row).d;await fetchSch();render();toast('Schedule saved');
 }
-const canPick=()=>canEditSch(),isPl=()=>(mem[cur?.id]||[]).includes('player'),ownP=()=>pl?.uid===me.id&&isPl();
+const canPick=()=>canEditSch(),canViewPl=()=>canPick()||hasR(['captain']),isPl=()=>plR(mem[cur?.id]),ownP=()=>pl?.uid===me.id&&isPl();
 const STAT={not_started:'Not started',in_progress:'In progress',done:'Done'};
 const pErr=e=>/schema cache|does not exist/i.test(e.message)?'The player database tables are not set up yet. Paste stage3.sql into the Supabase SQL Editor and run it.':e.code==='PGRST116'||/row-level security/i.test(e.message)?'You do not have permission to make that change.':e.message;
 const daysTo=d=>Math.round((new Date(d+'T00:00')-new Date(today()+'T00:00'))/864e5);
@@ -801,23 +804,23 @@ const goalSort=(a,b)=>(a.status==='done')-(b.status==='done')||(a.deadline||'999
 async function openPlayer(page){
  if(view==='dash'&&pl)pl.fromRoster=false;
  view='player';
- if(!pl||pl.tid!==cur.id)pl={tid:cur.id,uid:isPl()?me.id:(allMem.find(m=>m.team_id===cur.id&&m.roles.includes('player'))?.user_id||''),names:{},players:[]};
- if(!canPick()&&isPl())pl.uid=me.id;
+ if(!pl||pl.tid!==cur.id)pl={tid:cur.id,uid:isPl()?me.id:(allMem.find(m=>m.team_id===cur.id&&plR(m.roles))?.user_id||''),names:{},players:[]};
+ if(!canViewPl()&&isPl())pl.uid=me.id;
  Object.assign(pl,{page,goals:null,notes:[],events:[],stats:[],err:'',form:null,noteFor:null});
  render();
- if(!canPick()&&!isPl())return;
+ if(!canViewPl()&&!isPl())return;
  await loadPlayer();
  if(view==='player')render();
 }
 async function loadPlayer(){
- const s=pl,uid=s.uid,tid=s.tid,ids=[...new Set([...allMem.filter(m=>m.team_id===tid&&m.roles.includes('player')).map(m=>m.user_id),...(uid?[uid]:[])])];
+ const s=pl,uid=s.uid,tid=s.tid,ids=[...new Set([...allMem.filter(m=>m.team_id===tid&&plR(m.roles)).map(m=>m.user_id),...(uid?[uid]:[])])];
  let none={data:[]},[p,g,n,e,r,sn,lk,vn]=await Promise.all([
   ids.length?sb.from('profiles').select('id,email,display_name').in('id',ids):none,
   uid?sb.from('journal_goals').select('*').eq('team_id',tid).eq('user_id',uid):none,
   uid?sb.from('journal_notes').select('*').eq('team_id',tid).eq('user_id',uid):none,
   sb.from('schedule_entries').select('*').eq('team_id',tid),
   uid?statRows(tid,[uid]):none,
-  uid&&canPick()?sb.from('scrim_player_notes').select('scrim_id,notes').eq('team_id',tid).eq('user_id',uid):none,
+  uid&&canViewPl()?sb.from('scrim_player_notes').select('scrim_id,notes').eq('team_id',tid).eq('user_id',uid):none,
   uid?sb.from('team_roster').select('id,name,linked_user_id').eq('team_id',tid):none,
   uid?sb.from('scrim_vod_notes').select('*').eq('team_id',tid):none]);
  const sc=(sn.data||[]).length?await sb.from('scrims').select('id,opponent,scrim_date').in('id',sn.data.map(x=>x.scrim_id)):none;
@@ -826,7 +829,7 @@ async function loadPlayer(){
  e=tdrQ(tid,e,'entry_date');if(teamDR(tid)&&sc.data){const ok=new Set(tdrRows(tid,sc.data,'scrim_date').map(x=>x.id));sn={...sn,data:(sn.data||[]).filter(x=>ok.has(x.scrim_id))}}vn=tdrQ(tid,vn,'scrim_date');
  s.byNames=Object.fromEntries((bp.data||[]).map(x=>[x.id,x.display_name]));
  s.names=Object.fromEntries((p.data||[]).map(x=>[x.id,x.display_name||x.email]));
- s.players=ids.filter(i=>allMem.some(m=>m.team_id===tid&&m.user_id===i&&m.roles.includes('player'))).map(i=>({id:i,name:s.names[i]||'Player'})).sort((a,b)=>a.name.localeCompare(b.name));
+ s.players=ids.filter(i=>allMem.some(m=>m.team_id===tid&&m.user_id===i&&plR(m.roles))).map(i=>({id:i,name:s.names[i]||'Player'})).sort((a,b)=>a.name.localeCompare(b.name));
  const bad=[g,n,r,e,sn,sc].find(x=>x.error);
  s.snotes=(sn.data||[]).map(x=>({...((sc.data||[]).find(c=>c.id===x.scrim_id)||{opponent:'Unknown',scrim_date:'2000-01-01'}),...x})).sort((a,b)=>b.scrim_date.localeCompare(a.scrim_date));
  {const mine=(lk.data||[]).filter(x=>x.linked_user_id===uid).map(x=>x.id);s.vnotes=(vn.data||[]).filter(x=>(x.roster_ids||[]).some(id=>mine.includes(id))).sort((a,b)=>String(b.scrim_date||'').localeCompare(String(a.scrim_date||''))||a.at_seconds-b.at_seconds)}
@@ -834,10 +837,10 @@ async function loadPlayer(){
 }
 function playerV(){
  if(!cur||!pl||pl.tid!==cur.id)return `<div class="cd"><p>Open the Player Deck from a team's dashboard.</p><div>${backDash}</div></div>`;
- if(!canPick()&&!isPl())return `<div class="cd"><p>The Player Deck is for this team's players.</p><div>${backDash}</div></div>`;
+ if(!canViewPl()&&!isPl())return `<div class="cd"><p>The Player Deck is for this team's players.</p><div>${backDash}</div></div>`;
  const own=ownP(),nm=pl.names[pl.uid]||'Player',T={over:'Overview',journal:'Journal',stats:own?'My Stats':'Stats',notes:'Scrim notes'}[pl.page];
- const pick=canPick()?`<div style="flex:1 1 170px;max-width:260px"><select class="fi" style="height:34px;padding:0 10px" data-c="plfor" aria-label="Choose a player">${pl.players.map(p=>`<option value="${p.id}"${p.id===pl.uid?' selected':''}>${esc(p.name)}${p.id===me.id?' (you)':''}</option>`).join('')}</select></div>`:'';
- const tabs=`<div class="row wrap" style="gap:8px" role="group" aria-label="Player pages">${[['pover','Overview','over'],['pmysch',own?'My Schedule':'Schedule',''],['pjournal','Journal','journal'],['pstats',own?'My Stats':'Stats','stats'],...(canPick()?[['pnotes','Scrim notes','notes']]:[])].map(x=>`<button class="ch" data-a="${x[0]}" aria-pressed="${x[2]===pl.page}">${x[1]}</button>`).join('')}</div>`;
+ const pick=canViewPl()?`<div style="flex:1 1 170px;max-width:260px"><select class="fi" style="height:34px;padding:0 10px" data-c="plfor" aria-label="Choose a player">${pl.players.map(p=>`<option value="${p.id}"${p.id===pl.uid?' selected':''}>${esc(p.name)}${p.id===me.id?' (you)':''}</option>`).join('')}</select></div>`:'';
+ const tabs=`<div class="row wrap" style="gap:8px" role="group" aria-label="Player pages">${[['pover','Overview','over'],['pmysch',own?'My Schedule':'Schedule',''],['pjournal','Journal','journal'],['pstats',own?'My Stats':'Stats','stats'],...(canViewPl()?[['pnotes','Scrim notes','notes']]:[])].map(x=>`<button class="ch" data-a="${x[0]}" aria-pressed="${x[2]===pl.page}">${x[1]}</button>`).join('')}</div>`;
  const head=`<div class="row wrap" style="margin-bottom:16px">${tile(cur,48)}<div style="flex:1 1 200px;min-width:0"><h1 class="serif" style="font-size:24px">${T}</h1><p class="mu" style="overflow-wrap:anywhere">${own?esc(cur.name):`Viewing ${esc(nm)}${pl.page==='over'?'':pl.page==='journal'&&canPick()?'. You can add goals for this player here.':'. Read only.'}`}</p></div>${pl.fromRoster?'<button class="no" data-a="phub">Back to Player Hub</button>':backDash}</div><div class="row wrap" style="margin-bottom:20px;justify-content:space-between">${tabs}${pick}</div>`;
  const body=!pl.uid?'<div class="cd"><p class="mu">This team has no one with the Player role yet.</p></div>':!pl.goals?'<p class="mu">Loading…</p>':pl.err?`<div class="cd"><p>${esc(pl.err)}</p></div>`:pl.page==='journal'?journalB(own):pl.page==='stats'?statsB():pl.page==='notes'?notesB():overB();
  return head+body;
@@ -907,8 +910,8 @@ function askDel(title,msg,act,id){const d=$('#dlg');d.innerHTML=`<h2 class="seri
 function statLine(r){const n=r.length,sum=f=>r.reduce((a,x)=>a+(+x[f]||0),0),k=sum('kills'),d=sum('died');return{kost:n?Math.round(sum('kost_point')/n*100)+'%':'—',kd:n?(d?k/d:k).toFixed(2):'—',hs:k?Math.round(sum('headshots')/k*100)+'%':'—'}}
 async function openRoster(){
  view='roster';ros={tid:cur.id,rows:null,err:'',off:[],late:[]};render();
- if(!canPick())return;
- const s=ros,tid=s.tid,t=today(),ids=[...new Set(allMem.filter(m=>m.team_id===tid&&m.roles.includes('player')).map(m=>m.user_id))],none={data:[]};
+ if(!canViewPl())return;
+ const s=ros,tid=s.tid,t=today(),ids=[...new Set(allMem.filter(m=>m.team_id===tid&&plR(m.roles)).map(m=>m.user_id))],none={data:[]};
  const[p,g,r,e,lk]=await Promise.all([ids.length?sb.from('profiles').select('id,email,display_name').in('id',ids):none,sb.from('journal_goals').select('*').eq('team_id',tid),statRows(tid,ids),sb.from('schedule_entries').select('*').eq('team_id',tid).then(q=>tdrQ(tid,q,'entry_date')),sb.from('team_roster').select('name,linked_user_id').eq('team_id',tid)]);
  if(ros!==s)return;
  const bad=[g,r,e].find(x=>x.error);if(bad){s.err=pErr(bad.error);s.rows=[];if(view==='roster')render();return}
@@ -920,7 +923,7 @@ async function openRoster(){
 }
 function rosterV(){
  if(!cur||!ros||ros.tid!==cur.id)return `<div class="cd"><p>Open the Player Hub from a team's dashboard.</p><div>${backDash}</div></div>`;
- if(!canPick())return `<div class="cd"><p>The Player Hub is for this team's coaches and assistant coaches.</p><div>${backDash}</div></div>`;
+ if(!canViewPl())return `<div class="cd"><p>The Player Hub is for this team's coaches, assistant coaches and captains.</p><div>${backDash}</div></div>`;
  const fact=(k,v,c='')=>`<div><span class="mu">${k}</span><b class="${c}" style="display:block;font-weight:600;font-variant-numeric:tabular-nums">${v}</b></div>`,go=(i,p,l)=>`<button class="no" style="height:32px" data-a="phopen" data-id="${i}" data-p="${p}">${l}</button>`;
  const card=r=>`<article class="tr"><div class="row"><span class="av">${esc(r.name[0].toUpperCase())}</span><b style="flex:1;min-width:0;font-size:15px;overflow-wrap:anywhere">${esc(r.name)}</b></div>
  <div class="facts" style="grid-template-columns:repeat(auto-fit,minmax(88px,1fr))">${fact('KOST',r.stat.kost)}${fact('K/D',r.stat.kd)}${fact('Headshot %',r.stat.hs)}${fact('Active goals',r.active)}${fact('Overdue',r.late?`<span aria-hidden="true">⚠</span> ${r.late}`:'None',r.late?'over':'')}${fact('Next off day',r.off?esc(dLabel(schLocal(r.off).d,{month:'short',day:'numeric'})):'None')}</div>
@@ -940,7 +943,7 @@ const killCharts=()=>{charts.forEach(c=>c.destroy());charts=[]};
 const norm=s=>String(s).trim().toLowerCase();
 const parseScore=t=>{const m=/^\s*(\d+)\s*[-–:]\s*(\d+)\s*$/.exec(t||'');return m?{a:+m[1],b:+m[2]}:null};
 const resOf=(a,b)=>a>b?'W':a<b?'L':'D';
-const canAn=()=>hasR(['analyst','coach','assistant_coach']);
+const canAn=()=>hasR(['analyst','coach','assistant_coach']),canAnView=()=>canAn()||hasR(['captain']);
 const aErr=e=>/started_on|'score' column|'split' column/i.test(e.message)?'The map details update is not set up yet. Paste stage6.sql into the Supabase SQL Editor and run it.':/scrim_map_results/i.test(e.message)?'The stats database table is not set up yet. Paste stage5.sql into the Supabase SQL Editor and run it.':sErr(e);
 const roundScore=r=>{const sc=parseScore(r.score);if(sc)return sc;const a=(r.atk_won||0)+(r.def_won||0),b=(r.atk_lost||0)+(r.def_lost||0);return a+b>0?{a,b}:null};
 const hasRounds=r=>!!roundScore(r);
@@ -972,7 +975,7 @@ async function openAnalyst(page){
  Object.assign(an,{page,list:null,err:''});
  if(page==='import')scr={tid:cur.id,st:'form',list:[],err:'',id:null,people:null,notes:{},dErr:''};
  render();
- if(!canAn())return;
+ if(!canAnView()||!canAn()&&!['over','stats'].includes(page))return;
  const s=an,tid=s.tid;let[r,m]=await Promise.all([sb.from('scrims').select('*').eq('team_id',tid),sb.from('scrim_map_results').select('*').eq('team_id',tid)]);r=tdrQ(tid,r,'scrim_date');if(teamDR(tid)&&r.data&&m.data){const ok=new Set(r.data.map(x=>x.id));m={...m,data:m.data.filter(x=>ok.has(x.scrim_id))}}
  if(an!==s)return;
  const bad=r.error||m.error;
@@ -1123,9 +1126,9 @@ function eventsB(){
 }
 function analystV(){
  if(!cur||!an||an.tid!==cur.id)return `<div class="cd"><p>Open the Analyst Deck from a team's dashboard.</p><div>${backDash}</div></div>`;
- if(!canAn())return `<div class="cd"><p>This page is for this team's analysts, coaches and assistant coaches.</p><div>${backDash}</div></div>`;
+ if(!canAnView()||!canAn()&&!['over','stats'].includes(an.page))return `<div class="cd"><p>This page is for this team's analysts, coaches and assistant coaches.</p><div>${backDash}</div></div>`;
  const T={over:'Overview',stats:'Stats',import:'Import',parse:'Parse',scout:'Scouting',events:'Events'}[an.page];
- const tabs=`<div class="row wrap" style="gap:8px;margin-bottom:20px" role="group" aria-label="Analyst pages">${[['aover','Overview','over'],['astats','Stats','stats'],['aimport','Import','import'],['aparse','Parse','parse'],['aevents','Events','events']].map(x=>`<button class="ch" data-a="${x[0]}" aria-pressed="${x[2]===an.page}">${x[1]}</button>`).join('')}</div>`;
+ const tabs=`<div class="row wrap" style="gap:8px;margin-bottom:20px" role="group" aria-label="Analyst pages">${[['aover','Overview','over'],['astats','Stats','stats'],...(canAn()?[['aimport','Import','import'],['aparse','Parse','parse'],['aevents','Events','events']]:[])].map(x=>`<button class="ch" data-a="${x[0]}" aria-pressed="${x[2]===an.page}">${x[1]}</button>`).join('')}</div>`;
  const head=`<div class="row wrap" style="margin-bottom:16px">${tile(cur,48)}<div style="flex:1 1 200px;min-width:0"><h1 class="serif" style="font-size:24px">${T}</h1><p class="mu">${esc(cur.name)}</p></div><div class="row wrap">${an.page==='scout'?'<button class="no" data-a="sct">All scouting</button>':''}${backDash}</div></div>${an.page==='scout'?'':tabs}`;
  if(an.page==='import')return head+importB();
  if(an.page==='parse')return head+replayBox();
@@ -1137,8 +1140,9 @@ function aOverB(){
  const p=anPlayed(),t=tally(p.map(scrimRes));
  const rank=(title,l,none,img)=>`<div class="cd" style="gap:8px"><h2 style="font-size:15px;font-weight:600">${title}</h2>${l.length?l.slice(0,5).map(x=>`<div class="row" style="justify-content:space-between;padding:4px 0"><span class="opr">${img(x.name)}<span style="min-width:0;overflow-wrap:anywhere">${esc(x.name)}</span></span><span class="mu" style="font-variant-numeric:tabular-nums;flex:none">${x.n}</span></div>`).join(''):`<p class="mu">${none}</p>`}</div>`;
  const last=p.slice(0,5);
- const links=`<div class="ov" style="margin-top:16px"><button class="c" data-a="astats"><span class="ic">${ico('<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>')}</span><span><b>Stats</b><small>win rates, maps, results over time</small></span></button><button class="c" data-a="aimport"><span class="ic">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}</span><span><b>Import</b><small>add a scrim, replays</small></span></button></div>`;
- if(!p.length)return `<div class="cd"><p>No scrims logged yet. Add one from Import, or from Scrims in the Coach Deck.</p></div>${links}`;
+ let links=`<div class="ov" style="margin-top:16px"><button class="c" data-a="astats"><span class="ic">${ico('<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>')}</span><span><b>Stats</b><small>win rates, maps, results over time</small></span></button><button class="c" data-a="aimport"><span class="ic">${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}</span><span><b>Import</b><small>add a scrim, replays</small></span></button></div>`;
+ if(!canAn())links='';
+ if(!p.length)return `<div class="cd"><p>No scrims logged yet.${canAn()?' Add one from Import, or from Scrims in the Coach Deck.':''}</p></div>${links}`;
  return `<div class="tiles" style="margin-bottom:16px">${anTile('Scrims logged',p.length)}${anTile('Win rate',t.rate)}${anTile('Record',t.n?t.rec:'—')}</div>
  ${t.n<p.length?`<p class="mu" style="margin-bottom:16px">Win rate counts the ${plural(t.n,'scrim')} with a score.</p>`:''}
  <div class="ov"><div class="cd" style="gap:8px"><h2 style="font-size:15px;font-weight:600">Last 5 scrims</h2>${last.map(s=>{const r=scrimRes(s);return `<button class="u" data-a="asopen" data-id="${s.id}" style="padding:10px;justify-content:space-between"><span style="min-width:0"><b style="display:block;font-weight:600;overflow-wrap:anywhere">vs ${esc(s.opponent)}</b><span class="mu" style="font-size:12.5px">${esc(fmtD(s.scrim_date))}${r?' · '+resWord[r]:''}</span></span><span class="badge" style="flex:none">${esc(wsc(s.score)||'No score')}</span></button>`}).join('')}</div>
@@ -3542,7 +3546,7 @@ async function saveStrat(form,qt){
 async function openCover(){
  view='cover';cov={tid:cur.id,ready:false};render();
  if(!canEditSch())return;
- const s=cov,tid=s.tid,ids=[...new Set(allMem.filter(m=>m.team_id===tid&&m.roles.includes('player')).map(m=>m.user_id))],none={data:[]};
+ const s=cov,tid=s.tid,ids=[...new Set(allMem.filter(m=>m.team_id===tid&&plR(m.roles)).map(m=>m.user_id))],none={data:[]};
  const[e,c,g,t,o,p]=await Promise.all([sb.from('schedule_entries').select('*').eq('team_id',tid).then(q=>tdrQ(tid,q,'entry_date')),sb.from('scrims').select('*').eq('team_id',tid).then(q=>tdrQ(tid,q,'scrim_date')),sb.from('journal_goals').select('*').eq('team_id',tid),sb.from('strats').select('*').eq('team_id',tid),sb.from('strat_opens').select('*').eq('team_id',tid).eq('user_id',me.id),ids.length?sb.from('profiles').select('id,email,display_name').in('id',ids):none]);
  if(cov!==s)return;
  const nm=Object.fromEntries((p.data||[]).map(x=>[x.id,x.display_name||x.email])),td=today(),end=addD(td,6),ev=e.data||[];
@@ -4319,7 +4323,7 @@ function rostInner(){
 async function openTset(){
  view='tset';rost={tid:cur.id,list:null,players:[],err:''};render();
  if(!canEditSch())return;
- const s=rost,tid=s.tid,ids=[...new Set(allMem.filter(m=>m.team_id===tid&&m.roles.includes('player')).map(m=>m.user_id))],[r,p]=await Promise.all([sb.from('team_roster').select('*').eq('team_id',tid),ids.length?sb.from('profiles').select('id,email,display_name').in('id',ids):{data:[]}]);
+ const s=rost,tid=s.tid,ids=[...new Set(allMem.filter(m=>m.team_id===tid&&plR(m.roles)).map(m=>m.user_id))],[r,p]=await Promise.all([sb.from('team_roster').select('*').eq('team_id',tid),ids.length?sb.from('profiles').select('id,email,display_name').in('id',ids):{data:[]}]);
  if(rost!==s)return;
  s.err=r.error?(/schema cache|does not exist/i.test(r.error.message)?'The roster table is not set up yet. Paste stage9.sql into the Supabase SQL Editor and run it.':r.error.message):'';
  s.list=(r.data||[]).sort((a,b)=>a.name.localeCompare(b.name));
@@ -5940,7 +5944,7 @@ const A={
  go:d=>{view=d.v;viewing=false;fm=view==='create'?fm:null;render()},
  soon:()=>toast('Coming in the next stage'),
  updnow:async()=>{try{await fetch(location.pathname,{cache:'reload'})}catch{}location.reload()},
- scrims:async()=>{view='scrims';scr={tid:cur.id,st:'list',list:null,err:'',id:null,people:null,notes:{},dErr:''};render();if(!canSeeS())return;await fetchScrims();if(view==='scrims')render()},
+ scrims:async()=>{view='scrims';scr={tid:cur.id,st:'list',list:null,err:'',id:null,people:null,notes:{},dErr:''};render();if(!canSeeScr())return;await fetchScrims();if(view==='scrims')render()},
  schedule:()=>openSch('',false),
  pmysch:()=>openSch(pl?.tid===cur.id&&pl.uid?pl.uid:isPl()?me.id:'',true),
  pover:()=>openPlayer('over'),pjournal:()=>openPlayer('journal'),pstats:()=>openPlayer('stats'),pnotes:()=>openPlayer('notes'),
