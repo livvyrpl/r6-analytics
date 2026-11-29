@@ -3633,7 +3633,7 @@ async function openSc(page,kind,oppId){
  const s=sco,tid=s.tid,q=t=>sb.from(t).select('*').eq('owner_team_id',tid),[t,m,v,r,c,x,st]=await Promise.all([q('scout_teams'),allRows(()=>q('scout_matches').order('id')),allRows(()=>q('scout_vetoes').order('id')),allRows(()=>q('scout_rounds').order('id')),sb.from('scrims').select('*').eq('team_id',tid),sb.from('scrim_map_results').select('*').eq('team_id',tid),q('scout_settings')]);
  if(sco!==s)return;
  const bad=t.error||m.error||v.error||r.error;
- if(!bad&&canEditS())setTimeout(()=>{if(sco===s){scoreRepair(s);seriesIdFill(s).then(()=>banAuto(s))}},0);Object.assign(s,{err:bad?scErr(bad):'',loaded:true,teams:(t.data||[]).sort((a,b)=>a.name.localeCompare(b.name)),m:m.data||[],v:v.data||[],r:r.data||[]});sbLoad(s);
+ if(!bad&&canEditS())setTimeout(()=>{if(sco===s){scoreRepair(s);aliasRepair(s);seriesIdFill(s).then(()=>banAuto(s))}},0);Object.assign(s,{err:bad?scErr(bad):'',loaded:true,teams:(t.data||[]).sort((a,b)=>a.name.localeCompare(b.name)),m:m.data||[],v:v.data||[],r:r.data||[]});sbLoad(s);
  if(!an||an.tid!==tid)an={tid,list:null,res:[],err:'',mode:'our',from:'',to:'',map:'',recs:[],skipped:0,rc:{},rex:{},rpick:{},rp:null,rerr:'',rteams:null,rroster:[],page:'over'};
  {const cl=tdrRows(tid,c.data||[],'scrim_date'),ok=new Set(cl.map(y=>y.id));an.list=cl;an.res=teamDR(tid)?(x.data||[]).filter(y=>ok.has(y.scrim_id)):x.data||[]}s.st=(st.data||[])[0]||null;
  sb.from('scout_events').select('*').eq('owner_team_id',tid).then(r=>{if(sco!==s)return;s.events=r.error?[]:r.data||[];if(view==='sc'&&s.events.length)render()});
@@ -3948,6 +3948,23 @@ async function mgGo(b){
  const o=r.data||{};actEnd(job,'ok',plural(o.moved||0,'game')+' moved · '+plural(o.removed||0,'duplicate')+' removed');if(rx?.tid===sco.tid){rx.rlib=null;rx.rteams=null}
 }
 const PL_ROLES=['Starter','Sub','Coach','Analyst'];
+// A game between two names proves they are two teams. When both sides of a game turn into the same Scouting team (InControl
+// saved as another name of DarkZero Academy, after a merge or a wrong pick), the side that is only another name is taken off
+// that team: its other names and its Liquipedia link, when they are that name
+async function aliasRepair(s){
+ if(!s||s.arBusy||!canEditS()||!Array.isArray(s.m)||!Array.isArray(s.teams))return;s.arBusy=true;try{
+ const bad=new Map();
+ for(const r of s.m){const a=String(r.team||'').trim(),b=String(r.opponent||'').trim();if(!a||!b||sameName(a,b))continue;const ta=twinOf(a),tb=twinOf(b);if(!ta||!tb||ta.id!==tb.id)continue;
+  const isName=x=>sameName(x,ta.name)||(!!ta.short_name&&sameName(x,ta.short_name)),wrong=isName(a)&&!isName(b)?b:isName(b)&&!isName(a)?a:'';if(!wrong)continue;
+  if(!bad.has(ta.id))bad.set(ta.id,new Set());bad.get(ta.id).add(wrong)}
+ const done=[];
+ for(const [id,names] of bad){const t=s.teams.find(x=>x.id===id);if(!t)continue;const hit=x=>[...names].some(n=>sameName(x,n));
+  const aliases=(t.aliases||[]).filter(x=>!hit(x)),lp=t.source_ids?.liquipedia,up={};if(aliases.length!==(t.aliases||[]).length)up.aliases=aliases;
+  if(lp&&hit(lp)){const{liquipedia:_,...keep}=t.source_ids;up.source_ids=keep}if(!Object.keys(up).length)continue;
+  const w=await sb.from('scout_teams').update(up).eq('id',id).select().single();if(w.error||!w.data)continue;Object.assign(t,w.data);done.push(`${[...names].join(', ')} is no longer counted as ${t.name}`)}
+ if(done.length&&sco===s){s.teams=[...s.teams];actEnd(actStart('Fixing team names'),'ok',done.join(' · ')+' (they played each other, so they are two teams)');if(view==='sc'&&!sdirty)render()}
+ }finally{s.arBusy=false}
+}
 // The roster being edited. Names from a Liquipedia pull that aren't on it yet are added.
 function plRows(t){
  if(sco.plr?.id===t.id)return sco.plr.rows;
