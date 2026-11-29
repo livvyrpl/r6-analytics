@@ -231,6 +231,9 @@ const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{global:{fetch:(u,o)=>{
 const R={coach:'Coach',assistant_coach:'Assistant Coach',analyst:'Analyst',captain:'Captain',player:'Player'},ALL=Object.keys(R);
 // a captain is also a player: own goals, journal, stats and off days
 const plR=l=>(l||[]).includes('player')||(l||[]).includes('captain');
+// a captain is always a player too: ticking Captain ticks Player, and taking Player off takes Captain off
+const roleFix=l=>l.includes('captain')&&!l.includes('player')?[...l,'player']:l;
+const roleTog=(l,r)=>{const o=l.includes(r)?l.filter(x=>x!==r):[...l,r];return r==='player'&&!o.includes('player')?o.filter(x=>x!=='captain'):roleFix(o)};
 const REG=['North America','South America','Europe','Asia Pacific','China'],COL=['#e07cc0','#7cc0e0','#e0c07c','#9ae07c','#c07ce0','#e07c7c','#7ce0c0','#ece8f0'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=s=>document.querySelector(s),ico=p=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -1496,7 +1499,7 @@ function recAlready(a,k){
  const s=recSummary(g),ex=a.rex[s.id];if(!ex||!s.rounds.length)return false;
  const nums=g.files.map(y=>recRoundNo(y.name));if(nums.some(n=>!n))return false;
  // rounds that still need their 2D replay file are read (not saved again); the rest count as done
- const mids=[...new Set(read.map(y=>y.res.matchId).filter(Boolean))],has2d=n=>rpNoBucket||!canEditS()||mids.some(m=>rpListedNow(a.tid,m)?.has(rpName(n)));
+ const gid=ex.row?.replay_match_id||s.id,has2d=n=>rpNoBucket||!canEditS()||!!rpListedNow(a.tid,gid)?.has(rpName(n));
  const done=new Set(ex.done.filter(n=>has2d(n)));
  if(nums.every(n=>done.has(n))){
   const had=parseScore(ex.row.round_score),top=Math.max(...nums),short=!had||had.a+had.b<top||!ex.row.result;
@@ -1535,7 +1538,17 @@ async function recCheck(a,onlyKey){
   const bad=new Set(mine.filter(x=>!inf.has(x.round_number)&&(broken(x)||empty(x)&&!st.has(x.round_number))).map(x=>x.round_number).filter(n=>!a.asGood?.[i]?.has(n)&&!recGoodGet(i).has(n))),have=new Set(mine.filter(x=>!bad.has(x.round_number)).map(x=>x.round_number));(a.bad||(a.bad={}))[i]=bad;
   const done=[...st].filter(n=>have.has(n));inf.forEach(n=>{if(have.has(n)&&!done.includes(n))done.push(n)});a.rex[i]={row,done}});
  gs.forEach(g=>{const s=recSummary(g),ex=a.rex[s.id];if(ex&&!g.files.some(x=>!x.res)&&s.rounds.every(r=>ex.done.includes(r.roundNumber)))ddAdd(g.files.filter(x=>x.res?.ok).flatMap(x=>[x.driveKey,x.fkey]))});
+ await Promise.all(ss.map(s=>a.rex[s.id]&&rpList(tid,a.rex[s.id].row.replay_match_id||s.id)));
+ ss.forEach(s=>{const ex=a.rex[s.id];if(ex)rpFillGame(tid,s,ex.row.replay_match_id)});
  if(rx===a)recPaint();
+}
+// a game's 2D files all live in its own folder: rounds read from another folder (a restarted match) or saved under another
+// round number are copied there, also when the round itself was saved long ago
+async function rpFillGame(tid,s,gid){
+ if(!gid||rpNoBucket||!canEditS())return;const have=await rpList(tid,gid);
+ const moves=s.rounds.filter(r=>r.matchId&&(r.matchId!==gid||(r.rpRound&&r.rpRound!==r.roundNumber))&&!have?.has(rpName(r.roundNumber)));if(!moves.length)return;
+ for(let i=0;i<60&&(rpQ.length||rpBusy);i++)await nap(1000);
+ for(const r of moves){await rpCopy(tid,r.matchId,r.rpRound||r.roundNumber,gid,r.roundNumber);have?.add(rpName(r.roundNumber));rpCache.delete(rpPath(tid,gid,r.roundNumber))}
 }
 const dayShift=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
 const scoreKey=v=>{const p=parseScore(v);return p?[p.a,p.b].sort((x,y)=>x-y).join('-'):''};
@@ -3270,7 +3283,7 @@ const bps1=map=>bpFloors(map,adm.bp?.rows||[]).length;
 function asRp(x){
  prep.rp=prep.rp||{};const m=prepMatch(x);if(!m?.replay_match_id)return{st:'none'};
  const k=m.replay_match_id+'|'+x.r.round_number,s=prep.rp[k];
- if(!s){prep.rp[k]={st:'loading'};const p=prep;rpLoad(p.tid,m.replay_match_id,x.r.round_number).then(R=>{p.rp[k]=R?.tracks?.length?{st:'ok',R}:{st:'missing'};if(prep===p&&view==='prep')render()});return{st:'loading'}}
+ if(!s||s.st==='missing'&&Date.now()-s.at>8000){prep.rp[k]={st:'loading'};const p=prep;rpLoad(p.tid,m.replay_match_id,x.r.round_number).then(R=>{p.rp[k]=R?.tracks?.length?{st:'ok',R}:{st:'missing',at:Date.now()};if(prep===p&&view==='prep')render()});return{st:'loading'}}
  return s;
 }
 // which team in the replay is the one this round is about
@@ -5934,6 +5947,7 @@ function createV(){fm=fm||{color:COL[0],people:[{email:'',roles:['coach']},{emai
  <div class="row" style="justify-content:flex-end;margin-top:20px"><button class="go" data-a="mk">Create team</button></div>`}
 function cap(){if(!$('#tn'))return;Object.assign(fm,{name:$('#tn').value,region:$('#rg').value,league:$('#lg').value});fm.people=[...document.querySelectorAll('.pr')].map(r=>({email:r.querySelector('.pe').value,roles:[...r.querySelectorAll('[aria-pressed=true]')].map(b=>b.dataset.r)}))}
 async function assign(email,tid,roles){
+ roles=roleFix(roles||[]);
  const pr=profs.find(x=>x.email.toLowerCase()===email);
  if(pr)return sb.from('team_members').upsert({team_id:tid,user_id:pr.id,roles});
  const inv=(await sb.from('invites').select('*').eq('email',email).maybeSingle()).data;
@@ -6145,16 +6159,16 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},prepside:d=>{pre
  savename:async()=>{const r=await sb.rpc('update_my_name',{n:$('#dn').value});r.error?toast(r.error.message):(toast('Saved'),$('#dlg').close(),load())},
  srole:async d=>{const r=await sb.rpc('set_site_role',{target:sel,new_role:d.r});r.error?toast(r.error.message):load()},
  susp:async()=>{const u=profs.find(p=>p.id===sel);const r=await sb.rpc('set_suspended',{target:sel,flag:!u.suspended});r.error?toast(r.error.message):load()},
- role:async d=>{const m=allMem.find(x=>x.team_id===d.t&&x.user_id===sel),roles=m.roles.includes(d.r)?m.roles.filter(x=>x!==d.r):[...m.roles,d.r];const r=await sb.from('team_members').upsert({team_id:d.t,user_id:sel,roles});r.error?toast(r.error.message):load()},
+ role:async d=>{const m=allMem.find(x=>x.team_id===d.t&&x.user_id===sel),roles=roleTog(m.roles,d.r);const r=await sb.from('team_members').upsert({team_id:d.t,user_id:sel,roles});r.error?toast(r.error.message):load()},
  rmteam:async d=>{const r=await sb.from('team_members').delete().match({team_id:d.t,user_id:sel});r.error?toast(r.error.message):load()},
  addteam:async()=>{let id=$('#addt').value;if(id.startsWith('scout:')){const x=allScout.find(t=>t.id===id.slice(6)),n=await sb.from('teams').insert({name:x.name,region:x.region||null,league:x.league||null,color:normHex(x.color)||COL[0],logo_url:x.logo_url||null,aliases:x.aliases||[]}).select().single();if(n.error)return toast(n.error.message);await linkScout(n.data);id=n.data.id}const r=await sb.from('team_members').upsert({team_id:id,user_id:sel,roles:['player']});r.error?toast(r.error.message):load()},
  delinv:async d=>{await sb.from('invites').delete().eq('email',d.id);invs=invs.filter(i=>i.email!==d.id);if(adm.inv?.email===d.id)adm.inv=null;load()},
 admgo:d=>{if(d.v==='mteams')adm.mt=null;if(d.v==='bprints')adm.bp=null;if(d.v==='pulls')adm.pl=null;if(d.v==='actlog')adm.log=null;A.go(d)},
-rprole:async d=>{const m=allMem.find(x=>x.team_id===d.t&&x.user_id===d.u);if(!m)return;const roles=m.roles.includes(d.r)?m.roles.filter(x=>x!==d.r):[...m.roles,d.r];const r=await sb.from('team_members').upsert({team_id:d.t,user_id:d.u,roles});if(r.error)return toast(r.error.message);m.roles=roles;if(d.u===me.id)mem[d.t]=roles;render();toast('Roles saved')},
+rprole:async d=>{const m=allMem.find(x=>x.team_id===d.t&&x.user_id===d.u);if(!m)return;const roles=roleTog(m.roles,d.r);const r=await sb.from('team_members').upsert({team_id:d.t,user_id:d.u,roles});if(r.error)return toast(r.error.message);m.roles=roles;if(d.u===me.id)mem[d.t]=roles;render();toast('Roles saved')},
 rpuser:d=>{sel=d.id;view='users';render()},
 ivadd:()=>{ivCap();const v=$('#ivt')?.value;if(v){adm.inv.a.push({team_id:v,roles:['player']});render()}},
 ivrm:d=>{ivCap();adm.inv.a.splice(+d.i,1);render()},
-ivrole:d=>{ivCap();const a=adm.inv.a[+d.i];a.roles=a.roles.includes(d.r)?a.roles.filter(x=>x!==d.r):[...a.roles,d.r];render()},
+ivrole:d=>{ivCap();const a=adm.inv.a[+d.i];a.roles=roleTog(a.roles,d.r);render()},
 ivsave:(d,b)=>ivSave(b),ivnew:()=>{adm.inv=null;render()},
 ivedit:d=>{const i=invs.find(x=>x.email===d.id);if(!i)return;adm.inv={email:i.email,site_role:i.site_role,a:(i.assignments||[]).map(a=>({team_id:a.team_id,roles:[...(a.roles||[])]})),edit:true};render();window.scrollTo?.(0,0)},
 ivlink:async()=>{const u=signupLink();try{await navigator.clipboard.writeText(u);toast('Sign-up link copied: '+u)}catch{prompt('Copy this sign-up link',u)}},
