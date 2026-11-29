@@ -2,7 +2,7 @@
 // Reads a series from its official Rainbow Six esports match page (ubisoft.com/esports) and/or its siege.gg page:
 // the map veto in order, the order the maps were played, and every map's operator bans. No secrets needed.
 // Body: { r6?: "official match id", gg?: "siege.gg match id" }. The official page is used first, siege.gg fills what it lacks.
-const ORIGINS = ['https://livvyrpl.github.io'];
+const ORIGINS = ['https://livanalytics.xyz', 'https://www.livanalytics.xyz', 'https://livvyrpl.github.io'];
 const cors = (o: string | null) => ({
   'Access-Control-Allow-Origin': o && (ORIGINS.includes(o) || /^http:\/\/localhost(:\d+)?$/.test(o)) ? o : ORIGINS[0],
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',

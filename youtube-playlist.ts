@@ -2,7 +2,7 @@
 // Reads the title, link and upload date of every video in a YouTube playlist (or a channel's uploads, newest 2,000),
 // or a Bilibili channel's collections / video links, so Missing data can match VODs to games.
 // Needs a secret named YOUTUBE_API_KEY (Supabase > Edge Functions > Secrets). Only signed-in users of the site can call it.
-const ORIGINS = ['https://livvyrpl.github.io'];
+const ORIGINS = ['https://livanalytics.xyz', 'https://www.livanalytics.xyz', 'https://livvyrpl.github.io'];
 const cors = (o: string | null) => ({
   'Access-Control-Allow-Origin': o && (ORIGINS.includes(o) || /^http:\/\/localhost(:\d+)?$/.test(o)) ? o : ORIGINS[0],
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
