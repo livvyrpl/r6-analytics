@@ -2930,6 +2930,7 @@ function rppSiteMasks(paint,M,cols){
 // inside its colour; the position with the most votes wins. Counting votes (not adding distances) means a few odd spots
 // (a jump, a rappel, a window) can't pull the floors off the stairs.
 function rpcShapeFit(c,M,panels,bands,pairs,pin,f0,stairs,masks){
+ const AWT=0.5,AWJ=0.25;// how much attackers outside count (vote, fine-tune)
  const W=M.W,H=M.H,bOf=z=>bands.findIndex(b=>z>=b.z0&&z<b.z1);
  // floor changes: every one from every round read (not gathered), on both floors it joins
  const ch=[];[...c.Rs,...(c.more||[])].forEach(R=>R.tracks.forEach(t=>{const P=t.points;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];if(b[0]-a[0]>0.6)continue;const ba=bOf(a[3]),bb=bOf(b[3]);if(ba<0||bb<0||ba===bb||Math.abs(ba-bb)>1)continue;if(Math.hypot(b[1]-a[1],b[2]-a[2])>3)continue;ch.push({x:(a[1]+b[1])/2,y:(a[2]+b[2])/2,lo:Math.min(ba,bb),hi:Math.max(ba,bb)})}}));
@@ -2941,12 +2942,15 @@ function rpcShapeFit(c,M,panels,bands,pairs,pin,f0,stairs,masks){
   // where the defenders walk in prep (they are always inside the building)
   const DP=[];[...c.Rs,...(c.more||[])].forEach(R0=>{const di=R0.teams.findIndex(x=>x.role==='Defense'),pe=R0.clock?.prepSeconds||40;R0.tracks.forEach(tr=>{if(tr.teamIndex!==di)return;tr.points.forEach(q=>{if(q[0]>3&&q[0]<pe&&bOf(q[3])===bi)DP.push([q[1],q[2]])})})});
   const dst=Math.max(1,Math.floor(DP.length/300)),dp=DP.filter((_,i)=>i%dst===0);
+  // where the attackers are in the first seconds after prep (still outside: a floor drawn too small pulls them inside)
+  const AP=[];[...c.Rs,...(c.more||[])].forEach(R0=>{const di=R0.teams.findIndex(x=>x.role==='Defense'),pe=R0.clock?.prepSeconds||40;if(di<0)return;R0.tracks.forEach(tr=>{if(tr.teamIndex===di)return;tr.points.forEach(q=>{if(q[0]>pe&&q[0]<pe+10&&bOf(q[3])===bi)AP.push([q[1],q[2]])})})});
+  const ast=Math.max(1,Math.floor(AP.length/300)),ap=AP.length>=30?AP.filter((_,i)=>i%ast===0):[];
   const S0=useStairs?ch.filter(q=>q.lo===bi||q.hi===bi):[],sst0=Math.max(1,Math.ceil(S0.length/400)),S=S0.filter((_,i)=>i%sst0===0),pins=pin.filter(q=>q.bi===bi&&q.p===p&&masks[norm(q.name)]);
   // every defender's own start at a coloured site of this floor (not just the middle of them): each one votes for its colour
   const pxOf={},dOf={};pins.forEach(q=>{const k=norm(siteCanon(c.map,q.name));pxOf[k]=pix(i=>masks[norm(q.name)][i]===0,L,R,1200);dOf[k]=masks[norm(q.name)]});const ST0=[];
   [...c.Rs,...(c.more||[])].forEach(R0=>{const k=R0.site&&norm(siteCanon(c.map,R0.site));if(!k||!pxOf[k])return;const di=R0.teams.findIndex(x=>x.role==='Defense');R0.tracks.forEach(tr=>{if(tr.teamIndex!==di)return;const q=tr.points.find(q=>q[0]>3);if(q&&bOf(q[3])===bi)ST0.push({x:q[1],y:q[2],px:pxOf[k],D:dOf[k]})})});
   const sst=Math.max(1,Math.ceil(ST0.length/150)),starts=ST0.filter((_,i)=>i%sst===0);
-  return{bi,p,L,R,S,dp,starts,blue:useStairs?pix(i=>M.blue[i],L,R,1800):[],pins:pins.map(q=>({x:q.x,y:q.y,px:pix(i=>masks[norm(q.name)][i]===0,L,R,1800)}))}}).filter(F=>(F.S.length&&F.blue.length)||F.pins.length);
+  return{bi,p,L,R,S,dp,ap,starts,blue:useStairs?pix(i=>M.blue[i],L,R,1800):[],pins:pins.map(q=>({x:q.x,y:q.y,px:pix(i=>masks[norm(q.name)][i]===0,L,R,1800)}))}}).filter(F=>(F.S.length&&F.blue.length)||F.pins.length);
  if(!floors.length)return{};
  // a site start counts as much as a fifth of the floor changes (and at least 8)
  const nS=floors.reduce((s,F)=>s+F.S.length,0),nP=floors.reduce((s,F)=>s+F.pins.length,0)||1,PW=Math.max(8,nS*0.2/nP);
@@ -2965,10 +2969,11 @@ function rpcShapeFit(c,M,panels,bands,pairs,pin,f0,stairs,masks){
   const blur=k=>{let t=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)t+=acc[k+dy*AW+dx]||0;return t};
   const DPr=F.dp.map(q=>rot(q[0],q[1])),IW=F.S.length+(WS?WS*F.starts.length/2:PW*F.pins.length);
   const inFrac=k=>{if(!DPr.length)return 0;const tx=(k%AW)+ox,ty=((k/AW)|0)+oy;let n=0;for(const [u0,v0] of DPr){const u=(u0+tx)|0,v=(v0+ty)|0;if(u<F.L||u>=F.R||v<0||v>=H)continue;const i=v*W+u;if(OK[i]||M.dark[i])n++}return n/DPr.length};
+  const APr=F.ap.map(q=>rot(q[0],q[1])),outFrac=k=>{if(!APr.length)return 0;const tx=(k%AW)+ox,ty=((k/AW)|0)+oy;let n=0;for(const [u0,v0] of APr){const u=(u0+tx)|0,v=(v0+ty)|0;if(u<F.L||u>=F.R||v<0||v>=H){n++;continue}const i=v*W+u;if(!OK[i]&&!M.dark[i])n++}return n/APr.length},side=k=>inFrac(k)+AWT*outFrac(k);
   const cand=touched.map(k=>[k,blur(k)]).sort((a,b)=>b[1]-a[1]),picks=[];for(const [k,v] of cand){if(picks.length>=10)break;if(picks.some(([j])=>Math.abs(j%AW-k%AW)<4&&Math.abs(((j/AW)|0)-((k/AW)|0))<4))continue;picks.push([k,v])}
-  let best=-1,bk=0;for(const [k,v] of picks){const sc=v+IW*inFrac(k);if(sc>best){best=sc;bk=k}}
+  let best=-1,bk=0;for(const [k,v] of picks){const sc=v+IW*side(k);if(sc>best){best=sc;bk=k}}
   // a little around the best spot, for the most inside
-  {const k0=bk;for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const k=k0+dy*AW+dx;if(k<0||k>=AW*AH)continue;const sc=blur(k)+IW*inFrac(k);if(sc>best){best=sc;bk=k}}}
+  {const k0=bk;for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const k=k0+dy*AW+dx;if(k<0||k>=AW*AH)continue;const sc=blur(k)+IW*side(k);if(sc>best){best=sc;bk=k}}}
   // the middle of the best spot (weighted over its neighbours)
   let sw=0,sx=0,sy=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const w=acc[bk+dy*AW+dx]||0;sw+=w;sx+=w*dx;sy+=w*dy}
   for(const k of touched){acc[k]=0}
@@ -2994,11 +2999,12 @@ function rpcShapeFit(c,M,panels,bands,pairs,pin,f0,stairs,masks){
  // last, each floor fine-tuned (a few pixels, a few percent of size) for the most site starts inside their colour, floor
  // changes on blue stairs and prep defenders inside the building, counted directly
  const B2=M.blueD||(useStairs?rpcDist(M.blue,W,H):null),rad=B.r*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad);
- floors.forEach((F,i)=>{const P=per[i],st=F.starts.map(q=>({x:q.x,y:q.y,D:q.D})),S2=B2?F.S:[],dp=F.dp;if(!st.length&&!S2.length)return;
+ floors.forEach((F,i)=>{const P=per[i],st=F.starts.map(q=>({x:q.x,y:q.y,D:q.D})),S2=B2?F.S:[],dp=F.dp,ap=F.ap;if(!st.length&&!S2.length)return;
   const J=(s,tx,ty)=>{const pr=(x,y)=>{const X=B.fx?-x:x;return[F.L+tx+s*(X*cs-y*sn),ty-s*(X*sn+y*cs)]},at=(D,u,v)=>{u=u|0;v=v|0;return u<F.L||u>=F.R||v<0||v>=H?99:D[v*W+u]};
    let a=0;for(const q of st){const [u,v]=pr(q.x,q.y);a+=Math.max(0,1-at(q.D,u,v)/4)}let b=0;for(const q of S2){const [u,v]=pr(q.x,q.y);b+=Math.max(0,1-at(B2,u,v)/5)}
    let c2=0;for(const q of dp){const [u,v]=pr(q[0],q[1]);const uu=u|0,vv=v|0;if(uu>=F.L&&uu<F.R&&vv>=0&&vv<H&&(OK[vv*W+uu]||M.dark[vv*W+uu]))c2++}
-   return(st.length?a/st.length:0)+(S2.length?b/S2.length:0)+(dp.length?0.5*c2/dp.length:0)};
+   let c3=0;for(const q of ap){const [u,v]=pr(q[0],q[1]);const uu=u|0,vv=v|0;if(!(uu>=F.L&&uu<F.R&&vv>=0&&vv<H&&(OK[vv*W+uu]||M.dark[vv*W+uu])))c3++}
+   return(st.length?a/st.length:0)+(S2.length?b/S2.length:0)+(dp.length?0.5*c2/dp.length:0)+(ap.length?AWJ*c3/ap.length:0)};
   let bs=P.s,bx=P.q.tx,by=P.q.ty,bj=J(bs,bx,by);
   for(const step of [3,1]){const s0=bs,x0=bx,y0=by;for(let m=-3;m<=3;m++)for(let dx=-4;dx<=4;dx++)for(let dy=-4;dy<=4;dy++){const s1=s0*(1+m*0.01*step/1.5),x1=x0+dx*step,y1=y0+dy*step,j=J(s1,x1,y1);if(j>bj+1e-9){bj=j;bs=s1;bx=x1;by=y1}}}
   per[i]={s:bs,q:{...P.q,tx:bx,ty:by}}});
