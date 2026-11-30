@@ -2489,7 +2489,8 @@ async function prepSave(b,auto){
 // The viewer draws the players on the map's floor plans, lined up in Admin, Default Plans, Replay maps.
 const RP_B='replays';
 // the version goes in the file name: rounds stored by an older reader (no facing or drones) are read and stored again
-const RP_V=2,rpName=n=>`R${String(n).padStart(2,'0')}-v${RP_V}.json.gz`,rpPath=(tid,mid,n)=>`${tid}/${mid}/${rpName(n)}`,rpOld=(tid,mid,n)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}.json.gz`;
+// v3: reinforcements, gadgets, holes and how the round was won (older files still open until the game is read again)
+const RP_V=3,rpPrev=(tid,mid,n)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}-v2.json.gz`,rpName=n=>`R${String(n).padStart(2,'0')}-v${RP_V}.json.gz`,rpPath=(tid,mid,n)=>`${tid}/${mid}/${rpName(n)}`,rpOld=(tid,mid,n)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}.json.gz`;
 // which rounds of a replay already have their 2D file, read once per visit to the Import page
 const rpListed=new Map(),rpListedSet=new Map();
 const rpListedNow=(tid,mid)=>rpListedSet.get(tid+'/'+mid)||null;
@@ -2521,7 +2522,7 @@ async function rpCopy(tid,from,fromN,to,toN){try{if(from===to&&fromN===toN)retur
 const rpCache=new Map();
 async function rpLoad(tid,mid,n){
  const k=rpPath(tid,mid,n);if(rpCache.has(k))return rpCache.get(k);
- const p=(async()=>{let d=await sb.storage.from(RP_B).download(k);if(d.error||!d.data)d=await sb.storage.from(RP_B).download(rpOld(tid,mid,n));if(d.error||!d.data)return null;try{return await rpUngz(d.data)}catch{return null}})();
+ const p=(async()=>{let d=await sb.storage.from(RP_B).download(k);if(d.error||!d.data)d=await sb.storage.from(RP_B).download(rpPrev(tid,mid,n));if(d.error||!d.data)d=await sb.storage.from(RP_B).download(rpOld(tid,mid,n));if(d.error||!d.data)return null;try{return await rpUngz(d.data)}catch{return null}})();
  rpCache.set(k,p);const v=await p;if(!v)rpCache.delete(k);return v;
 }
 // ---- floors: by height. Calibrated floors have their own height range; otherwise floors are found from where players stood.
