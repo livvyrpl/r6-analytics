@@ -835,6 +835,18 @@ func (r *Reader) buildHoles(b []byte, from int, elapsed func(uint32) float32, tr
 		}
 		n := float32(len(h.ms))
 		cx, cy, cz = cx/n, cy/n, cz/n
+		// a wall is flat: most of its marks face the same way (furniture and corners scatter them)
+		if nl := math.Hypot(float64(nx), float64(ny)); nl > 0 {
+			same := 0
+			for _, o := range h.ms {
+				if (float64(o.nx)*float64(nx)+float64(o.ny)*float64(ny))/nl/math.Max(1e-6, math.Hypot(float64(o.nx), float64(o.ny))) > 0.82 {
+					same++
+				}
+			}
+			if float32(same) < 0.75*n {
+				continue
+			}
+		}
 		// the floor under it: the usual height of players standing within 4 m (and not above it)
 		zs := []float64{}
 		for _, tr := range tracks {

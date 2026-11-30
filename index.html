@@ -23,6 +23,12 @@ header{display:flex;align-items:center;gap:12px;padding:6px 20px;border-bottom:1
 .asgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:12px}.ascd{gap:10px;min-width:0}
 .ascd .prps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px}.ascd .prp{padding:8px 10px;border:1px solid var(--bd);border-radius:10px;background:rgba(0,0,0,.25);gap:6px}.ascd .prp>b{flex:1 1 100%}
 .asrm{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:8px}.asrm>div{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;background:rgba(0,0,0,.25);font-size:13px}
+.rpovs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px}.rpov{border:1px solid var(--bd);border-radius:12px;background:rgba(0,0,0,.28);min-width:0}.rpov.on{grid-column:1/-1;border-color:rgba(var(--pk-rgb),.45)}
+.rpov-h{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;width:100%;padding:12px 14px;cursor:pointer;font-size:13px}.rpov-h:disabled{cursor:default}.rpov-h:focus-visible{outline:2px solid var(--pk);outline-offset:-2px;border-radius:12px}
+.rpov-t{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.75}.rpov-h>b{font-size:15px}
+.rpov-d{display:flex;flex-direction:column;gap:4px;padding:0 10px 12px;max-height:340px;overflow-y:auto}.rpov-r{all:unset;box-sizing:border-box;display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13px}.rpov-r:hover,.rpov-r:focus-visible{background:rgba(var(--pk-rgb),.14)}
+.rpov-tm{font-variant-numeric:tabular-nums;opacity:.8}.rpov-pl{display:flex;flex-wrap:wrap;gap:6px 14px;padding:4px 8px 8px;font-size:12.5px}.rpov-pl>span{display:inline-flex;align-items:center;gap:5px}
+.rpov-kv{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rpov-kv>span{display:flex;flex-direction:column}.rpov-kv b{font-size:15px}.rpov-kv small{opacity:.7}
 .asshot{display:block;width:100%;aspect-ratio:16/7;border-radius:10px;background:#0b0b10}
 .asov{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
 .asr{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr) auto 60px;gap:6px 12px;align-items:center;padding:8px 10px;border:1px solid var(--bd);border-radius:9px;background:rgba(0,0,0,.3);color:var(--tx);font:inherit;font-size:13px;text-align:left;cursor:pointer}.asro{display:flex;gap:2px}.asro .opi{width:22px;height:22px}@media(max-width:700px){.asr{grid-template-columns:minmax(0,1fr) auto}.asr>span:nth-child(2),.asr>span:nth-child(3){display:none}}
@@ -1232,7 +1238,7 @@ function drawCharts(){
 }
 const fmtSize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
 // REPLAYS: read in a worker on this device, previewed, then saved. The files themselves never leave the browser.
-const REC_VER='2026-11-30c',REC_TIMEOUT=12e4,TRADE_SECS=5,squash=s=>norm(s).replace(/[^a-z0-9]/g,'');
+const REC_VER='2026-11-30d',REC_TIMEOUT=12e4,TRADE_SECS=5,squash=s=>norm(s).replace(/[^a-z0-9]/g,'');
 const repMap=n=>{n=mapUnk(n);const s=squash(n),p=MAP_POOL.find(m=>squash(m[0])===s);return p?p[0]:String(n||'').replace(/([a-z])([A-Z0-9])/g,'$1 $2')};
 const repOp=n=>{const s=squash(opKey(n)),o=OPS.find(x=>squash(opKey(x[0]))===s);return o?o[0]:String(n||'')};
 const repErr=e=>/schema cache|does not exist|column/i.test(e.message)?'The replay database tables are not set up yet. Paste stage12.sql and stage13.sql into the Supabase SQL Editor and run them.':scErr(e);
@@ -2462,7 +2468,7 @@ const rpGz=async o=>new Response(new Blob([JSON.stringify(o)]).stream().pipeThro
 const rpUngz=async b=>JSON.parse(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text());
 let rpNoBucket=false;const rpHave=new Map(),rpQ=[];let rpBusy=0;
 // the round as the viewer needs it, without the scoreboard numbers
-const rpSlim=r=>({v:1,matchId:r.matchId,roundNumber:r.roundNumber,map:r.map,timestamp:r.timestamp||'',site:r.site||'',winningTeam:r.winningTeam??null,teams:(r.teams||[]).map(t=>({name:t.name,role:t.role})),players:(r.players||[]).map(p=>({username:p.username,teamIndex:p.teamIndex,operator:p.operator,role:p.role})),kills:(r.kills||[]).map(k=>({killer:k.killer,target:k.target,time:k.timeSeconds,headshot:!!k.headshot})),clock:r.clock||null,tracks:r.tracks||[],drones:r.drones||[],reinforced:r.reinforced||[],gadgets:r.gadgets||[],holes:r.holes||[]});
+const rpSlim=r=>({v:1,matchId:r.matchId,roundNumber:r.roundNumber,map:r.map,timestamp:r.timestamp||'',site:r.site||'',winningTeam:r.winningTeam??null,winCondition:r.winCondition||'',teams:(r.teams||[]).map(t=>({name:t.name,role:t.role})),players:(r.players||[]).map(p=>({username:p.username,teamIndex:p.teamIndex,operator:p.operator,role:p.role})),kills:(r.kills||[]).map(k=>({killer:k.killer,target:k.target,time:k.timeSeconds,headshot:!!k.headshot})),clock:r.clock||null,tracks:r.tracks||[],drones:r.drones||[],reinforced:r.reinforced||[],gadgets:r.gadgets||[],holes:r.holes||[]});
 function rpQueue(tid,res){
  if(rpNoBucket||!tid||!res?.matchId||!res.roundNumber||!(res.tracks||[]).length)return;
  rpQ.push([tid,rpSlim(res)]);rpPump();
@@ -2568,6 +2574,14 @@ function rpStop(){if(rpv){rpv.playing=false;cancelAnimationFrame(rpv.raf)}}
 const rpFloorOf=z=>{const f=rpv.ms.floors;for(let i=0;i<f.length;i++)if(z>=f[i].z0&&z<f[i].z1)return i;return z<(f[0]?.z0??0)?0:f.length-1};
 const rpEnd=()=>Math.max(rpv.R.clock?.end||0,...rpv.R.tracks.map(t=>t.points.length?t.points[t.points.length-1][0]:0));
 const rpTeamCol=i=>i===0?'#3d8ef3':'#f0913a';
+// a hole counts only when it is on a wall of the floor plan: a dark line within 0.8 m of it (the line-up can be a little off)
+function rpHoleOnWall(ho,ms){
+ if(!ms?.cal)return true;const f=ms.floors,F=f.find(e=>ho.z-1>=e.z0&&ho.z-1<e.z1)||(ho.z-1<f[0].z0?f[0]:f[f.length-1]),img=rpImage(F.url);if(!img)return true;
+ const k=F.url+'|'+F.s+'|'+F.tx+'|'+F.ty;if(ho._wk===k)return ho._w;const o=rpIn(img);if(!o)return true;const M=o.M;
+ const rad=(F.r||0)*Math.PI/180,X=F.fx?-ho.x:ho.x,u=(F.tx+F.s*(X*Math.cos(rad)-ho.y*Math.sin(rad)))*M.sc,v=(F.ty-F.s*(X*Math.sin(rad)+ho.y*Math.cos(rad)))*M.sc,R0=Math.max(2,Math.round(F.s*0.8*M.sc));
+ let on=false;for(let dy=-R0;dy<=R0&&!on;dy++)for(let dx=-R0;dx<=R0;dx++){const xx=Math.round(u)+dx,yy=Math.round(v)+dy;if(xx<0||yy<0||xx>=M.W||yy>=M.H||dx*dx+dy*dy>R0*R0)continue;if(M.dark[yy*M.W+xx]){on=true;break}}
+ ho._wk=k;ho._w=on;return on;
+}
 // gadget names by the codes in the replay (only the ones known for sure; the rest show as a plain gadget)
 const RP_GAD={'2D1E3A9A':'Signal Disruptor','2D1AAB9A':'Welcome Mat','D2F8F39A':'Shock Wire','FC72B39A':'Volcán Canister','2D1E3B16':'Nitro Cell','133B519A/0CC9B9B2':'Kóna Station','133B519A/4F01B6B2':'Banshee','133B519A/2D1C4FB2':'ADS','1CA56E9A/2D1DAE35':'Black Mirror','9B72AE9A':'Kiba Barrier',
  // matched to their operator over 157 pro rounds (always on that operator's team, and in nearly all of that operator's rounds)
@@ -2652,7 +2666,7 @@ function rpDraw(cvIn){
   g.globalAlpha=1}
  // holes in walls from when they opened: a green burst for a rotate, H for a head hole, F for a foot hole, a dot for the rest
  // (the ones made in prep are the defenders'; later ones show for both teams)
- for(const ho of R.holes||[]){if(t<ho.t||(one>=0&&ho.teamIndex>=0&&ho.teamIndex!==one))continue;const hfl=rpFloorOf(ho.z-1),here=P.sheet||hfl===v.floor;if(!here&&!v.others)continue;
+ for(const ho of R.holes||[]){if(t<ho.t||(one>=0&&ho.teamIndex>=0&&ho.teamIndex!==one)||!rpHoleOnWall(ho,v.ms))continue;const hfl=rpFloorOf(ho.z-1),here=P.sheet||hfl===v.floor;if(!here&&!v.others)continue;
   const [x,y]=P.p(ho.x,ho.y,hfl),h=Math.max(3,sz*0.45);g.globalAlpha=here?1:0.3;
   if(ho.kind==='rotate'){g.fillStyle='#00b400';g.strokeStyle='#fff';g.lineWidth=1;g.beginPath();for(let i=0;i<16;i++){const a=i*Math.PI/8,rr=i%2?h*0.55:h*1.3;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}g.closePath();g.fill();g.stroke()}
   else if(ho.kind==='head'||ho.kind==='foot'){g.fillStyle='#fff';g.strokeStyle='#111';g.lineWidth=1.5;g.fillRect(x-h,y-h,2*h,2*h);g.strokeRect(x-h,y-h,2*h,2*h);g.fillStyle='#111';g.font='700 '+Math.round(h*1.5)+'px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(ho.kind==='head'?'H':'F',x,y+0.5)}
@@ -3455,11 +3469,58 @@ function asShotDraw(){
   rpDraw(cv);
  }finally{rpv=keep}
 }
+// rooms of a map, ready to use now (loads them the first time and draws the page again)
+const rpRoomsNowC=new Map();
+function rpRoomsNow(map){
+ const rs=siteSet?.replay_maps?.[map]?.rooms;if(!rs?.list?.length)return null;const c=rpRoomsNowC.get(map);if(c&&c.url===rs.url)return c.RM;
+ rpRoomsNowC.set(map,{url:rs.url,RM:null});rpRoomsReady(map).then(RM=>{rpRoomsNowC.set(map,{url:rs.url,RM});if(view==='prep')render()});return null;
+}
+// where something is, in words: its room when the map's rooms are named, else its floor
+function rpWhere(R,ms,x,y,z){
+ const RM=rpRoomsNow(mapCanon(R.map));const r=RM?rpRoomAt(RM,ms,x,y,z):'';if(r)return r;
+ const f=ms.floors;let i=f.findIndex(e=>z>=e.z0&&z<e.z1);if(i<0)i=z<(f[0]?.z0??0)?0:f.length-1;return f.length>1?(f[i]?.name||''):'';
+}
+// the round in numbers, under the 2D replay: each part a box; kills and utility open into a list that moves the replay there
+function rpOverviewH(R,mine){
+ const c=R.clock||{},pre=c.prepSeconds||0,ms=rpMapSetup(R),tn=i=>esc(R.teams?.[i]?.name||'Team '+(i+1)),tc=i=>rpTeamCol(i),pl=n=>R.players.find(p=>p.username===n),opn=n=>pl(n)?.operator||'';
+ const at=t=>{const k=rpClock(R,t);return (k.ph?k.ph+' ':'')+rpFmt(k.s)},go=(t,lbl)=>`<button class="rpov-r" data-a="rpgo" data-t="${Math.max(0,t-2).toFixed(2)}">${lbl}</button>`;
+ const kills=(R.kills||[]).map(k=>({...k,t:rpKillT(R,k)})).sort((a,b)=>a.t-b.t),open=prep.rpOv||'';
+ const defI=(R.teams||[]).findIndex(x=>x.role==='Defense'),attI=1-defI;
+ // how it was won
+ const plant=(R.gadgets||[]).find(g=>g.code==='59F6D09A'&&g.code2==='33C17729');
+ const wc={KilledOpponents:'All of the other team eliminated',DisabledDefuser:'Defuser disabled',DefusedBomb:'Defuser planted and held',SecuredArea:'Area secured',Time:'Time ran out',ExtractedHostage:'Hostage extracted'}[R.winCondition]||'';
+ const win=R.winningTeam,won=win!=null?`<b style="color:${tc(win)}">${tn(win)}</b> won`:'Winner not known',how=wc||(plant?'The defuser was planted':'');
+ const box=(k,title,sum,detail)=>`<section class="rpov${open===k?' on':''}"><button class="rpov-h" data-a="rpov" data-k="${k}" aria-expanded="${open===k}"${detail?'':' disabled'}><span class="rpov-t">${title}</span>${sum}</button>${open===k&&detail?`<div class="rpov-d">${detail}</div>`:''}</section>`;
+ const resB=`<section class="rpov"><div class="rpov-h" style="cursor:default"><span class="rpov-t">Result</span><b>${won}</b><span class="mu">${esc(how||'How it was won is not known')}</span></div></section>`;
+ // kills
+ const per={};kills.forEach(k=>{per[k.killer]=(per[k.killer]||0)+1});const tk=[0,1].map(i=>kills.filter(k=>pl(k.killer)?.teamIndex===i).length);
+ const topN=Object.entries(per).sort((a,b)=>b[1]-a[1])[0];
+ const kSum=`<span><b style="color:${tc(0)}">${tk[0]}</b> – <b style="color:${tc(1)}">${tk[1]}</b></span><span class="mu">${topN?esc(topN[0])+' got '+plural(topN[1],'kill'):'No kills'}</span>`;
+ const kDet=kills.length?`<div class="rpov-pl">${R.players.slice().sort((a,b)=>(per[b.username]||0)-(per[a.username]||0)).map(p=>`<span>${opIcon(p.operator)}<b style="color:${tc(p.teamIndex)}">${esc(p.username)}</b> ${per[p.username]||0}</span>`).join('')}</div>`+kills.map(k=>go(k.t,`<span class="rpov-tm">${at(k.t)}</span><span><b style="color:${tc(pl(k.killer)?.teamIndex)}">${esc(k.killer)}</b> ${k.headshot?'<span class="mu">headshot</span> ':''}killed <b style="color:${tc(pl(k.target)?.teamIndex)}">${esc(k.target)}</b></span>`)).join(''):'';
+ const fb=kills[0],fbB=fb?`<section class="rpov"><button class="rpov-h" data-a="rpgo" data-t="${Math.max(0,fb.t-2).toFixed(2)}"><span class="rpov-t">Opening kill</span><b><span style="color:${tc(pl(fb.killer)?.teamIndex)}">${esc(fb.killer)}</span> on <span style="color:${tc(pl(fb.target)?.teamIndex)}">${esc(fb.target)}</span></b><span class="mu">${at(fb.t)}${fb.headshot?' · headshot':''}</span></button></section>`:'';
+ const plB=plant?`<section class="rpov"><button class="rpov-h" data-a="rpgo" data-t="${Math.max(0,plant.t-2).toFixed(2)}"><span class="rpov-t">Plant</span><b>Planted at ${at(plant.t)}</b><span class="mu">${esc(rpWhere(R,ms,plant.x,plant.y,plant.z)||'')}${plant.owner?' · '+esc(plant.owner):''}</span></button></section>`:'';
+ // utility: gadgets, reinforcements, holes and drones, team by team
+ const items=[];
+ (R.gadgets||[]).forEach(g=>{if(g===plant)return;items.push({t:g.t,team:g.teamIndex,what:rpGadName(g,R)||'Gadget',who:g.owner||'',x:g.x,y:g.y,z:g.z})});
+ (R.reinforced||[]).forEach(f=>items.push({t:f.t,team:defI,what:f.hatch?'Reinforced hatch':'Reinforced wall',who:'',x:f.x,y:f.y,z:f.z+0.3}));
+ (R.holes||[]).filter(h=>rpHoleOnWall(h,ms)).forEach(h=>items.push({t:h.t,team:h.teamIndex,what:{head:'Head hole',foot:'Foot hole',rotate:'Rotate',hole:'Hole'}[h.kind]||'Hole',who:'',x:h.x,y:h.y,z:h.z-1}));
+ (R.drones||[]).forEach(d=>{const q=d.points?.[0];if(q)items.push({t:q[0],team:d.teamIndex,what:'Drone',who:d.owner||'',x:q[1],y:q[2],z:q[3]})});
+ items.sort((a,b)=>a.t-b.t);
+ const cnt=i=>{const m={};items.filter(o=>o.team===i).forEach(o=>m[o.what]=(m[o.what]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1])};
+ const uSum=[0,1].map(i=>{const l=cnt(i);return `<span><b style="color:${tc(i)}">${tn(i)}</b> <span class="mu">${l.length?l.slice(0,4).map(([w,n])=>n+'× '+esc(w)).join(', ')+(l.length>4?'…':''):'none seen'}</span></span>`}).join('');
+ const uDet=items.length?items.map(o=>go(o.t,`<span class="rpov-tm">${at(o.t)}</span><span><b style="color:${o.team>=0?tc(o.team):'inherit'}">${esc(o.what)}</b>${o.who?' <span class="mu">· '+esc(o.who)+'</span>':''}</span><span class="mu">${esc(rpWhere(R,ms,o.x,o.y,o.z))}</span>`)).join(''):'';
+ // a few more numbers
+ const hs=kills.filter(k=>k.headshot).length,deaths=c.deaths||{},alive=[0,1].map(i=>R.players.filter(p=>p.teamIndex===i&&deaths[p.username]==null).length);
+ const trade=kills.filter((k,i)=>kills.slice(0,i).some(j=>j.killer===k.target&&k.t-j.t<=5&&pl(j.target)?.teamIndex===pl(k.killer)?.teamIndex)).length;
+ const dur=(c.end||0)-(c.actionStart||pre);
+ const moreB=`<section class="rpov"><div class="rpov-h" style="cursor:default"><span class="rpov-t">More</span><span class="rpov-kv"><span><b>${kills.length?Math.round(hs/kills.length*100)+'%':'—'}</b><small>headshot kills</small></span><span><b>${trade}</b><small>trades (5 s)</small></span><span><b><span style="color:${tc(0)}">${alive[0]}</span> v <span style="color:${tc(1)}">${alive[1]}</span></b><small>left alive</small></span><span><b>${dur>0?rpFmt(dur):'—'}</b><small>action phase</small></span></span></div></section>`;
+ return `<div class="rpovs">${resB}${box('kills','Kills',kSum,kDet)}${fbB}${plB}${box('util','Utility',uSum,uDet)}${moreB}</div>`;
+}
 function asReplayH(rows,sel){
  const x=rows.find(o=>o.r.id===sel)||rows[0];if(!x)return '';
  const chips=rows.length>1?`<div class="row wrap" style="gap:6px" role="group" aria-label="Round">${rows.map(o=>`<button class="ch" style="height:30px" data-a="asrpsel" data-id="${o.r.id}" aria-pressed="${o.r.id===x.r.id}">R${o.r.round_number} vs ${esc(o.foe||'—')}</button>`).join('')}</div>`:'';
  const s=asRp(x);
- if(s.st==='ok'){rpOpen('as|'+x.r.id,s.R,`Round ${x.r.round_number} · ${x.who} vs ${x.foe||'—'}${x.date?' · '+fmtD(x.date):''}`);return chips+'<div id="rpbox" class="rpbox"></div>'}
+ if(s.st==='ok'){rpOpen('as|'+x.r.id,s.R,`Round ${x.r.round_number} · ${x.who} vs ${x.foe||'—'}${x.date?' · '+fmtD(x.date):''}`);return chips+'<div id="rpbox" class="rpbox"></div><h3 class="oph" style="margin-top:6px">Round overview</h3>'+rpOverviewH(s.R,asRpTeam(x))}
  const msg=s.st==='loading'?'Loading the 2D replay…':s.st==='none'?'This round has no replay. Rounds get a 2D replay when their replay files are read on the Import page.':'This round’s replay was imported before 2D replays existed. Open its folder again on the Import page and it is read again with where players were.';
  return chips+`<p class="mu" style="font-size:13px">${msg}</p>`;
 }
@@ -6257,7 +6318,7 @@ const A={
  strats:()=>openStrats(),
  gdeck:()=>openSc('games','m'),dptab:d=>{adm.dpTab=d.k;render()},snsave:(d,b)=>snSave(d.m,b),snscan:()=>snScan(),snrds:d=>{adm.snRd=adm.snRd===d.k?null:d.k;render()},snrdgo:d=>snRoundGo(d.t,d.mid,+d.n),sndel:d=>snDelAsk(d.m,d.i),sndelyes:(d,b)=>{b.disabled=true;$('#dlg').close();const e=snList(d.m)[+d.i];if(e)snWrite(d.m,snList(d.m).filter((x,j)=>j!==+d.i),'"'+e.name+'" is no longer a default site on '+d.m+'.')},snun:d=>{const l=snList(d.m),e=l[+d.i];if(!e)return;e.also=e.also.filter(a=>a!==d.v);snWrite(d.m,l,'"'+d.v+'" is out of '+e.name+'.')},
 mapimgdel:d=>{if(confirm('Use the built-in picture for '+d.k+' again?'))mapImgSave(d.k,null)},banpull:async(d,b)=>{const r=sco.m.find(x=>x.id===d.id);if(!r)return;b.disabled=true;const res=await banPull(mvSeriesRows(r).rows);b.disabled=false;toast(res&&typeof res==='object'?'Filled in '+plural(res.n,'detail')+'. The '+res.note+'.':typeof res==='string'?res:res?'Filled in '+plural(res,'detail')+' from official / siege.gg pages.':'Nothing new on the official or siege.gg page for this series.');if(view==='sc')render()},banpullall:d=>banPullAll(),dprep:()=>openPrep('drone'),sprep:()=>openPrep('strat'),rpplay:()=>rpPlay(),rpfollow:d=>{if(!rpv)return;rpv.follow=rpv.follow===d.k?'':d.k;if(rpv.follow)rpCenter(rpv.follow);rpDraw()},rpfloor:d=>{if(!rpv)return;rpv.floor=+d.k;rpv.follow='';rpFloorBtns();rpDraw()},rptog:d=>{if(!rpv)return;rpv[d.k]=!rpv[d.k];rpRebuild()},rpsize:d=>{if(!rpv)return;rpv.size=d.k;rpRebuild()},rpfit:()=>{if(!rpv)return;rpv.zoom=1;rpv.panX=rpv.panY=0;rpv.follow='';rpDraw()},rpfull:()=>{const w=document.getElementById('rpw');if(!w)return;document.fullscreenElement?document.exitFullscreen?.():w.requestFullscreen?.()},rphelp:()=>rpHelp(),rpdrones:()=>{if(!rpv)return;rpv.drones={all:'floor',floor:'off',off:'all'}[rpv.drones]||'all';rpRebuild()},rpfov:()=>rpFov(),rphelpx:()=>$('#dlg').close(),
-asrpsel:d=>{prep.rpSel=d.id;rpStop();rpv=null;render()},asrpfill:(d,b)=>asRpFill(b),
+asrpsel:d=>{prep.rpSel=d.id;prep.rpOv='';rpStop();rpv=null;render()},rpov:d=>{prep.rpOv=prep.rpOv===d.k?'':d.k;render()},rpgo:d=>{if(!rpv)return;rpPlay(false);rpSeek(+d.t);document.getElementById('rpbox')?.scrollIntoView({behavior:'smooth',block:'center'})},asrpfill:(d,b)=>asRpFill(b),
 rpcband:d=>{rpcPick(+d.k);render()},rpcbp:d=>{const c=adm.rpc;if(!c)return;c.bp=d.k;c.s=null;c.auto=false;render()},rpptool:d=>{if(adm.rpp){adm.rpp.tool=d.k;render()}},rppmode:d=>{if(adm.rpp){adm.rpp.mode=d.k;render()}},rppundo:()=>{const p=adm.rpp;if(!p?.undo.length)return;const u=p.undo.pop();u.c.getContext('2d').putImageData(u.d,0,0);p.dirty=true;p.lblDirty=true;render()},rppclear:()=>{const p=adm.rpp;if(!p||!confirm(p.layer==='rooms'?'Clear all the room colours on this map? The room names stay.':'Clear all the colours on this map?'))return;rppSnap();rppTgt(p).getContext('2d').clearRect(0,0,p.W,p.H);p.dirty=true;p.lblDirty=true;render()},
  rpplayer:d=>{const p=adm.rpp;if(!p)return;p.layer=d.k;p.tool=d.k==='rooms'?(p.roomList.length?'room:0':'erase'):(Object.keys(p.cols)[0]?'site:'+Object.keys(p.cols)[0]:'blue');render()},
  rppaddroom:()=>{const p=adm.rpp,e=$('#rppnewroom'),nm=(e?.value||'').trim();if(!p||!nm)return toast('Type the room name first.');if(p.roomList.some(r=>norm(r.name)===norm(nm)))return toast(nm+' is already on the list.');p.roomList.push({name:nm,color:rppRoomCol(p.roomList)});p.tool='room:'+(p.roomList.length-1);p.dirty=true;p.lblDirty=true;render();setTimeout(()=>$('#rppnewroom')?.focus(),0)},
