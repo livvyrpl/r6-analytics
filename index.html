@@ -2754,7 +2754,7 @@ function rpDraw(cvIn){
   g.globalAlpha=1}
  // holes in walls from when they opened: a green burst for a rotate, H for a head hole, F for a foot hole, a dot for the rest
  // (the ones made in prep are the defenders'; later ones show for both teams)
- for(const ho of RP_SHOW_HOLES?rpSgHoles(R):[]){if(t<ho.t||(one>=0&&ho.teamIndex>=0&&ho.teamIndex!==one)||!rpHoleOnWall(ho,v.ms))continue;const hfl=rpFloorOf(ho.z-1),here=P.sheet||hfl===v.floor;if(!here&&!v.others)continue;
+ for(const ho of RP_SHOW_HOLES?rpSgHoles(R):[]){if(t<ho.t||(one>=0&&ho.teamIndex>=0&&ho.teamIndex!==one))continue;if(!rpHoleOnWall(ho,v.ms))ho._u=null;const hfl=rpFloorOf(ho.z-1),here=P.sheet||hfl===v.floor;if(!here&&!v.others)continue;
   const [x,y]=ho._u!=null&&P.k?[P.ox+ho._u*P.k,P.oy+ho._v*P.k]:P.p(ho.x,ho.y,hfl),h=Math.max(5,sz*0.6);g.globalAlpha=here?1:0.3;
   if(ho.kind==='rotate'){g.fillStyle='#00b400';g.strokeStyle='#fff';g.lineWidth=1;g.beginPath();for(let i=0;i<16;i++){const a=i*Math.PI/8,rr=i%2?h*0.55:h*1.3;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}g.closePath();g.fill();g.stroke()}
   else{g.fillStyle='#fff';g.strokeStyle='#111';g.lineWidth=1;g.fillRect(x-h,y-h,2*h,2*h);g.strokeRect(x-h,y-h,2*h,2*h);g.fillStyle='#111';g.beginPath();g.arc(x,y,h*0.62,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=Math.max(1,h*0.18);g.beginPath();g.moveTo(x-h*0.62,y);g.lineTo(x+h*0.62,y);g.stroke()}
@@ -3636,7 +3636,7 @@ function rpOverviewH(R,mine){
  const items=[];
  (R.gadgets||[]).forEach(g=>{if(g===plant)return;items.push({t:g.t,team:g.teamIndex,what:rpGadName(g,R)||'Gadget',who:g.owner||'',x:g.x,y:g.y,z:g.z})});
  (R.reinforced||[]).forEach(f=>items.push({t:f.t,team:defI,what:f.hatch?'Reinforced hatch':'Reinforced wall',who:'',x:f.x,y:f.y,z:f.z+0.3}));
- (RP_SHOW_HOLES?rpSgHoles(R):[]).filter(h=>rpHoleOnWall(h,ms)).forEach(h=>items.push({t:h.t,team:h.teamIndex,what:h.kind==='rotate'?'Rotate':h.kind==='foot'?'Foot hole':'Head hole',who:'',x:h.x,y:h.y,z:h.z-1}));
+ (RP_SHOW_HOLES?rpSgHoles(R):[]).forEach(h=>items.push({t:h.t,team:h.teamIndex,what:h.kind==='rotate'?'Rotate':h.kind==='foot'?'Foot hole':'Head hole',who:'',x:h.x,y:h.y,z:h.z-1}));
  (R.drones||[]).forEach(d=>{const q=d.points?.[0];if(q)items.push({t:q[0],team:d.teamIndex,what:'Drone',who:d.owner||'',x:q[1],y:q[2],z:q[3]})});
  items.sort((a,b)=>a.t-b.t);
  const cnt=i=>{const m={};items.filter(o=>o.team===i).forEach(o=>m[o.what]=(m[o.what]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1])};
