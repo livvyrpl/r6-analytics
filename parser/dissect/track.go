@@ -343,6 +343,11 @@ func (r *Reader) buildTracks() {
 							qx, qy, qz, qw := q[0], q[1], q[2], q[3]
 							// the panel's own x runs along the wall
 							p.Angle = float32(math.Round(math.Atan2(2*(qx*qy+qz*qw), 1-2*(qy*qy+qz*qz)) * 180 / math.Pi))
+							// its own y points up on a wall; lying flat (y sideways) it is a hatch (checked against the
+							// hatches drawn on Villa's floor plans)
+							if math.Abs(2*(qy*qz+qx*qw)) < 0.5 {
+								p.Hatch = true
+							}
 						}
 					}
 					placed[id] = p
