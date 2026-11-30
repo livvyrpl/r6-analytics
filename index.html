@@ -53,7 +53,7 @@ header img{height:54px;filter:var(--logof) drop-shadow(0 0 10px rgba(var(--pk-rg
 header .brand{display:flex;flex-direction:column;align-items:flex-start;line-height:.95;font-size:34px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;background:linear-gradient(180deg,#fff,var(--pk-lt) 45%,var(--pk));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 12px rgba(var(--pk-rgb),.55))}
 header .brand small{font:500 11px Inter,sans-serif;letter-spacing:.5em;margin-top:4px;margin-left:2px}
 @media(max-width:600px){#sky .mn{top:110px;right:-70px;opacity:.7}#sky .tl{top:120px;right:-30px;width:220px;height:220px;opacity:.16}header{padding:10px 16px}header img{height:42px}header .brand{font-size:26px}header .brand small{font-size:9px;letter-spacing:.4em}}
-main{max-width:1180px;margin:0 auto;padding:16px 20px calc(16px + var(--actpad,0px))}
+main{max-width:1180px;margin:0 auto;padding:16px 20px calc(16px + var(--actpad,0px))}main.wide{max-width:none}
 .tb{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--bd2);background:var(--cd);color:var(--pk);font-weight:500;cursor:pointer}
 .tb:hover,.no:hover,.ch:hover{border-color:var(--pk)}
 .go{height:34px;padding:0 14px;border:0;border-radius:10px;background:var(--pk);color:#1a0b15;font-weight:600;cursor:pointer}.go:hover{filter:brightness(1.12);box-shadow:0 0 28px rgba(var(--pk-rgb),.35)}
@@ -404,7 +404,7 @@ function render0(){
  <nav class="soc" aria-label="Liv Analytics socials"><a href="https://x.com/LivAnalytics" target="_blank" rel="noopener noreferrer" aria-label="Liv Analytics on X (Twitter)" title="@LivAnalytics on X"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a></nav></header>
  ${viewing&&view==='dash'&&cur?`<div class="bar"><span>Viewing ${esc(cur.name)} as ${me.site_role}</span><button class="no" data-a="go" data-v="teamsV">Back to teams</button></div>`:''}
  ${(()=>{const r=cur&&!['admin','teamsV','users','roles','invitesV','pulls','actlog','siteset','mteams','bprints','backup','create'].includes(view)&&teamDR(cur.id);const st='position:fixed;right:12px;bottom:12px;z-index:59;padding:3px 10px;border-radius:999px;font-size:11.5px;line-height:18px;background:var(--cd);border:1px solid var(--bd);color:var(--mu,inherit);opacity:.85';return r?(canEditSch()&&view!=='tset'?`<button class="tdrc" data-a="tset" style="${st};cursor:pointer;font:inherit;font-size:11.5px" title="Team date range. Change it in Team Settings.">${esc(tdrSay(r))}</button>`:`<span class="tdrc" style="${st}" title="Team date range">${esc(tdrSay(r))}</span>`):''})()}
- <main>${capBar()}${({dash:dashV,admin:adminV,teamsV,users:usersV,roles:()=>admGuard(rolesV),invitesV:()=>admGuard(invitesV),pulls:()=>admGuard(pullsV),actlog:()=>admGuard(actlogV),siteset:()=>admGuard(()=>sitesetV()+boxOffCard()),mteams:()=>admGuard(mteamsV),bprints:()=>admGuard(bprintsV),backup:()=>admGuard(backupV),create:createV,scrims:scrimsV,schedule:scheduleV,player:playerV,roster:rosterV,analyst:analystV,strats:stratsV,prep:prepV,cover:coverV,sc:scoutV,tset:teamSetV})[view]()}</main><footer>Map and operator images © Ubisoft. Some data from Liquipedia, CC-BY-SA. Liv Analytics is not affiliated with Ubisoft.</footer>`;
+ <main class="${view==='prep'?'wide':''}">${capBar()}${({dash:dashV,admin:adminV,teamsV,users:usersV,roles:()=>admGuard(rolesV),invitesV:()=>admGuard(invitesV),pulls:()=>admGuard(pullsV),actlog:()=>admGuard(actlogV),siteset:()=>admGuard(()=>sitesetV()+boxOffCard()),mteams:()=>admGuard(mteamsV),bprints:()=>admGuard(bprintsV),backup:()=>admGuard(backupV),create:createV,scrims:scrimsV,schedule:scheduleV,player:playerV,roster:rosterV,analyst:analystV,strats:stratsV,prep:prepV,cover:coverV,sc:scoutV,tset:teamSetV})[view]()}</main><footer>Map and operator images © Ubisoft. Some data from Liquipedia, CC-BY-SA. Liv Analytics is not affiliated with Ubisoft.</footer>`;
  if(view==='analyst')drawCharts();
  if(view==='sc')scDraw();
 }
@@ -2783,7 +2783,10 @@ function rpDraw(cvIn){
  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#0b0b10';g.fillRect(0,0,W,H);
  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
- const P=rpProj(cv),R=v.R,t=v.t,deaths=R.clock?.deaths||{},end=rpEnd(),sz={S:7,M:9,L:12}[v.size];
+ const P=rpProj(cv),R=v.R,t=v.t,deaths=R.clock?.deaths||{},end=rpEnd(),sz0={S:7,M:9,L:12}[v.size],
+  // on an official picture everything is sized by the map's real scale (smaller when the map is shown small), so a
+  // player or gadget covers about the room it is in, not the walls around it
+  ppm0=P.img&&rpIsOff(P.img.src)&&P.k?(v.ms.floors[0]?.s||10)*P.k:0,sz=ppm0?Math.max(5.5,Math.min(sz0,ppm0*0.75*sz0/9)):sz0;
  // only the part of the picture with this floor (a picture can show several floors)
  if(P.sheet){if(P.img){g.fillStyle='#fff';g.fillRect(P.ox,P.oy,P.iw*P.k,P.ih*P.k);g.drawImage(P.img,P.ox,P.oy,P.iw*P.k,P.ih*P.k)}}
  else if(v.ms.cal){if(P.img){g.save();g.beginPath();g.rect(P.ox+P.cr[0]*P.k,P.oy+P.cr[1]*P.k,(P.cr[2]-P.cr[0])*P.k,(P.cr[3]-P.cr[1])*P.k);g.clip();g.fillStyle='#fff';g.fillRect(P.ox+P.cr[0]*P.k,P.oy+P.cr[1]*P.k,(P.cr[2]-P.cr[0])*P.k,(P.cr[3]-P.cr[1])*P.k);g.drawImage(P.img,P.ox,P.oy,P.iw*P.k,P.ih*P.k);g.restore()}}
