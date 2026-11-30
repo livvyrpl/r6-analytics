@@ -2505,7 +2505,7 @@ const RP_B='replays';
 // the version goes in the file name: rounds stored by an older reader (no facing or drones) are read and stored again
 // v3: reinforcements, gadgets, holes and how the round was won; v4: when gadgets and reinforcements leave, drone facing
 // (older files still open until the game is read again)
-const RP_V=9,rpPrev=(tid,mid,n,v=RP_V-1)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}-v${v}.json.gz`,rpName=n=>`R${String(n).padStart(2,'0')}-v${RP_V}.json.gz`,rpPath=(tid,mid,n)=>`${tid}/${mid}/${rpName(n)}`,rpOld=(tid,mid,n)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}.json.gz`;
+const RP_V=10,rpPrev=(tid,mid,n,v=RP_V-1)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}-v${v}.json.gz`,rpName=n=>`R${String(n).padStart(2,'0')}-v${RP_V}.json.gz`,rpPath=(tid,mid,n)=>`${tid}/${mid}/${rpName(n)}`,rpOld=(tid,mid,n)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}.json.gz`;
 // which rounds of a replay already have their 2D file, read once per visit to the Import page
 const rpListed=new Map(),rpListedSet=new Map();
 const rpListedNow=(tid,mid)=>rpListedSet.get(tid+'/'+mid)||null;
@@ -2671,6 +2671,22 @@ function rpYelNear(o,u,v,R,want,cr){
  for(let dy=-w;dy<=w;dy++)for(let dx=-w;dx<=w;dx++){const X=bx+dx,Yy=by+dy;if(X<0||Yy<0||X>=o.W||Yy>=o.H||o.T[Yy*o.W+X]!==want)continue;sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy}
  return{u:(bx+0.5)/k,v:(by+0.5)/k,ang:0.5*Math.atan2(2*sxy,sxx-syy)};
 }
+// a map spot on the picture of the floor at height zq: [u, v, pixels per metre]
+function rpPicAt(ms,x,y,zq){
+ if(!ms?.cal)return null;const fl=ms.floors,F=fl.find(e=>zq>=e.z0&&zq<e.z1)||(zq<fl[0].z0?fl[0]:fl[fl.length-1]),rad=(F.r||0)*Math.PI/180,X=F.fx?-x:x;
+ return[F.tx+F.s*(X*Math.cos(rad)-y*Math.sin(rad)),F.ty-F.s*(X*Math.sin(rad)+y*Math.cos(rad)),F.s];
+}
+// a hole on an official picture: each shot that made it goes from the shooter's eye along its direction; where it first
+// crosses a breakable wall (yellow) is that shot's hole; the hole is the middle of those (none crossing: not drawn)
+function rpHoleAt(ho,ms){
+ if(!ho.shots?.length||!ms?.cal)return null;const zq=ho.z-1,fl=ms.floors,F=fl.find(e=>zq>=e.z0&&zq<e.z1)||(zq<fl[0].z0?fl[0]:fl[fl.length-1]),img=rpImage(F.url);if(!img||!rpIsOff(img.src))return null;
+ const key=F.url+'|'+F.s+'|'+F.tx+'|'+F.ty;if(ho._sk===key)return ho._sp;const o=rpYel(img);if(!o)return null;
+ const rad=(F.r||0)*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad),pr=(x,y)=>{const X=F.fx?-x:x;return[F.tx+F.s*(X*cs-y*sn),F.ty-F.s*(X*sn+y*cs)]},cr=F.crop||[0,0,o.W/o.k,o.H/o.k];
+ let su=0,sv=0,n=0;
+ for(const q of ho.shots){const [u0,v0]=pr(q[0],q[1]),[u1,v1]=pr(q[0]+q[3]*q[6],q[1]+q[4]*q[6]),steps=Math.max(1,Math.ceil(Math.hypot(u1-u0,v1-v0)*o.k*2));
+  for(let i=1;i<=steps;i++){const f=i/steps,u=u0+(u1-u0)*f,v=v0+(v1-v0)*f;if(u<cr[0]||u>=cr[2]||v<0||v>=o.H/o.k)break;const X=Math.round(u*o.k),Y=Math.round(v*o.k);if(o.T[Y*o.W+X]){su+=u;sv+=v;n++;break}}}
+ ho._sk=key;ho._sp=n?[su/n,sv/n]:null;return ho._sp;
+}
 // a reinforced hatch on an official picture: the nearest floor trap of its floor
 function rpOffTrap(f,ms){
  if(!ms?.cal)return null;const fl=ms.floors,F=fl.find(e=>f.z+0.3>=e.z0&&f.z+0.3<e.z1)||fl[fl.length-1],img=rpImage(F.url);if(!img||!rpIsOff(img.src))return null;const o=rpYel(img);if(!o)return null;
@@ -2680,7 +2696,7 @@ const rpHoleOnWall=(ho,ms)=>rpWallSnap(ho,ms,ho.z-1,1.6);
 // snaps something that sits on a wall onto the nearest wall line of the floor plan (within maxM metres); false when there is none
 function rpWallSnap(ho,ms,zq,maxM){
  if(!ms?.cal)return true;const f=ms.floors,F=f.find(e=>zq>=e.z0&&zq<e.z1)||(zq<f[0].z0?f[0]:f[f.length-1]),img=rpImage(F.url);if(!img)return true;
- if(rpIsOff(img.src)){const k2=F.url+'|'+F.s+'|'+F.tx+'|'+F.ty+'|y';if(ho._wk===k2)return ho._w;const o=rpYel(img);if(!o)return true;
+ if(rpIsOff(img.src)){if(maxM>=2)return true;const k2=F.url+'|'+F.s+'|'+F.tx+'|'+F.ty+'|y';if(ho._wk===k2)return ho._w;const o=rpYel(img);if(!o)return true;
   // holes are read where the shot came from, a step or two back from the wall: they look further
   const rad=(F.r||0)*Math.PI/180,X=F.fx?-ho.x:ho.x,u=F.tx+F.s*(X*Math.cos(rad)-ho.y*Math.sin(rad)),v=F.ty-F.s*(X*Math.sin(rad)+ho.y*Math.cos(rad)),q=rpYelNear(o,u,v,F.s*(maxM<2?3:2.5),1,F.crop);
   ho._wk=k2;ho._w=!!q;if(q){ho._u=q.u;ho._v=q.v;ho._ang=q.ang}else{ho._u=null;ho._ang=null}return !!q}
@@ -2776,21 +2792,24 @@ function rpDraw(cvIn){
  // trails: the last 2 seconds, on this floor
  if(v.trail)items.forEach(o=>{if(o.dead)return;const pts=o.tr.points;g.strokeStyle=rpPlCol(R,o.tr.username)+'99';g.lineWidth=2;g.beginPath();let on=false;for(const q of pts){if(q[0]<t-2)continue;if(q[0]>t)break;const qf=rpFloorOf(q[3]);if(!P.sheet&&qf!==v.floor){on=false;continue}if(on!==false&&on!==qf+1)on=false;const [x,y]=P.p(q[1],q[2],qf);on?g.lineTo(x,y):g.moveTo(x,y);on=qf+1}g.stroke()});
  // reinforced walls and hatches, from when they went up
+ // holes in walls from when they opened, all as one small red burst (the ones made in prep are the defenders'; later ones
+ // show for both teams). On an official picture a hole is where its shots first crossed a breakable (yellow) wall, and it
+ // is hidden once a reinforcement went up over it
+ const offP=!!(P.img&&rpIsOff(P.img.src)&&P.k);
+ for(const ho of RP_SHOW_HOLES?rpSgHoles(R):[]){if(t<ho.t||(one>=0&&ho.teamIndex>=0&&ho.teamIndex!==one))continue;const hfl=rpFloorOf(ho.z-1),here=P.sheet||hfl===v.floor;if(!here&&!v.others)continue;
+  let [x,y]=P.p(ho.x,ho.y,hfl);
+  if(offP){const hp=ho.shots?.length?rpHoleAt(ho,v.ms):rpHoleOnWall(ho,v.ms)?[ho._u,ho._v]:null;if(!hp)continue;
+   if((R.reinforced||[]).some(f=>{if(f.hatch||f.t<=ho.t||t<f.t||(f.end&&t>f.end))return false;const q=rpPicAt(v.ms,f.x,f.y,f.z+0.3);return q&&Math.hypot(q[0]-hp[0],q[1]-hp[1])<q[2]*1.2}))continue;
+   x=P.ox+hp[0]*P.k;y=P.oy+hp[1]*P.k}
+  const h=Math.max(3.5,sz*0.42);g.globalAlpha=here?1:0.3;g.fillStyle='#e53935';g.strokeStyle='#fff';g.lineWidth=1;
+  g.beginPath();for(let i=0;i<12;i++){const an=i*Math.PI/6,rr=i%2?h*0.5:h;g.lineTo(x+Math.cos(an)*rr,y+Math.sin(an)*rr)}g.closePath();g.fill();g.stroke();
+  g.globalAlpha=1}
  const defI=(R.teams||[]).findIndex(x=>x.role==='Defense');for(const f of (one<0||one===defI?R.reinforced:null)||[]){if(t<f.t||(f.end&&t>f.end))continue;const ffl=rpFloorOf(f.hatch?f.z+0.3:f.z+0.3),here=P.sheet||ffl===v.floor;if(!here&&!v.others)continue;g.globalAlpha=here?1:0.3;
   const a=(f.a||0)*Math.PI/180,[x1,y1]=P.p(f.x-Math.cos(a)*0.95,f.y-Math.sin(a)*0.95,ffl),[x2,y2]=P.p(f.x+Math.cos(a)*0.95,f.y+Math.sin(a)*0.95,ffl),w=Math.max(3,Math.min(7,Math.hypot(x2-x1,y2-y1)*0.22));
   if(!f.hatch&&!rpWallSnap(f,v.ms,f.z+0.3,2)){g.globalAlpha=1;continue}
-  {const hsnap=f.hatch&&P.k?rpHatchSnap(f,v.ms,mapCanon(R.map))||rpOffTrap(f,v.ms):null;const [cx,cy]=hsnap?[P.ox+hsnap[0]*P.k,P.oy+hsnap[1]*P.k]:!f.hatch&&f._u!=null&&P.k?[P.ox+f._u*P.k,P.oy+f._v*P.k]:P.p(f.x,f.y,f.hatch?rpFloorOf(f.z-0.5):ffl),ang=f.hatch?0:f._u!=null&&f._ang!=null?f._ang:Math.atan2(y2-y1,x2-x1),L=Math.max(14,Math.min(22,Math.hypot(x2-x1,y2-y1))),h=L*0.58,e=h/2,own=rpRfOwner(f,R);
+  {const offR=!!(P.img&&rpIsOff(P.img.src)),hsnap=f.hatch&&P.k&&!offR?rpHatchSnap(f,v.ms,mapCanon(R.map)):null;const [cx,cy]=hsnap?[P.ox+hsnap[0]*P.k,P.oy+hsnap[1]*P.k]:!offR&&!f.hatch&&f._u!=null&&P.k?[P.ox+f._u*P.k,P.oy+f._v*P.k]:P.p(f.x,f.y,f.hatch&&!offR?rpFloorOf(f.z-0.5):ffl),ang=f.hatch?0:!offR&&f._u!=null&&f._ang!=null?f._ang:Math.atan2(y2-y1,x2-x1),L=Math.max(14,Math.min(22,Math.hypot(x2-x1,y2-y1))),h=L*0.58,e=h/2,own=rpRfOwner(f,R);
    g.save();g.translate(cx,cy);g.rotate(ang);g.beginPath();g.moveTo(-L/2,0);g.lineTo(-L/2+e,-h/2);g.lineTo(L/2-e,-h/2);g.lineTo(L/2,0);g.lineTo(L/2-e,h/2);g.lineTo(-L/2+e,h/2);g.closePath();
    g.fillStyle=rpTeamCol(defI);g.fill();g.strokeStyle='rgba(0,0,0,.75)';g.lineWidth=1;g.stroke();g.beginPath();g.moveTo(-L/2+3,0);g.lineTo(L/2-3,0);g.lineWidth=1.5;g.stroke();g.restore()}
-  g.globalAlpha=1}
- // holes in walls from when they opened: a green burst for a rotate, H for a head hole, F for a foot hole, a dot for the rest
- // (the ones made in prep are the defenders'; later ones show for both teams)
- for(const ho of RP_SHOW_HOLES?rpSgHoles(R):[]){if(t<ho.t||(one>=0&&ho.teamIndex>=0&&ho.teamIndex!==one))continue;const hfl=rpFloorOf(ho.z-1),here=P.sheet||hfl===v.floor;if(!here&&!v.others)continue;
-  // drawn right where the game says it was hit (snapping to the picture's nearest wall line could pull it onto a hard wall)
-  let [x,y]=P.p(ho.x,ho.y,hfl);if(P.img&&rpIsOff(P.img.src)&&P.k){if(!rpHoleOnWall(ho,v.ms))continue;x=P.ox+ho._u*P.k;y=P.oy+ho._v*P.k}const h=Math.max(5,sz*0.6),RED='#e53935';g.globalAlpha=here?1:0.3;g.fillStyle=RED;g.strokeStyle='#fff';g.lineWidth=1;
-  if(ho.kind==='rotate'){g.beginPath();for(let i=0;i<16;i++){const a=i*Math.PI/8,rr=i%2?h*0.55:h*1.3;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}g.closePath();g.fill();g.stroke()}
-  else if(ho.kind==='foot'){g.beginPath();g.ellipse(x,y+h*0.25,h*0.42,h*0.62,0,0,7);g.fill();g.stroke();[[-0.42,-0.62,0.2],[-0.12,-0.78,0.17],[0.16,-0.76,0.15],[0.4,-0.64,0.13],[0.56,-0.44,0.11]].forEach(([dx,dy,r])=>{g.beginPath();g.arc(x+dx*h,y+dy*h,r*h,0,7);g.fill();g.stroke()})}
-  else{g.beginPath();g.arc(x,y-h*0.38,h*0.48,0,7);g.fill();g.stroke();g.beginPath();g.moveTo(x-h*0.9,y+h*0.95);g.quadraticCurveTo(x-h*0.85,y+h*0.12,x,y+h*0.12);g.quadraticCurveTo(x+h*0.85,y+h*0.12,x+h*0.9,y+h*0.95);g.closePath();g.fill();g.stroke()}
   g.globalAlpha=1}
  // gadgets put down or thrown, from when they came to rest: a box (pink for an operator's own gadget, orange for the rest)
  for(const gd of R.gadgets||[]){if(t<gd.t||(gd.end&&t>gd.end)||(one>=0&&gd.teamIndex!==one))continue;const gfl=rpFloorOf(gd.z+0.3),here=P.sheet||gfl===v.floor;if(!here&&!v.others)continue;

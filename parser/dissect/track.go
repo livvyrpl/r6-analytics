@@ -729,8 +729,20 @@ func (r *Reader) buildTracks() {
 	}
 	// reinforcements, in the order they went up (razorblooms, barbed wire and the like sit on panels too, but are gadgets)
 	r.Reinforced = make([]Fixture, 0, 24)
+	// Kind 130 is a reinforcement or a barricade; its second code tells them apart (checked on Bank and Clubhouse):
+	// 70 .. .. 35 is a reinforced wall (at floor height), 09 10 5A 35 a reinforced hatch, and the other 09 10 .. 35
+	// (6A, 6B, 69, 6C) are barricades on doors and windows (2.2 to 2.9 m up), which are left out
 	for id := range onPanel {
 		if p, ok := placed[id]; ok && kinds[id].n == 130 {
+			code := kinds[id].b
+			if code>>16 == 0x0910 {
+				if code>>8 != 0x09105A {
+					continue
+				}
+				p.Hatch = true
+			} else if code>>24 == 0x70 {
+				p.Hatch = false
+			}
 			if e, ok := gone[id]; ok && e > p.T {
 				p.End = e
 			}
@@ -1013,13 +1025,15 @@ type Hole struct {
 // shotguns (0.25 or more, checked over 172 rounds on 9 maps) count; rifle bullets leave tiny holes and are left out. Checked on Bank
 // (100T v SR, round 1): a rotate on the Admin wall mid prep and head holes 1 s before the end of prep.
 func (r *Reader) buildBreaches(b []byte, frames []frameRef, runOf []int, posRun int, elapsed func(uint32) float32, tracks []PlayerTrack, prepLen float64) {
-	type hit struct{ t, x, y, z float32 }
+	// each hit: where the shot came from (the shooter's eye), which way it went and how far (it carries on past the
+	// wall it opens: the opening is where the line first crosses a breakable wall)
+	type hit struct{ t, x, y, z, dx, dy, dz, d float32 }
 	var hits []hit
 	for fi, fr := range frames {
 		if runOf[fi] != posRun {
 			continue
 		}
-		for p := fr.start + 8 + 20; p+12 <= fr.end; p++ {
+		for p := fr.start + 8 + 20; p+36 <= fr.end; p++ {
 			if b[p-3] != 0x06 || b[p-2] != 0 || b[p-1] != 0 || b[p-18] != 0x0A || (b[p-17] != 1 && b[p-17] != 3) {
 				continue
 			}
@@ -1037,7 +1051,12 @@ func (r *Reader) buildBreaches(b []byte, frames []frameRef, runOf []int, posRun 
 			if x != x || y != y || z != z || math.Abs(float64(x)) > 400 || math.Abs(float64(y)) > 400 || math.Abs(float64(z)) > 60 {
 				continue
 			}
-			hits = append(hits, hit{elapsed(fr.num), x, y, z})
+			f := func(o int) float32 { return math.Float32frombits(binary.LittleEndian.Uint32(b[p+o:])) }
+			dx, dy, dz, d := f(16), f(20), f(24), f(32)
+			if n := dx*dx + dy*dy + dz*dz; n < 0.9 || n > 1.1 || d != d || d < 0 || d > 100 {
+				dx, dy, dz, d = 0, 0, 0, 0
+			}
+			hits = append(hits, hit{elapsed(fr.num), x, y, z, dx, dy, dz, d})
 		}
 	}
 	sort.SliceStable(hits, func(i, j int) bool { return hits[i].t < hits[j].t })
@@ -1071,6 +1090,12 @@ func (r *Reader) buildBreaches(b []byte, frames []frameRef, runOf []int, posRun 
 		}
 		n := float32(len(g.hs))
 		br := Breach{T: g.hs[0].t, End: g.hs[len(g.hs)-1].t, X: cx / n, Y: cy / n, Z: cz / n, N: len(g.hs), TeamIndex: -1}
+		r2 := func(v float32, k float64) float32 { return float32(math.Round(float64(v)*k) / k) }
+		for _, h := range g.hs {
+			if h.d > 0 {
+				br.Shots = append(br.Shots, [7]float32{r2(h.x, 100), r2(h.y, 100), r2(h.z, 100), r2(h.dx, 1000), r2(h.dy, 1000), r2(h.dz, 1000), r2(h.d, 100)})
+			}
+		}
 		// height above the floor: the usual height of players standing within 4 m (not above it)
 		zs := []float64{}
 		for _, tr := range tracks {
@@ -1117,6 +1142,8 @@ type Breach struct {
 	N         int     `json:"n"`
 	Kind      string  `json:"kind"`
 	TeamIndex int     `json:"teamIndex"`
+	// the shots that made it: x, y, z (shooter's eye), direction x, y, z and how far it went
+	Shots [][7]float32 `json:"shots,omitempty"`
 }
 
 var createMarker = []byte{0x61, 0x73, 0x85, 0xFE}
