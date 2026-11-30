@@ -1010,7 +1010,7 @@ type Hole struct {
 // buildBreaches reads the hits on breakable surfaces (soft walls, hatches): a record 0A 01 (or 03), five zero bytes, two
 // 4-byte values, 06 00 00, then where it hit (x, y, z) and which way. Hits on one spot within a few seconds open one
 // breach: three or more make a rotate, one or two a head or foot hole. Only hits with the damage rate of melee and
-// shotguns (about 0.273) count; rifle bullets leave tiny holes and are left out. Checked on Bank
+// shotguns (0.25 or more, checked over 172 rounds on 9 maps) count; rifle bullets leave tiny holes and are left out. Checked on Bank
 // (100T v SR, round 1): a rotate on the Admin wall mid prep and head holes 1 s before the end of prep.
 func (r *Reader) buildBreaches(b []byte, frames []frameRef, runOf []int, posRun int, elapsed func(uint32) float32, tracks []PlayerTrack, prepLen float64) {
 	type hit struct{ t, x, y, z float32 }
@@ -1026,8 +1026,9 @@ func (r *Reader) buildBreaches(b []byte, frames []frameRef, runOf []int, posRun 
 			if b[p-16] != 0 || b[p-15] != 0 || b[p-14] != 0 || b[p-13] != 0 || b[p-12] != 0 {
 				continue
 			}
-			// the damage rate: about 0.273 for the melee and shotgun hits that open a wall (rifle bullets are 0.05 to 0.13)
-			if dr := math.Float32frombits(binary.LittleEndian.Uint32(b[p-7:])); dr < 0.26 || dr > 0.29 {
+			// the damage rate: 0.25 or more for the hits that open a wall (pump shotguns and melee, about 0.7 s apart, and
+			// charges); automatic and semi-automatic fire is 0.05 to 0.16 (0.07 to 0.17 s apart) and leaves tiny holes
+			if dr := math.Float32frombits(binary.LittleEndian.Uint32(b[p-7:])); dr < 0.25 || dr > 1.5 {
 				continue
 			}
 			x := math.Float32frombits(binary.LittleEndian.Uint32(b[p:]))
