@@ -58,6 +58,7 @@ type Reader struct {
 	Clock                    *RoundClock         `json:"clock,omitempty"`
 	Drones                   []DroneTrack        `json:"drones,omitempty"`
 	Reinforced               []Fixture           `json:"reinforced,omitempty"`
+	Gadgets                  []Gadget            `json:"gadgets,omitempty"`
 	LocationEvents           []LocationEvent     `json:"locationEvents,omitempty"`
 	Scoreboard               Scoreboard
 	SkippedRecords           int  `json:"-"`

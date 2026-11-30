@@ -40,6 +40,7 @@ type Result struct {
 	Clock        *dissect.RoundClock   `json:"clock,omitempty"`
 	Drones       []dissect.DroneTrack  `json:"drones,omitempty"` // drones, with who most likely threw them
 	Reinforced   []dissect.Fixture     `json:"reinforced,omitempty"` // reinforced wall and hatch panels
+	Gadgets      []dissect.Gadget      `json:"gadgets,omitempty"`    // gadgets put down or thrown, with who most likely did it
 }
 
 // Team is one side in the round. Score is the match score after this round,
@@ -138,6 +139,7 @@ func parse(data []byte, warnings *warningCollector) (Result, error) {
 	res.Clock = r.Clock
 	res.Drones = r.Drones
 	res.Reinforced = r.Reinforced
+	res.Gadgets = r.Gadgets
 	if !h.Timestamp.IsZero() {
 		res.Timestamp = h.Timestamp.UTC().Format("2006-01-02T15:04:05Z")
 	}

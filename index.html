@@ -1232,7 +1232,7 @@ function drawCharts(){
 }
 const fmtSize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
 // REPLAYS: read in a worker on this device, previewed, then saved. The files themselves never leave the browser.
-const REC_VER='2026-11-30',REC_TIMEOUT=12e4,TRADE_SECS=5,squash=s=>norm(s).replace(/[^a-z0-9]/g,'');
+const REC_VER='2026-11-30b',REC_TIMEOUT=12e4,TRADE_SECS=5,squash=s=>norm(s).replace(/[^a-z0-9]/g,'');
 const repMap=n=>{n=mapUnk(n);const s=squash(n),p=MAP_POOL.find(m=>squash(m[0])===s);return p?p[0]:String(n||'').replace(/([a-z])([A-Z0-9])/g,'$1 $2')};
 const repOp=n=>{const s=squash(opKey(n)),o=OPS.find(x=>squash(opKey(x[0]))===s);return o?o[0]:String(n||'')};
 const repErr=e=>/schema cache|does not exist|column/i.test(e.message)?'The replay database tables are not set up yet. Paste stage12.sql and stage13.sql into the Supabase SQL Editor and run them.':scErr(e);
@@ -2462,7 +2462,7 @@ const rpGz=async o=>new Response(new Blob([JSON.stringify(o)]).stream().pipeThro
 const rpUngz=async b=>JSON.parse(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text());
 let rpNoBucket=false;const rpHave=new Map(),rpQ=[];let rpBusy=0;
 // the round as the viewer needs it, without the scoreboard numbers
-const rpSlim=r=>({v:1,matchId:r.matchId,roundNumber:r.roundNumber,map:r.map,timestamp:r.timestamp||'',site:r.site||'',winningTeam:r.winningTeam??null,teams:(r.teams||[]).map(t=>({name:t.name,role:t.role})),players:(r.players||[]).map(p=>({username:p.username,teamIndex:p.teamIndex,operator:p.operator,role:p.role})),kills:(r.kills||[]).map(k=>({killer:k.killer,target:k.target,time:k.timeSeconds,headshot:!!k.headshot})),clock:r.clock||null,tracks:r.tracks||[],drones:r.drones||[],reinforced:r.reinforced||[]});
+const rpSlim=r=>({v:1,matchId:r.matchId,roundNumber:r.roundNumber,map:r.map,timestamp:r.timestamp||'',site:r.site||'',winningTeam:r.winningTeam??null,teams:(r.teams||[]).map(t=>({name:t.name,role:t.role})),players:(r.players||[]).map(p=>({username:p.username,teamIndex:p.teamIndex,operator:p.operator,role:p.role})),kills:(r.kills||[]).map(k=>({killer:k.killer,target:k.target,time:k.timeSeconds,headshot:!!k.headshot})),clock:r.clock||null,tracks:r.tracks||[],drones:r.drones||[],reinforced:r.reinforced||[],gadgets:r.gadgets||[]});
 function rpQueue(tid,res){
  if(rpNoBucket||!tid||!res?.matchId||!res.roundNumber||!(res.tracks||[]).length)return;
  rpQ.push([tid,rpSlim(res)]);rpPump();
@@ -2568,6 +2568,9 @@ function rpStop(){if(rpv){rpv.playing=false;cancelAnimationFrame(rpv.raf)}}
 const rpFloorOf=z=>{const f=rpv.ms.floors;for(let i=0;i<f.length;i++)if(z>=f[i].z0&&z<f[i].z1)return i;return z<(f[0]?.z0??0)?0:f.length-1};
 const rpEnd=()=>Math.max(rpv.R.clock?.end||0,...rpv.R.tracks.map(t=>t.points.length?t.points[t.points.length-1][0]:0));
 const rpTeamCol=i=>i===0?'#3d8ef3':'#f0913a';
+// gadget names by the codes in the replay (only the ones known for sure; the rest show as a plain gadget)
+const RP_GAD={'2D1E3A9A':'Signal Disruptor','2D1AAB9A':'Welcome Mat','D2F8F39A':'Shock Wire','FC72B39A':'Volcán Canister','2D1E3B16':'Nitro Cell','133B519A/0CC9B9B2':'Kóna Station','133B519A/4F01B6B2':'Banshee','133B519A/2D1C4FB2':'ADS','1CA56E9A/2D1DAE35':'Black Mirror','9B72AE9A':'Kiba Barrier'};
+const rpGadName=g=>RP_GAD[g.code+'/'+g.code2]||RP_GAD[g.code]||(g.kind===150&&g.code==='1CA56E9A'?'Deployable Shield':'');
 // world position to canvas position
 function rpProj(cv){
  const v=rpv,f=v.ms.floors[v.floor],W=cv.clientWidth,H=cv.clientHeight;
@@ -2640,6 +2643,12 @@ function rpDraw(cvIn){
   const a=(f.a||0)*Math.PI/180,[x1,y1]=P.p(f.x-Math.cos(a)*0.95,f.y-Math.sin(a)*0.95,ffl),[x2,y2]=P.p(f.x+Math.cos(a)*0.95,f.y+Math.sin(a)*0.95,ffl),w=Math.max(3,Math.min(7,Math.hypot(x2-x1,y2-y1)*0.22));
   if(f.hatch){const [cx,cy]=P.p(f.x,f.y,ffl),h=Math.max(4,Math.hypot(x2-x1,y2-y1)*0.32);g.fillStyle='#3a3a40';g.strokeStyle='#fff';g.lineWidth=1;g.fillRect(cx-h,cy-h,2*h,2*h);g.strokeRect(cx-h,cy-h,2*h,2*h)}
   else{g.lineCap='butt';g.strokeStyle='#fff';g.lineWidth=w+2;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.strokeStyle='#3a3a40';g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+  g.globalAlpha=1}
+ // gadgets put down or thrown, from when they came to rest: a box (pink for an operator's own gadget, orange for the rest)
+ for(const gd of R.gadgets||[]){if(t<gd.t||(one>=0&&gd.teamIndex!==one))continue;const gfl=rpFloorOf(gd.z+0.3),here=P.sheet||gfl===v.floor;if(!here&&!v.others)continue;
+  const [x,y]=P.p(gd.x,gd.y,gfl),h=Math.max(3.5,sz*0.55),nm=rpGadName(gd);g.globalAlpha=here?1:0.3;g.fillStyle='#fff';g.strokeStyle=gd.kind===146?'#e000e0':'#ff8c00';g.lineWidth=2;g.fillRect(x-h,y-h,2*h,2*h);g.strokeRect(x-h,y-h,2*h,2*h);
+  g.fillStyle='#111';if(gd.kind===150){g.fillRect(x-h*0.55,y-h*0.6,h*1.1,h*1.2)}else{g.beginPath();g.arc(x,y,h*0.45,0,7);g.fill()}
+  if(v.names&&here&&nm){g.font='600 9px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='top';g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=3;g.strokeText(nm,x,y+h+2);g.fillStyle='#000';g.fillText(nm,x,y+h+2)}
   g.globalAlpha=1}
  // drones: a small diamond in the thrower's colour while it is out
  if(v.drones!=='off')for(const d of R.drones||[]){if(one>=0&&d.teamIndex!==one)continue;const P0=d.points;if(!P0.length||t<P0[0][0]||t>P0[P0.length-1][0])continue;const q=rpAt(d,t);if(!q)continue;const dfl=rpFloorOf(q.z),here=P.sheet||dfl===v.floor;if(!here&&v.drones==='floor')continue;

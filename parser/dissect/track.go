@@ -648,14 +648,130 @@ func (r *Reader) buildTracks() {
 		c.Deaths[k] = float32(v)
 	}
 	r.Clock = &c
-	// reinforcements, in the order they went up
+	// What each object is: its creation record (61 73 85 FE) has a kind number just before it (130 reinforcement or
+	// barricade, 142 gadget, 146 operator gadget, 150 deployable shield) and two codes 60 and 64 bytes after it.
+	kinds := map[uint32]spawnKind{}
+	for i := 0; ; {
+		k := bytes.Index(b[i:], createMarker)
+		if k < 0 {
+			break
+		}
+		M := i + k
+		i = M + 4
+		if M < 4 || M+68 > len(b) || b[M+7] != 0xF0 {
+			continue
+		}
+		id := binary.LittleEndian.Uint32(b[M+4:])
+		if _, ok := kinds[id]; ok {
+			continue
+		}
+		kinds[id] = spawnKind{n: binary.LittleEndian.Uint32(b[M-4:]), a: binary.LittleEndian.Uint32(b[M+60:]), b: binary.LittleEndian.Uint32(b[M+64:])}
+	}
+	// reinforcements, in the order they went up (razorblooms, barbed wire and the like sit on panels too, but are gadgets)
 	r.Reinforced = make([]Fixture, 0, 24)
 	for id := range onPanel {
-		if p, ok := placed[id]; ok {
+		if p, ok := placed[id]; ok && kinds[id].n == 130 {
 			r.Reinforced = append(r.Reinforced, p)
 		}
 	}
 	sort.Slice(r.Reinforced, func(i, j int) bool { return r.Reinforced[i].T < r.Reinforced[j].T })
+	// gadgets: where each one came to rest on the map (thrown ones fly first), when, and the player nearest to it then
+	type gp struct{ t, x, y, z float32 }
+	gpts := map[uint32][]gp{}
+	for fi, fr := range frames {
+		if runOf[fi] != posRun {
+			continue
+		}
+		body := b[fr.start+8 : fr.end]
+		for i := 0; ; {
+			k := bytes.Index(body[i:], positionMarker)
+			if k < 0 {
+				break
+			}
+			m := fr.start + 8 + i + k
+			i += k + len(positionMarker)
+			if m-12 < 0 || m+18 > len(b) || b[m+4]&0x80 == 0 || b[m+5] > 8 {
+				continue
+			}
+			id, _ := u32(b, m-12)
+			kd, ok := kinds[id]
+			if !ok || (kd.n != 142 && kd.n != 146 && kd.n != 150) {
+				continue
+			}
+			x := math.Float32frombits(binary.LittleEndian.Uint32(b[m+6:]))
+			y := math.Float32frombits(binary.LittleEndian.Uint32(b[m+10:]))
+			z := math.Float32frombits(binary.LittleEndian.Uint32(b[m+14:]))
+			ax, ay := math.Abs(float64(x)), math.Abs(float64(y))
+			// positions next to nothing (under 1.5 m from the map's middle) are relative to a holder: carried, not placed
+			if x != x || y != y || z != z || ax > 500 || ay > 500 || math.Abs(float64(z)) > 100 || (ax < 3 && ay < 3 && math.Abs(float64(z)) < 3) {
+				continue
+			}
+			gpts[id] = append(gpts[id], gp{elapsed(fr.num), x, y, z})
+		}
+	}
+	r.Gadgets = make([]Gadget, 0, 32)
+	for id, pts := range gpts {
+		kd := kinds[id]
+		last := pts[len(pts)-1]
+		// things carried around for a long way (a shield in hand) are not put down
+		far := 0.0
+		for _, q := range pts {
+			far = math.Max(far, math.Hypot(float64(q.x-last.x), float64(q.y-last.y)))
+		}
+		rest := last.t
+		for j := len(pts) - 1; j >= 0; j-- {
+			q := pts[j]
+			if math.Hypot(float64(q.x-last.x), float64(q.y-last.y))+math.Abs(float64(q.z-last.z)) > 0.4 {
+				break
+			}
+			rest = q.t
+		}
+		if far > 25 || (len(pts) > 200 && far > 6 && last.t-rest < 3) {
+			continue
+		}
+		g := Gadget{T: rest, X: last.x, Y: last.y, Z: last.z, Kind: int(kd.n), Code: fmt.Sprintf("%08X", kd.a), Code2: fmt.Sprintf("%08X", kd.b), TeamIndex: -1}
+		best := math.Inf(1)
+		for _, tr := range tracks {
+			q, ok := posAt(tr, rest)
+			if !ok {
+				q, ok = posAt(tr, pts[0].t)
+			}
+			if !ok {
+				continue
+			}
+			if d := math.Hypot(float64(q.X-pts[0].x), float64(q.Y-pts[0].y)) + math.Abs(float64(q.Z-pts[0].z)); d < best {
+				best, g.Owner, g.TeamIndex = d, tr.Username, tr.TeamIndex
+			}
+		}
+		// during prep only the defenders are inside, so whatever goes down then is theirs
+		if prepLen > 0 && float64(rest) < prepLen {
+			for ti, team := range r.Header.Teams {
+				if team.Role == Defense && g.TeamIndex != ti {
+					g.TeamIndex, g.Owner = ti, ""
+				}
+			}
+		}
+		r.Gadgets = append(r.Gadgets, g)
+	}
+	sort.Slice(r.Gadgets, func(i, j int) bool { return r.Gadgets[i].T < r.Gadgets[j].T })
+}
+
+var createMarker = []byte{0x61, 0x73, 0x85, 0xFE}
+
+type spawnKind struct{ n, a, b uint32 }
+
+// Gadget is a gadget put down or thrown somewhere: where it came to rest, when (seconds since prep start), what kind of
+// object it is (142 gadget, 146 operator gadget, 150 deployable shield), its two codes, and who most likely put it there.
+type Gadget struct {
+	T         float32 `json:"t"`
+	X         float32 `json:"x"`
+	Y         float32 `json:"y"`
+	Z         float32 `json:"z"`
+	Kind      int     `json:"kind"`
+	Code      string  `json:"code"`
+	Code2     string  `json:"code2"`
+	Owner     string  `json:"owner,omitempty"`
+	TeamIndex int     `json:"teamIndex"`
 }
 
 // Fixture is something put up on the map: a reinforced wall or hatch panel (about 2 m wide), where its base middle is,
