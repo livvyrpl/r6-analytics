@@ -3103,9 +3103,10 @@ async function rpOffFit(c,img,n,names,bpId){
  // every turn (quarter turns, mirrored or not): the best size and spot by "inside the building and spread over it"
  for(const fx of [false,true])for(const r of [0,90,180,270]){let o={v:-1};for(let s=3*SC;s<=22*SC;s*=1.1){const a=r*Math.PI/180,X=fx?-mx:mx,cu=s*(X*Math.cos(a)-my*Math.sin(a)),cvv=-s*(X*Math.sin(a)+my*Math.cos(a));
    for(let gx=GS;gx<w;gx+=GS)for(let gy=GS;gy<h;gy+=GS){const v=score(P1,s,r,fx,gx-cu,gy-cvv);if(v>o.v)o={v,s,r,fx,tx:gx-cu,ty:gy-cvv}}}ob.push(o);await nap(0)}
- // reinforcements per floor: only breakable walls and hatches can be reinforced, and those are the yellow ones on the
+ // reinforcements per floor, at floor height (older 2D files also hold door and window barricades, 2.2 to 2.9 m up,
+ // which would pull it off): only breakable walls and hatches can be reinforced, and those are the yellow ones on the
  // official pictures (yellow and black walls, yellow floor traps)
- const wp=Array.from({length:n},()=>[]);Rs.forEach(R=>(R.reinforced||[]).forEach(f=>{const bi=bands.findIndex(b=>f.z+0.3>=b.z0&&f.z+0.3<b.z1);if(bi>=0)wp[n-1-bi].push([f.x,f.y])}));
+ const wp=Array.from({length:n},()=>[]);Rs.forEach(R=>(R.reinforced||[]).forEach(f=>{const bi=bands.findIndex(b=>f.z+0.3>=b.z0&&f.z+0.3<b.z1);if(bi>=0&&(bands[bi].z==null||Math.abs(f.z-bands[bi].z)<1.3))wp[n-1-bi].push([f.x,f.y])}));
  const nw=wp.reduce((a,l)=>a+l.length,0);
  const wsc=(s,r,fx,tx,ty)=>{const a=r*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);let t=0,on=0;wp.forEach((L,k)=>{for(const [x0,y] of L){const X=fx?-x0:x0,u=Math.round(tx+s*(X*cs-y*sn)),v=Math.round(ty-s*(X*sn+y*cs));const dd=u<0||v<0||u>=w||v>=h?99:masks[k].D[v*w+u];t+=Math.min(dd,2*s);if(dd<=0.35*s)on++}});return{m:t/Math.max(1,nw),on}};
  // the few best turns are finished: finer size and spot (the official pictures are drawn square to the map: no small
