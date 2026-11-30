@@ -379,6 +379,24 @@ func (r *Reader) buildTracks() {
 					o.yaw = float32(yaw)
 				}
 			}
+			// a drone's turn: the same quaternion right after its position (records C0 or E0, then 3)
+			if isDrone && b[m+5] == 3 && m+38 <= len(b) {
+				var q [4]float64
+				for j := range q {
+					q[j] = float64(math.Float32frombits(binary.LittleEndian.Uint32(b[m+22+4*j:])))
+				}
+				if n := math.Sqrt(q[0]*q[0] + q[1]*q[1] + q[2]*q[2] + q[3]*q[3]); math.Abs(n-1) < 0.02 {
+					qx, qy, qz, qw := q[0], q[1], q[2], q[3]
+					yaw := math.Atan2(2*(qw*qz+qx*qy), 1-2*(qy*qy+qz*qz))*180/math.Pi + droneYawFix
+					for yaw > 180 {
+						yaw -= 360
+					}
+					for yaw <= -180 {
+						yaw += 360
+					}
+					o.yaw = float32(yaw)
+				}
+			}
 			// about 10 points a second is enough to draw
 			if o.lastT >= 0 && t < o.lastT+0.1 {
 				continue
@@ -667,10 +685,39 @@ func (r *Reader) buildTracks() {
 		}
 		kinds[id] = spawnKind{n: binary.LittleEndian.Uint32(b[M-4:]), a: binary.LittleEndian.Uint32(b[M+60:]), b: binary.LittleEndian.Uint32(b[M+64:])}
 	}
+	// when an object leaves the round (63 73 85 FE: a gadget destroyed or gone off, a reinforcement breached)
+	gone := map[uint32]float32{}
+	for fi, fr := range frames {
+		if runOf[fi] != posRun {
+			continue
+		}
+		body := b[fr.start+8 : fr.end]
+		for i := 0; ; {
+			k := bytes.Index(body[i:], removeMarker)
+			if k < 0 {
+				break
+			}
+			m := fr.start + 8 + i + k
+			i += k + len(removeMarker)
+			if m-12 < 0 {
+				continue
+			}
+			if z, _ := u32(b, m-8); z != 0 {
+				continue
+			}
+			id, _ := u32(b, m-12)
+			if _, ok := gone[id]; !ok {
+				gone[id] = elapsed(fr.num)
+			}
+		}
+	}
 	// reinforcements, in the order they went up (razorblooms, barbed wire and the like sit on panels too, but are gadgets)
 	r.Reinforced = make([]Fixture, 0, 24)
 	for id := range onPanel {
 		if p, ok := placed[id]; ok && kinds[id].n == 130 {
+			if e, ok := gone[id]; ok && e > p.T {
+				p.End = e
+			}
 			r.Reinforced = append(r.Reinforced, p)
 		}
 	}
@@ -741,8 +788,16 @@ func (r *Reader) buildTracks() {
 		if after >= 30 && float64(last.t) < roundEnd-3 {
 			g.End = last.t
 		}
+		if e, ok := gone[id]; ok && e >= rest && (g.End == 0 || e < g.End) {
+			g.End = e
+		}
 		best := math.Inf(1)
+		inPrep := prepLen > 0 && float64(rest) < prepLen
 		for _, tr := range tracks {
+			// during prep only the defenders are inside, so whatever goes down then is one of theirs
+			if inPrep && (tr.TeamIndex < 0 || tr.TeamIndex >= len(r.Header.Teams) || r.Header.Teams[tr.TeamIndex].Role != Defense) {
+				continue
+			}
 			// who was next to it when it first showed up (a thrown one starts in the thrower's hand)
 			q, ok := posAt(tr, pts[0].t)
 			if !ok {
@@ -753,14 +808,6 @@ func (r *Reader) buildTracks() {
 			}
 			if d := math.Hypot(float64(q.X-pts[0].x), float64(q.Y-pts[0].y)) + math.Abs(float64(q.Z-pts[0].z)); d < best {
 				best, g.Owner, g.TeamIndex = d, tr.Username, tr.TeamIndex
-			}
-		}
-		// during prep only the defenders are inside, so whatever goes down then is theirs
-		if prepLen > 0 && float64(rest) < prepLen {
-			for ti, team := range r.Header.Teams {
-				if team.Role == Defense && g.TeamIndex != ti {
-					g.TeamIndex, g.Owner = ti, ""
-				}
 			}
 		}
 		r.Gadgets = append(r.Gadgets, g)
@@ -776,7 +823,7 @@ func (r *Reader) buildHoles(b []byte, from int, elapsed func(uint32) float32, tr
 	ones := []byte{0, 0, 0x80, 0x3f, 0, 0, 0x80, 0x3f, 0, 0, 0x80, 0x3f, 0, 0, 0x80, 0x3f}
 	type mark struct {
 		t, x, y, z, nx, ny float32
-		panel             uint32
+		panel              uint32
 	}
 	marks := []mark{}
 	var seq uint32
@@ -918,6 +965,7 @@ type Hole struct {
 }
 
 var createMarker = []byte{0x61, 0x73, 0x85, 0xFE}
+var removeMarker = []byte{0x63, 0x73, 0x85, 0xFE}
 
 type spawnKind struct{ n, a, b uint32 }
 
@@ -944,5 +992,9 @@ type Fixture struct {
 	Y     float32 `json:"y"`
 	Z     float32 `json:"z"`
 	Angle float32 `json:"a"`
+	End   float32 `json:"end,omitempty"` // when it was breached, if it was
 	Hatch bool    `json:"hatch,omitempty"`
 }
+
+// added to a drone quaternion turn to get the way its camera faces (checked against driving direction)
+var droneYawFix = 90.0
