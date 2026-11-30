@@ -49,8 +49,8 @@ type Loadout struct {
 
 // readLoadouts finds the loadout records near the start of the replay: [item id u64][slot u32][kind u32], the slot being
 // a hash of its name (PrimaryWeapon, SecondaryWeapon, MeleeWeapon, Reinforcement, SecondaryGadget, OperatorGadget). Each
-// player's records come together, in the header's player order; a player's set starts with a primary (or the first
-// slot seen again).
+// player's records come together (16 to 100 bytes apart), in the header's player order; the next player's set starts
+// after a gap of more than 200 bytes (or with a slot seen again).
 func (r *Reader) readLoadouts(b []byte) {
 	const (
 		slotPrimary   uint32 = 3268402276
@@ -69,6 +69,7 @@ func (r *Reader) readLoadouts(b []byte) {
 	groups := [][]rec{}
 	var cur []rec
 	seen := map[uint32]bool{}
+	last := -1000
 	for off := 0; off+16 <= lim; off++ {
 		s := binary.LittleEndian.Uint32(b[off+8:])
 		if !known[s] {
@@ -79,7 +80,8 @@ func (r *Reader) readLoadouts(b []byte) {
 		if id == 0 || id>>40 != 0 || (id>>32)&0xFF == 0 || (c != 0x0A && c != 0x03) {
 			continue
 		}
-		if s == slotPrimary || seen[s] {
+		// a new player: a gap of more than 200 bytes since the last record, or a slot seen again
+		if off-last > 200 || seen[s] {
 			if len(cur) > 0 {
 				groups = append(groups, cur)
 			}
@@ -87,6 +89,7 @@ func (r *Reader) readLoadouts(b []byte) {
 		}
 		cur = append(cur, rec{id, s})
 		seen[s] = true
+		last = off
 	}
 	if len(cur) > 0 {
 		groups = append(groups, cur)

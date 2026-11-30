@@ -43,6 +43,7 @@ type Result struct {
 	Gadgets      []dissect.Gadget      `json:"gadgets,omitempty"`    // gadgets put down or thrown, with who most likely did it
 	Loadouts     []dissect.Loadout     `json:"loadouts,omitempty"`   // what each player carries (game item ids)
 	Holes        []dissect.Hole        `json:"holes,omitempty"`      // holes shot or hit into walls, with when
+	Breaches     []dissect.Breach      `json:"breaches,omitempty"`   // openings made in soft walls and hatches (rotates, head and foot holes)
 }
 
 // Team is one side in the round. Score is the match score after this round,
@@ -144,6 +145,7 @@ func parse(data []byte, warnings *warningCollector) (Result, error) {
 	res.Gadgets = r.Gadgets
 	res.Loadouts = r.Loadouts
 	res.Holes = r.Holes
+	res.Breaches = r.Breaches
 	if !h.Timestamp.IsZero() {
 		res.Timestamp = h.Timestamp.UTC().Format("2006-01-02T15:04:05Z")
 	}

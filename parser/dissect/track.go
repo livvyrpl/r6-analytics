@@ -271,6 +271,7 @@ func (r *Reader) buildTracks() {
 		a, c := stamps[i-1], stamps[i]
 		return float32(a.sec + (c.sec-a.sec)*float64(num-a.num)/float64(c.num-a.num))
 	}
+	r.elapsedFn = elapsed
 	// Player bodies. Records with flag 0x80 (position) and 0x08 or 0x10 set, second byte small.
 	// Defenders' bodies are there from the start of prep; attackers' bodies appear when the action phase starts.
 	// Each team's bodies are named in the replay's opening part in the same order as that team's players.
@@ -842,6 +843,7 @@ func (r *Reader) buildTracks() {
 	}
 	sort.Slice(r.Gadgets, func(i, j int) bool { return r.Gadgets[i].T < r.Gadgets[j].T })
 	r.buildHoles(b, frames[len(frames)-1].end, elapsed, tracks, prepLen)
+	r.buildBreaches(b, frames, runOf, posRun, elapsed, tracks, prepLen)
 }
 
 // buildHoles reads the marks bullets and melee leave on walls (a list after the frames: groups of 82-byte records, each
@@ -1002,6 +1004,117 @@ type Hole struct {
 	N         int     `json:"n"`
 	Pellets   int     `json:"pellets,omitempty"` // marks from shotgun shots
 	T2        float32 `json:"t2,omitempty"`      // when the second shotgun shot hit it
+	TeamIndex int     `json:"teamIndex"`
+}
+
+// buildBreaches reads the hits on breakable surfaces (soft walls, hatches): a record 0A 01 (or 03), five zero bytes, two
+// 4-byte values, 06 00 00, then where it hit (x, y, z) and which way. Hits on one spot within a few seconds open one
+// breach: three or more make a rotate, one or two a head or foot hole. Only hits with the damage rate of melee and
+// shotguns (about 0.273) count; rifle bullets leave tiny holes and are left out. Checked on Bank
+// (100T v SR, round 1): a rotate on the Admin wall mid prep and head holes 1 s before the end of prep.
+func (r *Reader) buildBreaches(b []byte, frames []frameRef, runOf []int, posRun int, elapsed func(uint32) float32, tracks []PlayerTrack, prepLen float64) {
+	type hit struct{ t, x, y, z float32 }
+	var hits []hit
+	for fi, fr := range frames {
+		if runOf[fi] != posRun {
+			continue
+		}
+		for p := fr.start + 8 + 20; p+12 <= fr.end; p++ {
+			if b[p-3] != 0x06 || b[p-2] != 0 || b[p-1] != 0 || b[p-18] != 0x0A || (b[p-17] != 1 && b[p-17] != 3) {
+				continue
+			}
+			if b[p-16] != 0 || b[p-15] != 0 || b[p-14] != 0 || b[p-13] != 0 || b[p-12] != 0 {
+				continue
+			}
+			// the damage rate: about 0.273 for the melee and shotgun hits that open a wall (rifle bullets are 0.05 to 0.13)
+			if dr := math.Float32frombits(binary.LittleEndian.Uint32(b[p-7:])); dr < 0.26 || dr > 0.29 {
+				continue
+			}
+			x := math.Float32frombits(binary.LittleEndian.Uint32(b[p:]))
+			y := math.Float32frombits(binary.LittleEndian.Uint32(b[p+4:]))
+			z := math.Float32frombits(binary.LittleEndian.Uint32(b[p+8:]))
+			if x != x || y != y || z != z || math.Abs(float64(x)) > 400 || math.Abs(float64(y)) > 400 || math.Abs(float64(z)) > 60 {
+				continue
+			}
+			hits = append(hits, hit{elapsed(fr.num), x, y, z})
+		}
+	}
+	sort.SliceStable(hits, func(i, j int) bool { return hits[i].t < hits[j].t })
+	type group struct{ hs []hit }
+	var gs []*group
+	for _, h := range hits {
+		var in *group
+		for _, g := range gs {
+			l := g.hs[len(g.hs)-1]
+			var cx, cy float32
+			for _, o := range g.hs {
+				cx, cy = cx+o.x, cy+o.y
+			}
+			cx, cy = cx/float32(len(g.hs)), cy/float32(len(g.hs))
+			if h.t-l.t <= 8 && math.Hypot(float64(h.x-cx), float64(h.y-cy)) < 1.8 && math.Abs(float64(h.z-l.z)) < 1.5 {
+				in = g
+				break
+			}
+		}
+		if in == nil {
+			in = &group{}
+			gs = append(gs, in)
+		}
+		in.hs = append(in.hs, h)
+	}
+	r.Breaches = make([]Breach, 0, len(gs))
+	for _, g := range gs {
+		var cx, cy, cz float32
+		for _, h := range g.hs {
+			cx, cy, cz = cx+h.x, cy+h.y, cz+h.z
+		}
+		n := float32(len(g.hs))
+		br := Breach{T: g.hs[0].t, End: g.hs[len(g.hs)-1].t, X: cx / n, Y: cy / n, Z: cz / n, N: len(g.hs), TeamIndex: -1}
+		// height above the floor: the usual height of players standing within 4 m (not above it)
+		zs := []float64{}
+		for _, tr := range tracks {
+			for j := 0; j < len(tr.Points); j += 5 {
+				q := tr.Points[j]
+				if math.Hypot(float64(q.X-br.X), float64(q.Y-br.Y)) < 4 && q.Z <= br.Z+0.3 && q.Z > br.Z-3 {
+					zs = append(zs, float64(q.Z))
+				}
+			}
+		}
+		br.Kind = "hole"
+		if len(zs) >= 5 {
+			sort.Float64s(zs)
+			br.H = float32(math.Round(float64(br.Z-float32(zs[len(zs)/2]))*10) / 10)
+			if br.H >= 0.6 {
+				br.Kind = "head"
+			} else {
+				br.Kind = "foot"
+			}
+		}
+		if br.N >= 3 {
+			br.Kind = "rotate"
+		}
+		if prepLen > 0 && float64(br.T) < prepLen {
+			for ti, team := range r.Header.Teams {
+				if team.Role == Defense {
+					br.TeamIndex = ti
+				}
+			}
+		}
+		r.Breaches = append(r.Breaches, br)
+	}
+}
+
+// Breach is an opening made in a breakable surface: when the first and last hit landed, where, how many hits, its
+// height above the floor, and rotate / head / foot / hole.
+type Breach struct {
+	T         float32 `json:"t"`
+	End       float32 `json:"end"`
+	X         float32 `json:"x"`
+	Y         float32 `json:"y"`
+	Z         float32 `json:"z"`
+	H         float32 `json:"h,omitempty"`
+	N         int     `json:"n"`
+	Kind      string  `json:"kind"`
 	TeamIndex int     `json:"teamIndex"`
 }
 

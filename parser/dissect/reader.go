@@ -60,7 +60,9 @@ type Reader struct {
 	Reinforced               []Fixture           `json:"reinforced,omitempty"`
 	Gadgets                  []Gadget            `json:"gadgets,omitempty"`
 	Loadouts                 []Loadout           `json:"loadouts,omitempty"`
+	elapsedFn                func(uint32) float32
 	Holes                    []Hole              `json:"holes,omitempty"`
+	Breaches                 []Breach            `json:"breaches,omitempty"`
 	LocationEvents           []LocationEvent     `json:"locationEvents,omitempty"`
 	Scoreboard               Scoreboard
 	SkippedRecords           int  `json:"-"`
