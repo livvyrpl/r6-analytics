@@ -2062,7 +2062,7 @@ function prepV(){
  if(!cur||!prep||prep.tid!==cur.id)return `<div class="cd"><p>Open Drone Prep or Anti-Strat from a team's dashboard.</p><div>${backDash}</div></div>`;
  if(!canSeeS())return `<div class="cd"><p>Drone Prep and Anti-Strat are for this team's coaches, assistant coaches and analysts.</p><div>${backDash}</div></div>`;
  const dr=prep.kind==='drone';
- const head=`<div class="row wrap" style="justify-content:space-between;gap:10px;margin-bottom:12px"><div style="min-width:0;flex:1 1 320px"><h1 class="serif" style="font-size:26px">${dr?'Drone Prep':'Anti-Strat'}</h1><p class="mu">${dr?'Where a team’s drones are sitting at 2:40 on attack, map by map. Log the rooms for each round to find the spots they pre-place drones every time.':'Pick a team, then a map and a side to see the strats they run. Open a strat for its numbers, where they were 7 seconds after prep and every round of it.'}</p></div><div class="row wrap" style="gap:8px"><button class="no" data-a="${dr?'sprep':'dprep'}">${dr?'Anti-Strat':'Drone Prep'}</button>${backDash}</div></div>`;
+ const head=`<div class="row wrap" style="justify-content:space-between;gap:10px;margin-bottom:12px"><div style="min-width:0;flex:1 1 320px"><h1 class="serif" style="font-size:26px">${dr?'Drone Prep':'Anti-Strat'}</h1><p class="mu">${dr?'Where a team’s drones are sitting at 2:40 on attack, map by map. Log the rooms for each round to find the spots they pre-place drones every time.':'Pick a team, then a map and a side to see the strats they run. Open a strat for its numbers, where they were after prep (7 seconds on defense, 25 on attack) and every round of it.'}</p></div><div class="row wrap" style="gap:8px"><button class="no" data-a="${dr?'sprep':'dprep'}">${dr?'Anti-Strat':'Drone Prep'}</button>${backDash}</div></div>`;
  if(!prep.loaded)return head+none2('Loading…');
  if(prep.err)return head+`<div class="cd"><p>${esc(prep.err)}</p></div>`;
  if(!dr)return asV(head);
@@ -2154,7 +2154,7 @@ async function asRoomsLoad(rows){
  p.roomBusy={done:0,n:todo.length};if(!p.bp)await prepBpLoad();const RM=await rpRoomsReady(map);if(!RM){p.roomBusy=null;return}
  let i=0;const one=async()=>{while(i<todo.length&&prep===p){const x=todo[i++],m=prepMatch(x);let out=null;
   try{const R=await rpLoad(p.tid,m.replay_match_id,x.r.round_number);if(R?.tracks?.length){const ms=rpMapSetup(R);if(ms.cal){await Promise.all(ms.floors.map(f=>rpcImgReady(f.url)));
-   const ti=asRpTeam(x),c=R.clock||{},t=(c.actionStart||c.prepSeconds||45)+7;out=new Map();
+   const ti=asRpTeam(x),c=R.clock||{},t=(c.actionStart||c.prepSeconds||45)+(x.side==='attack'?25:7);out=new Map();
    R.players.filter(pl=>pl.teamIndex===ti&&pl.operator).forEach(pl=>{const tr=R.tracks.find(q=>q.username===pl.username);const q=tr&&(rpAt(tr,t)||(tr.points.length?{x:tr.points.at(-1)[1],y:tr.points.at(-1)[2],z:tr.points.at(-1)[3]}:null));if(q)out.set(opKey(pl.operator),rpRoomAt(RM,ms,q.x,q.y,q.z))})}}}catch{}
   p.roomOf.set(x.r.id,out);p.roomBusy.done++}};
  await Promise.all([one(),one(),one()]);p.roomBusy=null;if(prep===p&&view==='prep'&&p.map===map&&!p.round)render();
@@ -2205,7 +2205,7 @@ function asStratV(g){
  const box=(t,h,wide)=>`<section class="cd mvc ascd"${wide?' style="grid-column:1/-1"':''}><h2 class="ash2">${t}</h2>${h}</section>`;
  const rmBox=(()=>{const per=new Map();g.rows.forEach(x=>{const m=prep.roomOf?.get(x.r.id);if(!m)return;m.forEach((room,k)=>{const e=per.get(k)||new Map();e.set(room||'Not in a named room',(e.get(room||'Not in a named room')||0)+1);per.set(k,e)})});
   if(!per.size)return '';const nm=k=>(OPS.find(o=>opKey(o[0])===k)||[k])[0];
-  return box('Rooms 7 seconds after prep',`<div class="asrm">${[...per.entries()].sort((a,b)=>nm(a[0]).localeCompare(nm(b[0]))).map(([k,e])=>`<div><span class="opr">${opIcon(nm(k))}<b>${esc(nm(k))}</b></span><span>${[...e.entries()].sort((a,b)=>b[1]-a[1]).map(([r,n])=>esc(r)+(g.rows.length>1?` <span class="mu">${n}</span>`:'')).join('<span class="mu"> / </span>')}</span></div>`).join('')}</div>`,true)})();
+  return box(prep.side==='attack'?'Rooms 25 seconds after prep':'Rooms 7 seconds after prep',`<div class="asrm">${[...per.entries()].sort((a,b)=>nm(a[0]).localeCompare(nm(b[0]))).map(([k,e])=>`<div><span class="opr">${opIcon(nm(k))}<b>${esc(nm(k))}</b></span><span>${[...e.entries()].sort((a,b)=>b[1]-a[1]).map(([r,n])=>esc(r)+(g.rows.length>1?` <span class="mu">${n}</span>`:'')).join('<span class="mu"> / </span>')}</span></div>`).join('')}</div>`,true)})();
  const info=`<div class="asgrid">${box('Operators',prepBars(g.ops,g.rows.length,'round'))}${box('Sites',prepBars(g.sites,g.rows.length,'round'))}${box('Against',prepBars(foes,g.rows.length,'round'))}${box('Who played what',asWho(g),true)}${rmBox}</div>`;
  // where they were: the 2D replay 7 seconds after prep; rounds without a replay keep the board placed by hand
  let shot=asShotH(g.rows);
@@ -2632,17 +2632,17 @@ function rpDraw(cvIn){
  else if(v.ms.cal){if(P.img){g.save();g.beginPath();g.rect(P.ox+P.cr[0]*P.k,P.oy+P.cr[1]*P.k,(P.cr[2]-P.cr[0])*P.k,(P.cr[3]-P.cr[1])*P.k);g.clip();g.fillStyle='#fff';g.fillRect(P.ox+P.cr[0]*P.k,P.oy+P.cr[1]*P.k,(P.cr[2]-P.cr[0])*P.k,(P.cr[3]-P.cr[1])*P.k);g.drawImage(P.img,P.ox,P.oy,P.iw*P.k,P.ih*P.k);g.restore()}}
  else{g.strokeStyle='rgba(255,255,255,.05)';g.lineWidth=1;for(let x=0;x<W;x+=40){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=40){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}}
  const op=n=>R.players.find(p=>p.username===n)?.operator||'';
- const items=R.tracks.map(tr=>{const p=rpAt(tr,t);if(!p)return null;const d=deaths[tr.username],dead=d!=null&&t>=d||p.end&&t<end-1.5;return{tr,p,dead,fl:rpFloorOf(p.z)}}).filter(Boolean);
+ const one=v.team>=0?v.team:-1,items=R.tracks.filter(tr=>one<0||tr.teamIndex===one).map(tr=>{const p=rpAt(tr,t);if(!p)return null;const d=deaths[tr.username],dead=d!=null&&t>=d||p.end&&t<end-1.5;return{tr,p,dead,fl:rpFloorOf(p.z)}}).filter(Boolean);
  // trails: the last 12 seconds, on this floor
  if(v.trail)items.forEach(o=>{if(o.dead)return;const pts=o.tr.points;g.strokeStyle=rpTeamCol(o.tr.teamIndex)+'99';g.lineWidth=2;g.beginPath();let on=false;for(const q of pts){if(q[0]<t-12)continue;if(q[0]>t)break;const qf=rpFloorOf(q[3]);if(!P.sheet&&qf!==v.floor){on=false;continue}if(on!==false&&on!==qf+1)on=false;const [x,y]=P.p(q[1],q[2],qf);on?g.lineTo(x,y):g.moveTo(x,y);on=qf+1}g.stroke()});
  // reinforced walls and hatches, from when they went up
- for(const f of R.reinforced||[]){if(t<f.t)continue;const ffl=rpFloorOf(f.z+0.3),here=P.sheet||ffl===v.floor;if(!here&&!v.others)continue;g.globalAlpha=here?1:0.3;
+ const defI=(R.teams||[]).findIndex(x=>x.role==='Defense');for(const f of (one<0||one===defI?R.reinforced:null)||[]){if(t<f.t)continue;const ffl=rpFloorOf(f.z+0.3),here=P.sheet||ffl===v.floor;if(!here&&!v.others)continue;g.globalAlpha=here?1:0.3;
   const a=(f.a||0)*Math.PI/180,[x1,y1]=P.p(f.x-Math.cos(a)*0.95,f.y-Math.sin(a)*0.95,ffl),[x2,y2]=P.p(f.x+Math.cos(a)*0.95,f.y+Math.sin(a)*0.95,ffl),w=Math.max(3,Math.min(7,Math.hypot(x2-x1,y2-y1)*0.22));
   if(f.hatch){const [cx,cy]=P.p(f.x,f.y,ffl),h=Math.max(4,Math.hypot(x2-x1,y2-y1)*0.32);g.fillStyle='#3a3a40';g.strokeStyle='#fff';g.lineWidth=1;g.fillRect(cx-h,cy-h,2*h,2*h);g.strokeRect(cx-h,cy-h,2*h,2*h)}
   else{g.lineCap='butt';g.strokeStyle='#fff';g.lineWidth=w+2;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.strokeStyle='#3a3a40';g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
   g.globalAlpha=1}
  // drones: a small diamond in the thrower's colour while it is out
- if(v.drones!=='off')for(const d of R.drones||[]){const P0=d.points;if(!P0.length||t<P0[0][0]||t>P0[P0.length-1][0])continue;const q=rpAt(d,t);if(!q)continue;const dfl=rpFloorOf(q.z),here=P.sheet||dfl===v.floor;if(!here&&v.drones==='floor')continue;
+ if(v.drones!=='off')for(const d of R.drones||[]){if(one>=0&&d.teamIndex!==one)continue;const P0=d.points;if(!P0.length||t<P0[0][0]||t>P0[P0.length-1][0])continue;const q=rpAt(d,t);if(!q)continue;const dfl=rpFloorOf(q.z),here=P.sheet||dfl===v.floor;if(!here&&v.drones==='floor')continue;
   const [x,y]=P.p(q.x,q.y,dfl),s=here?sz*0.6:sz*0.45;g.globalAlpha=here?1:0.35;g.fillStyle='#000';g.strokeStyle='#fff';g.lineWidth=1;g.fillRect(x-s,y-s*0.6,s*2,s*1.2);g.strokeRect(x-s,y-s*0.6,s*2,s*1.2);
   if(v.names&&here&&d.owner){g.font='600 9px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='top';g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=3;g.strokeText(d.owner+'’s drone',x,y+s*0.6+2);g.fillStyle='#000';g.fillText(d.owner+'’s drone',x,y+s*0.6+2)}g.globalAlpha=1}
  // other floors first, faded, then this floor on top
@@ -3417,9 +3417,9 @@ function asShotH(rows){
  const rr=rows.filter(x=>prepMatch(x)?.replay_match_id);if(!rr.length){prep.shot=null;return null}
  const x=rr.find(o=>o.r.id===prep.shotSel)||rr[0];
  const chips=rr.length>1?`<div class="row wrap" style="gap:6px" role="group" aria-label="Round for this picture">${rr.map(o=>`<button class="ch" style="height:30px" data-a="asshotsel" data-id="${o.r.id}" aria-pressed="${o.r.id===x.r.id}">R${o.r.round_number} vs ${esc(o.foe||'—')}</button>`).join('')}</div>`:'';
- const when=`7 seconds after prep on round ${x.r.round_number} vs ${esc(x.foe||'—')}${x.date?', '+esc(fmtD(x.date)):''}`,s=asRp(x);
+ const sec=x.side==='attack'?25:7,when=`${sec} seconds after prep on round ${x.r.round_number} vs ${esc(x.foe||'—')}${x.date?', '+esc(fmtD(x.date)):''}`,s=asRp(x);
  const head=`<div class="row wrap" style="justify-content:space-between;gap:8px"><h2 class="ash2" style="flex:1 1 auto">Where they were</h2>${chips}</div>`;
- if(s.st==='ok'){prep.shot={R:s.R,id:x.r.id};return head+`<p class="mu" style="font-size:12.5px">${when}, from the 2D replay.</p><canvas id="asshot" class="asshot" aria-label="Map ${when}"></canvas>`}
+ if(s.st==='ok'){prep.shot={R:s.R,id:x.r.id,team:asRpTeam(x),sec};return head+`<p class="mu" style="font-size:12.5px">${when}, from the 2D replay.</p><canvas id="asshot" class="asshot" aria-label="Map ${when}"></canvas>`}
  prep.shot=null;
  return head+`<p class="mu" style="font-size:13px">${s.st==='loading'?'Loading the 2D replay…':'This round’s replay was imported before 2D replays existed. Open its folder again on the Import page and the picture fills in.'}</p>`;
 }
@@ -3427,7 +3427,7 @@ function asShotDraw(){
  const cv=document.getElementById('asshot'),s=prep?.shot;if(!cv||!s)return;
  const R=s.R,c=R.clock||{},keep=rpv;
  try{
-  rpv={key:'shot',R,title:'',ms:rpMapSetup(R),t:(c.actionStart||c.prepSeconds||45)+7,playing:false,speed:1,floor:0,follow:'',trail:false,names:true,cards:false,others:true,zoom:1,panX:0,panY:0,size:'M',ui:true,fov:'cone',drones:'all',sheet:true};
+  rpv={key:'shot',R,title:'',ms:rpMapSetup(R),t:(c.actionStart||c.prepSeconds||45)+(s.sec||7),team:s.team??-1,playing:false,speed:1,floor:0,follow:'',trail:false,names:true,cards:false,others:true,zoom:1,panX:0,panY:0,size:'M',ui:true,fov:'cone',drones:'all',sheet:true};
   const f=rpv.ms.floors[0],im=rpv.ms.cal&&f?.url?rpImage(f.url):null;if(im)cv.style.aspectRatio=im.naturalWidth+' / '+im.naturalHeight;
   rpDraw(cv);
  }finally{rpv=keep}
