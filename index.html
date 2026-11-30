@@ -2153,17 +2153,35 @@ function asSame(h,x,ops){
  return hit.filter(o=>{const k=opKey(o);return a.has(k)&&b.has(k)&&a.get(k)===b.get(k)}).length>=4;
 }
 // the room each of the team's operators is in 7 seconds after prep, for every round on this map that has a 2D replay
-async function asRoomsLoad(rows){
- const p=prep,map=p.map;if(!siteSet?.replay_maps?.[map]?.rooms?.list?.length)return;
- p.roomOf=p.roomOf||new Map();if(p.roomMap!==map+'|'+siteSet.replay_maps[map].rooms.url){p.roomOf.clear();p.roomMap=map+'|'+siteSet.replay_maps[map].rooms.url}
- const todo=rows.filter(x=>prepMatch(x)?.replay_match_id&&!p.roomOf.has(x.r.id));if(!todo.length||p.roomBusy)return;
- p.roomBusy={done:0,n:todo.length};if(!p.bp)await prepBpLoad();const RM=await rpRoomsReady(map);if(!RM){p.roomBusy=null;return}
+async function asRoomsLoad(rows,map,quiet){
+ const p=prep;map=map||p.map;const rs=siteSet?.replay_maps?.[map]?.rooms;if(!rs?.list?.length)return;
+ p.roomOf=p.roomOf||new Map();p.roomUrl=p.roomUrl||{};if(p.roomUrl[map]!==rs.url){prepRounds(true).forEach(x=>{if(x.map===map)p.roomOf.delete(x.r.id)});p.roomUrl[map]=rs.url}
+ const todo=rows.filter(x=>x.map===map&&prepMatch(x)?.replay_match_id&&!p.roomOf.has(x.r.id));if(!todo.length||(!quiet&&p.roomBusy))return;
+ const busy={done:0,n:todo.length};if(!quiet)p.roomBusy=busy;if(!p.bp)await prepBpLoad();const RM=await rpRoomsReady(map);if(!RM){if(!quiet)p.roomBusy=null;return}
  let i=0;const one=async()=>{while(i<todo.length&&prep===p){const x=todo[i++],m=prepMatch(x);let out=null;
   try{const R=await rpLoad(p.tid,m.replay_match_id,x.r.round_number);if(R?.tracks?.length){const ms=rpMapSetup(R);if(ms.cal){await Promise.all(ms.floors.map(f=>rpcImgReady(f.url)));
    const ti=asRpTeam(x),c=R.clock||{},t=(c.actionStart||c.prepSeconds||45)+(x.side==='attack'?25:7);out=new Map();
    R.players.filter(pl=>pl.teamIndex===ti&&pl.operator).forEach(pl=>{const tr=R.tracks.find(q=>q.username===pl.username);const q=tr&&(rpAt(tr,t)||(tr.points.length?{x:tr.points.at(-1)[1],y:tr.points.at(-1)[2],z:tr.points.at(-1)[3]}:null));if(q)out.set(opKey(pl.operator),rpRoomAt(RM,ms,q.x,q.y,q.z))})}}}catch{}
-  p.roomOf.set(x.r.id,out);p.roomBusy.done++}};
- await Promise.all([one(),one(),one()]);p.roomBusy=null;if(prep===p&&view==='prep'&&p.map===map&&!p.round)render();
+  p.roomOf.set(x.r.id,out);busy.done++}};
+ await Promise.all([one(),one(),one()]);if(quiet)return;p.roomBusy=null;if(prep===p&&view==='prep'&&p.map===map&&!p.round)render();
+}
+// rounds merged into a strat that set up in other rooms than its first round with rooms (fewer than 4 of the same operators
+// in the same rooms): they are not the same strat
+function asRoomOdd(g){
+ if(!g.sid||!prep.roomOf)return [];const base=g.rows.find(x=>prep.roomOf.get(x.r.id));if(!base)return [];const a=prep.roomOf.get(base.r.id),bo=new Set(prepOps(base).map(norm));
+ return g.rows.filter(x=>{if(x===base)return false;const b=prep.roomOf.get(x.r.id);if(!b)return false;return prepOps(x).map(norm).filter(o=>bo.has(o)).filter(o=>{const k=opKey(o);return a.has(k)&&b.has(k)&&a.get(k)===b.get(k)}).length<4});
+}
+async function asRoomUnmergeAll(b){
+ const all=prepRounds(true),merged=all.filter(x=>prepLog(x)?.strat_id),maps=[...new Set(merged.map(x=>x.map))].filter(m=>siteSet?.replay_maps?.[m]?.rooms?.list?.length);
+ if(!maps.length)return toast('No merged rounds on a map with named rooms.');
+ b.disabled=true;const lbl=b.textContent;
+ for(const m of maps){b.textContent='Reading rooms: '+m+'…';await asRoomsLoad(merged,m,true)}
+ b.textContent=lbl;b.disabled=false;
+ const groups=new Map();merged.filter(x=>maps.includes(x.map)).forEach(x=>{const k=prepLog(x).strat_id;(groups.get(k)||groups.set(k,[]).get(k)).push(x)});
+ const odd=[...groups.entries()].flatMap(([sid,rows])=>asRoomOdd({sid,rows:rows.sort((a,c)=>c.date.localeCompare(a.date))}));
+ if(!odd.length){toast('Every merged round set up in the same rooms as the rest of its strat. Nothing to unmerge.');return}
+ if(!confirm(`${plural(odd.length,'merged round')} set up in different rooms from the rest of ${odd.length===1?'its':'their'} strat (${[...new Set(odd.map(x=>x.map))].join(', ')}). Unmerge ${odd.length===1?'it':'them all'}?`))return;
+ if(await prepSetStrat(odd,null,b)){toast(`${plural(odd.length,'round')} unmerged: back on ${odd.length===1?'its':'their'} own strat.`);render()}
 }
 function asStratsV(rows){
  const onMap=rows.filter(x=>x.map===prep.map),can=canEditS(),mm=can&&prep.merge;
@@ -2190,7 +2208,10 @@ function asStratsV(rows){
   <span class="mu" style="font-size:12px">${prep.site?'':esc(g.sites.map(s=>s.name).join(', '))+' · '}${foes.length?'vs '+esc(foes.slice(0,3).join(', '))+(foes.length>3?' +'+(foes.length-3):''):''}${last.date?' · last '+esc(fmtD(last.date)):''}</span></button></div>`};
  if(l.some(x=>prepPlayersFor(x)===null))prepPlLoad(l,()=>{if(view==='prep'&&!prep.round)render()});
  const roomNote=prep.roomBusy?`<p class="mu" style="font-size:12.5px">Checking which rooms the operators set up in: ${prep.roomBusy.done} of ${prep.roomBusy.n} rounds read…</p>`:siteSet?.replay_maps?.[prep.map]?.rooms?.list?.length?'':`<p class="mu" style="font-size:12.5px">Strats match on site and operators. Name ${esc(prep.map)}’s rooms (Admin, Default Plans, Replay maps, Rooms) and they also have to set up in the same rooms.</p>`;
- return top+`<div class="row wrap" style="gap:10px;align-items:center">${repBtns}${mm?'':tools}</div>${roomNote}</div></section><section class="cd" style="gap:8px;margin-bottom:12px"><p class="lb">${prep.side==='attack'?'Site attacked':'Site defended'}</p>${siteBtns}</section>${mm?tools:''}
+ const odd=can&&!prep.roomBusy?all.flatMap(g=>asRoomOdd(g)):[];
+ const anyRooms=can&&Object.values(siteSet?.replay_maps||{}).some(m=>m?.rooms?.list?.length);
+ const oddNote=anyRooms?`<div class="row wrap" style="gap:8px;align-items:center"><span class="${odd.length?'over':'mu'}" style="flex:1 1 260px;font-size:12.5px">${odd.length?plural(odd.length,'merged round')+' here set up in different rooms from the rest of '+(odd.length===1?'its':'their')+' strat.':'Merged rounds that set up in different rooms (on any map with named rooms) can be unmerged in one go.'}</span><button class="${odd.length?'go':'no'}" style="height:32px" data-a="asroomunmerge">Unmerge all in different rooms</button></div>`:'';
+ return top+`<div class="row wrap" style="gap:10px;align-items:center">${repBtns}${mm?'':tools}</div>${roomNote}${oddNote}</div></section><section class="cd" style="gap:8px;margin-bottom:12px"><p class="lb">${prep.side==='attack'?'Site attacked':'Site defended'}</p>${siteBtns}</section>${mm?tools:''}
  ${shown.length?`<div class="assg">${shown.map(card).join('')}</div>`:none2(rep==='once'?'No strats ran only once here.':'No strat ran more than once here yet. Strats count as the same when 4 or more operators match on the same site, or when you merge them.')}`;
 }
 // who played what across a strat's rounds
@@ -6343,7 +6364,7 @@ rpcauto:async(d,b)=>{const c=adm.rpc;if(!c)return;const band=c.band;await rpcAut
 rpcrot:d=>{const c=adm.rpc,b=(adm.bp?.rows||[]).find(x=>x.id===c?.bp),img=rpImage(b?.image_url);if(!c||!img||c.s==null)return;const cx=img.naturalWidth/2,cy=img.naturalHeight/2,a=(+d.k)*Math.PI/180;
  // turn around the middle of the picture
  const dx=c.tx-cx,dy=c.ty-cy;c.tx=cx+dx*Math.cos(a)+dy*Math.sin(a);c.ty=cy-dx*Math.sin(a)+dy*Math.cos(a);c.r=((c.r+(+d.k))%360+360)%360;rpcDraw()},rpcflip:()=>{const c=adm.rpc;if(!c||c.s==null)return;c.fx=!c.fx;rpcDraw()},rpcsave:(d,b)=>rpcSave(b),rpcdel:(d,b)=>rpcSave(b,true),rpcretry:()=>{const c=adm.rpc;if(c){c.err='';c.tried='';c.Rs=null;render()}},
-asteam:d=>{Object.assign(prep,{team:d.id,map:'',site:'',side:'',strat:null,round:null,rd:null,merge:false});render();scrollTo(0,0)},asreg:d=>{prep.region=d.k;render()},asmap:d=>{Object.assign(prep,{map:d.k,site:'',side:'',strat:null,merge:false});render();scrollTo(0,0)},asside:d=>{Object.assign(prep,{side:d.k,site:'',strat:null});render()},assite:d=>{prep.site=d.k;render()},asrep:d=>{prep.rep=d.k;render()},asstrat:d=>{prep.strat=d.k;prep.rd=null;prep.sEdit=false;render();scrollTo(0,0)},asedit:()=>{prep.sEdit=!prep.sEdit;render()},asshotsel:d=>{prep.shotSel=d.id;render()},asmpick:d=>{prep.msel=prep.msel||new Set();prep.msel.has(d.k)?prep.msel.delete(d.k):prep.msel.add(d.k);render()},
+asteam:d=>{Object.assign(prep,{team:d.id,map:'',site:'',side:'',strat:null,round:null,rd:null,merge:false});render();scrollTo(0,0)},asreg:d=>{prep.region=d.k;render()},asmap:d=>{Object.assign(prep,{map:d.k,site:'',side:'',strat:null,merge:false});render();scrollTo(0,0)},asside:d=>{Object.assign(prep,{side:d.k,site:'',strat:null});render()},assite:d=>{prep.site=d.k;render()},asrep:d=>{prep.rep=d.k;render()},asstrat:d=>{prep.strat=d.k;prep.rd=null;prep.sEdit=false;render();scrollTo(0,0)},asedit:()=>{prep.sEdit=!prep.sEdit;render()},asroomunmerge:(d,b)=>asRoomUnmergeAll(b),asshotsel:d=>{prep.shotSel=d.id;render()},asmpick:d=>{prep.msel=prep.msel||new Set();prep.msel.has(d.k)?prep.msel.delete(d.k):prep.msel.add(d.k);render()},
 ascrumb:d=>{if(prep.round&&prep.rd?.dirty&&!confirm('This round has changes that are not saved. Leave without saving?'))return;prep.round=null;prep.rd=null;prep.strat=null;if(d.k==='teams')prep.team='';if(d.k==='teams'||d.k==='team'){prep.map='';prep.side='';prep.site=''}prep.merge=false;render();scrollTo(0,0)},
 asrename:async(d,b)=>{const g=prep.groups?.get(prep.strat);if(!g)return;const v=($('#asname')?.value||'').trim().slice(0,120);const up=g.rows.map(x=>{const l=prepLog(x);return{owner_team_id:prep.tid,scout_round_id:x.r.id,team_name:l?.team_name||x.who,map:x.map,title:v}});b.disabled=true;const r=await sb.from('prep_logs').upsert(up,{onConflict:'owner_team_id,scout_round_id,team_name'}).select();b.disabled=false;if(r.error)return toast('Could not save: '+prepErr(r.error));(r.data||[]).forEach(x=>{const i=prep.logs.findIndex(l=>l.id===x.id);if(i<0)prep.logs.push(x);else prep.logs[i]=x});toast(v?'Strat named '+v:'Name removed');render()},
 prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},prepside:d=>{prep.side=d.k;prep.site='';render()},prepsite:d=>{prep.site=d.k;prep.msel=new Set();render()},
