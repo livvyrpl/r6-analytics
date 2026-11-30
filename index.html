@@ -2684,7 +2684,7 @@ function rpHoleAt(ho,ms){
  const rad=(F.r||0)*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad),pr=(x,y)=>{const X=F.fx?-x:x;return[F.tx+F.s*(X*cs-y*sn),F.ty-F.s*(X*sn+y*cs)]},cr=F.crop||[0,0,o.W/o.k,o.H/o.k];
  let su=0,sv=0,n=0;
  for(const q of ho.shots){const [u0,v0]=pr(q[0],q[1]),[u1,v1]=pr(q[0]+q[3]*q[6],q[1]+q[4]*q[6]),steps=Math.max(1,Math.ceil(Math.hypot(u1-u0,v1-v0)*o.k*2));
-  for(let i=1;i<=steps;i++){const f=i/steps,u=u0+(u1-u0)*f,v=v0+(v1-v0)*f;if(u<cr[0]||u>=cr[2]||v<0||v>=o.H/o.k)break;const X=Math.round(u*o.k),Y=Math.round(v*o.k);if(o.T[Y*o.W+X]){su+=u;sv+=v;n++;break}}}
+  for(let i=1;i<=steps;i++){const f=i/steps,u=u0+(u1-u0)*f,v=v0+(v1-v0)*f;if(u<cr[0]||u>=cr[2]||v<0||v>=o.H/o.k)break;const X=Math.round(u*o.k),Y=Math.round(v*o.k);if(o.T[Y*o.W+X]){let j=i;while(j<steps+Math.ceil(F.s*o.k*2)&&j-i<F.s*o.k*2.4){const f2=(j+1)/steps,u2=u0+(u1-u0)*f2,v2=v0+(v1-v0)*f2,X2=Math.round(u2*o.k),Y2=Math.round(v2*o.k);if(X2<0||Y2<0||X2>=o.W||Y2>=o.H||!o.T[Y2*o.W+X2])break;j++}const fm=(i+j)/2/steps;su+=u0+(u1-u0)*fm;sv+=v0+(v1-v0)*fm;n++;break}}}
  ho._sk=key;ho._sp=n?[su/n,sv/n]:null;return ho._sp;
 }
 // a reinforced hatch on an official picture: the nearest floor trap of its floor
@@ -2782,6 +2782,7 @@ function rpDraw(cvIn){
  const v=rpv,cv=cvIn||document.getElementById('rpcv');if(!v||!cv)return;
  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#0b0b10';g.fillRect(0,0,W,H);
+ g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
  const P=rpProj(cv),R=v.R,t=v.t,deaths=R.clock?.deaths||{},end=rpEnd(),sz={S:7,M:9,L:12}[v.size];
  // only the part of the picture with this floor (a picture can show several floors)
  if(P.sheet){if(P.img){g.fillStyle='#fff';g.fillRect(P.ox,P.oy,P.iw*P.k,P.ih*P.k);g.drawImage(P.img,P.ox,P.oy,P.iw*P.k,P.ih*P.k)}}
@@ -2795,25 +2796,25 @@ function rpDraw(cvIn){
  // holes in walls from when they opened, all as one small red burst (the ones made in prep are the defenders'; later ones
  // show for both teams). On an official picture a hole is where its shots first crossed a breakable (yellow) wall, and it
  // is hidden once a reinforcement went up over it
- const offP=!!(P.img&&rpIsOff(P.img.src)&&P.k);
+ const offP=!!(P.img&&rpIsOff(P.img.src)&&P.k),offS=offP?(v.ms.floors[0]?.s||10)*P.k:0;
  for(const ho of RP_SHOW_HOLES?rpSgHoles(R):[]){if(t<ho.t||(one>=0&&ho.teamIndex>=0&&ho.teamIndex!==one))continue;const hfl=rpFloorOf(ho.z-1),here=P.sheet||hfl===v.floor;if(!here&&!v.others)continue;
   let [x,y]=P.p(ho.x,ho.y,hfl);
   if(offP){const hp=ho.shots?.length?rpHoleAt(ho,v.ms):rpHoleOnWall(ho,v.ms)?[ho._u,ho._v]:null;if(!hp)continue;
    if((R.reinforced||[]).some(f=>{if(f.hatch||f.t<=ho.t||t<f.t||(f.end&&t>f.end))return false;const q=rpPicAt(v.ms,f.x,f.y,f.z+0.3);return q&&Math.hypot(q[0]-hp[0],q[1]-hp[1])<q[2]*1.2}))continue;
    x=P.ox+hp[0]*P.k;y=P.oy+hp[1]*P.k}
-  const h=Math.max(3.5,sz*0.42);g.globalAlpha=here?1:0.3;g.fillStyle='#e53935';g.strokeStyle='#fff';g.lineWidth=1;
+  const h=offP?Math.max(2.5,offS*0.4):Math.max(3.5,sz*0.42);g.globalAlpha=here?1:0.3;g.fillStyle='#e53935';g.strokeStyle='#fff';g.lineWidth=1;
   g.beginPath();for(let i=0;i<12;i++){const an=i*Math.PI/6,rr=i%2?h*0.5:h;g.lineTo(x+Math.cos(an)*rr,y+Math.sin(an)*rr)}g.closePath();g.fill();g.stroke();
   g.globalAlpha=1}
  const defI=(R.teams||[]).findIndex(x=>x.role==='Defense');for(const f of (one<0||one===defI?R.reinforced:null)||[]){if(t<f.t||(f.end&&t>f.end))continue;const ffl=rpFloorOf(f.hatch?f.z+0.3:f.z+0.3),here=P.sheet||ffl===v.floor;if(!here&&!v.others)continue;g.globalAlpha=here?1:0.3;
   const a=(f.a||0)*Math.PI/180,[x1,y1]=P.p(f.x-Math.cos(a)*0.95,f.y-Math.sin(a)*0.95,ffl),[x2,y2]=P.p(f.x+Math.cos(a)*0.95,f.y+Math.sin(a)*0.95,ffl),w=Math.max(3,Math.min(7,Math.hypot(x2-x1,y2-y1)*0.22));
   if(!f.hatch&&!rpWallSnap(f,v.ms,f.z+0.3,2)){g.globalAlpha=1;continue}
-  {const offR=!!(P.img&&rpIsOff(P.img.src)),hsnap=f.hatch&&P.k&&!offR?rpHatchSnap(f,v.ms,mapCanon(R.map)):null;const [cx,cy]=hsnap?[P.ox+hsnap[0]*P.k,P.oy+hsnap[1]*P.k]:!offR&&!f.hatch&&f._u!=null&&P.k?[P.ox+f._u*P.k,P.oy+f._v*P.k]:P.p(f.x,f.y,f.hatch&&!offR?rpFloorOf(f.z-0.5):ffl),ang=f.hatch?0:!offR&&f._u!=null&&f._ang!=null?f._ang:Math.atan2(y2-y1,x2-x1),L=Math.max(14,Math.min(22,Math.hypot(x2-x1,y2-y1))),h=L*0.58,e=h/2,own=rpRfOwner(f,R);
+  {const offR=!!(P.img&&rpIsOff(P.img.src)),hsnap=f.hatch&&P.k&&!offR?rpHatchSnap(f,v.ms,mapCanon(R.map)):null;const [cx,cy]=hsnap?[P.ox+hsnap[0]*P.k,P.oy+hsnap[1]*P.k]:!offR&&!f.hatch&&f._u!=null&&P.k?[P.ox+f._u*P.k,P.oy+f._v*P.k]:P.p(f.x,f.y,f.hatch&&!offR?rpFloorOf(f.z-0.5):ffl),ang=f.hatch?0:!offR&&f._u!=null&&f._ang!=null?f._ang:Math.atan2(y2-y1,x2-x1),L=offR?Math.max(6,Math.hypot(x2-x1,y2-y1)):Math.max(14,Math.min(22,Math.hypot(x2-x1,y2-y1))),h=offR?Math.max(3,L*0.3):L*0.58,e=h/2,own=rpRfOwner(f,R);
    g.save();g.translate(cx,cy);g.rotate(ang);g.beginPath();g.moveTo(-L/2,0);g.lineTo(-L/2+e,-h/2);g.lineTo(L/2-e,-h/2);g.lineTo(L/2,0);g.lineTo(L/2-e,h/2);g.lineTo(-L/2+e,h/2);g.closePath();
    g.fillStyle=rpTeamCol(defI);g.fill();g.strokeStyle='rgba(0,0,0,.75)';g.lineWidth=1;g.stroke();g.beginPath();g.moveTo(-L/2+3,0);g.lineTo(L/2-3,0);g.lineWidth=1.5;g.stroke();g.restore()}
   g.globalAlpha=1}
  // gadgets put down or thrown, from when they came to rest: a box (pink for an operator's own gadget, orange for the rest)
  for(const gd of R.gadgets||[]){if(t<gd.t||(gd.end&&t>gd.end)||(one>=0&&gd.teamIndex!==one))continue;const gfl=rpFloorOf(gd.z+0.3),here=P.sheet||gfl===v.floor;if(!here&&!v.others)continue;
-  const [x,y]=P.p(gd.x,gd.y,gfl),h=Math.max(5,sz*0.75),nm=rpGadName(gd,R),own=rpGadOwner(gd,R),gc=own?rpPlCol(R,own):rpTeamCol(gd.teamIndex);g.globalAlpha=here?1:0.3;
+  const [x,y]=P.p(gd.x,gd.y,gfl),h=offP?Math.max(4,offS*0.55):Math.max(5,sz*0.75),nm=rpGadName(gd,R),own=rpGadOwner(gd,R),gc=own?rpPlCol(R,own):rpTeamCol(gd.teamIndex);g.globalAlpha=here?1:0.3;
   const gimk=nm&&rpGadImg(nm),gim=gimk?rpImage('gadgets/'+gimk+'.png'):null;g.save();g.shadowColor=gc;g.shadowBlur=Math.max(4,h*0.7);if(gim){g.drawImage(gim,x-h,y-h,h*2,h*2);g.shadowBlur=Math.max(2,h*0.3);g.drawImage(gim,x-h,y-h,h*2,h*2)}else{g.fillStyle='#111';if(gd.kind===150){g.fillRect(x-h*0.55,y-h*0.6,h*1.1,h*1.2)}else{g.beginPath();g.arc(x,y,h*0.45,0,7);g.fill()}}g.restore();
   if(v.names&&here&&nm){g.font='600 9px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='top';g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=3;g.strokeText(nm,x,y+h+2);g.fillStyle='#000';g.fillText(nm,x,y+h+2)}
   g.globalAlpha=1}
