@@ -3121,8 +3121,21 @@ async function rpOffFit(c,img,n,names,bpId){
    bb={...bb,s:bw.s,tx:bw.tx,ty:bw.ty,on:bw.on,wm:bw.m}}
   if(window.__DIAG)console.log('official cand',JSON.stringify(bb));
   if(!best||bb.v>best.v)best=bb}
- const walls=nw>=8?Math.round(best.on/nw*100):null;
- const K=1/SC,floors={};bands.forEach((b,bi)=>{const pi=n-1-bi;floors[rpcKey(bi)]={bp:bpId,name:names[pi]||rpcPanelName(pi,n),s:+(best.s*K).toFixed(4),r:+best.r.toFixed(2),fx:!!best.fx,tx:+(pi*cw+best.tx*K).toFixed(1),ty:+(best.ty*K).toFixed(1),z0:Math.max(-50,+b.z0.toFixed(1)),z1:Math.min(50,+b.z1.toFixed(1)),auto:true,official:true,fit:+best.v.toFixed(2),crop:[pi*cw,0,(pi+1)*cw,H0]}});
+ // the camera looks down from above, so each floor comes out a little bigger or smaller and shifted: each floor is then
+ // fitted on its own so its reinforcements land on its yellow lines (kept only while its people stay inside the building)
+ const per=Array.from({length:n},()=>({s:best.s,tx:best.tx,ty:best.ty}));let onAll=0,nAll=0;
+ const ar=best.r*Math.PI/180,acs=Math.cos(ar),asn=Math.sin(ar);
+ for(let k=0;k<n;k++){const L=wp[k];
+  const one=(s,tx,ty)=>{let t=0,on=0;for(const [x0,y] of L){const X=best.fx?-x0:x0,u=Math.round(tx+s*(X*acs-y*asn)),v=Math.round(ty-s*(X*asn+y*acs));const dd=u<0||v<0||u>=w||v>=h?99:masks[k].D[v*w+u];t+=Math.min(dd,2*s);if(dd<=0.35*s)on++}return{m:t/Math.max(1,L.length),on}};
+  if(L.length>=6){const Pk=P2.map((l,i)=>i===k?l:[]),useIn=P2[k].length>=30,v0=useIn?score(Pk,best.s,best.r,best.fx,best.tx,best.ty):0;
+   const mxk=L.reduce((a,q)=>a+q[0],0)/L.length,myk=L.reduce((a,q)=>a+q[1],0)/L.length,Xk=best.fx?-mxk:mxk,ex=Xk*acs-myk*asn,ey=Xk*asn+myk*acs,u0=best.tx+best.s*ex,w0=best.ty-best.s*ey;
+   let bm={...one(best.s,best.tx,best.ty),s:best.s,tx:best.tx,ty:best.ty};const Rm=Math.round(best.s*2.5);
+   for(let m=0.9;m<=1.1001;m+=0.005){const s=best.s*m,tx0=u0-s*ex,ty0=w0+s*ey;for(let dx=-Rm;dx<=Rm;dx++)for(let dy=-Rm;dy<=Rm;dy++){const tx=tx0+dx,ty=ty0+dy,q=one(s,tx,ty);if(q.m<bm.m&&(!useIn||score(Pk,s,best.r,best.fx,tx,ty)>=v0*0.85))bm={...q,s,tx,ty}}await nap(0)}
+   per[k]=bm;onAll+=bm.on;nAll+=L.length}
+  else if(L.length){const q=one(best.s,best.tx,best.ty);onAll+=q.on;nAll+=L.length}}
+ if(window.__DIAG)console.log('official per floor',JSON.stringify(per));
+ const walls=nAll>=8?Math.round(onAll/nAll*100):null;
+ const K=1/SC,floors={};bands.forEach((b,bi)=>{const pi=n-1-bi;floors[rpcKey(bi)]={bp:bpId,name:names[pi]||rpcPanelName(pi,n),s:+(per[pi].s*K).toFixed(4),r:+best.r.toFixed(2),fx:!!best.fx,tx:+(pi*cw+per[pi].tx*K).toFixed(1),ty:+(per[pi].ty*K).toFixed(1),z0:Math.max(-50,+b.z0.toFixed(1)),z1:Math.min(50,+b.z1.toFixed(1)),auto:true,official:true,fit:+best.v.toFixed(2),crop:[pi*cw,0,(pi+1)*cw,H0]}});
  if(window.__DIAG&&window.__OFFPROBE){const q=window.__OFFPROBE;console.log('official probe',JSON.stringify({v:score(P2,q[0]*SC,0,false,q[1]*SC,q[2]*SC),w:wsc(q[0]*SC,0,false,q[1]*SC,q[2]*SC)}))}
  if(window.__DIAG)console.log('official fit',JSON.stringify({best,walls,nw,bands,SC}));
  return{floors,walls};
@@ -3677,7 +3690,7 @@ function rpcCard(){
  if(offB){c.bp=offB.id;c.s=null;const sv=Object.values(saved),lined=sv.length&&sv.every(f=>f.bp===offB.id);
   return `<section class="cd" style="gap:12px"><div class="row wrap" style="gap:10px;align-items:flex-end"><div><label for="rpcm">Map</label><select id="rpcm" class="fi" data-c="rpcmap" style="width:auto">${maps.map(m=>`<option value="${esc(m)}"${m===c.map?' selected':''}>${esc(m)}${Object.keys(rpcSaved(m)).length?' ✓':''}</option>`).join('')}</select></div><button class="go" data-a="rpcmapall">${lined?'Line up '+esc(c.map)+' again':'Line up '+esc(c.map)}</button></div>
   <p class="mu" style="font-size:12.5px;max-width:900px">${esc(c.map)} uses the official map pictures. Line up places every floor from your replays by itself (reinforcements land on the yellow breakable walls and floor traps). Name the rooms below so strats can tell which room each operator set up in.</p>
-  ${rppH(c)}<h3 class="oph">Check</h3><p class="mu" style="font-size:12.5px">${lined?'Pink squares are reinforcements: they should sit on the yellow and black walls, and on the yellow floor traps for hatches. Blue dots are defenders, orange attackers.':'Not lined up yet: press Line up.'}</p>${lined?`<div class="row wrap" style="gap:6px;align-items:center"><span class="mu" style="font-size:12.5px">If the pink squares sit beside the yellow lines, move every floor:</span><button class="no" data-a="rpcoffn" data-k="l" aria-label="Move left">←</button><button class="no" data-a="rpcoffn" data-k="r" aria-label="Move right">→</button><button class="no" data-a="rpcoffn" data-k="u" aria-label="Move up">↑</button><button class="no" data-a="rpcoffn" data-k="d" aria-label="Move down">↓</button><button class="no" data-a="rpcoffn" data-k="s-" aria-label="Smaller">Smaller</button><button class="no" data-a="rpcoffn" data-k="s+" aria-label="Bigger">Bigger</button><span class="mu" style="font-size:12px">each press is 25 cm, or 0.5% in size; it saves right away</span></div>`:''}
+  ${rppH(c)}<h3 class="oph">Check</h3><p class="mu" style="font-size:12.5px">${lined?'Pink squares are reinforcements: they should sit on the yellow and black walls, and on the yellow floor traps for hatches. Blue dots are defenders, orange attackers.':'Not lined up yet: press Line up.'}</p>${lined?`<div class="row wrap" style="gap:6px;align-items:center"><span class="mu" style="font-size:12.5px">If the pink squares sit beside the yellow lines, move</span><select class="fi" style="width:auto;height:32px" data-c="rpcofffl" aria-label="Which floor to move"><option value="">every floor</option>${Object.entries(saved).sort((a,b)=>b[1].z0-a[1].z0).map(([k,f])=>`<option value="${k}"${c.offFl===k?' selected':''}>${esc(f.name||k)}</option>`).join('')}</select><button class="no" data-a="rpcoffn" data-k="l" aria-label="Move left">←</button><button class="no" data-a="rpcoffn" data-k="r" aria-label="Move right">→</button><button class="no" data-a="rpcoffn" data-k="u" aria-label="Move up">↑</button><button class="no" data-a="rpcoffn" data-k="d" aria-label="Move down">↓</button><button class="no" data-a="rpcoffn" data-k="s-" aria-label="Smaller">Smaller</button><button class="no" data-a="rpcoffn" data-k="s+" aria-label="Bigger">Bigger</button><span class="mu" style="font-size:12px">each press is 25 cm, or 0.5% in size; it saves right away</span></div>`:''}
   <canvas id="rpccv" class="rpccv" aria-label="The official picture with player positions and reinforcements"></canvas></section>`}
  const bands=rpcBands(c);if(c.band==null||c.band>=bands.length){rpcPick(0)}
  const fl=`<div><p class="lb" style="margin-bottom:6px">1. Floor (from the heights players stood at)</p><div class="row wrap" style="gap:6px">${bands.map((f,i)=>`<button class="ch" style="height:32px" data-a="rpcband" data-k="${i}" aria-pressed="${i===c.band}">${i===0?'Lowest floor':i===bands.length-1?'Top floor':'Floor '+(i+1)}${saved[rpcKey(i)]?' ✓':''}</button>`).join('')}</div></div>`;
@@ -6442,7 +6455,7 @@ function boxOffCard(){
 let rpcOffT=null;
 function rpcOffNudge(k){
  const c=adm.rpc;if(!c||!owner())return;const all={...(siteSet.replay_maps||{})},mm={...(all[c.map]||{})},fl={};
- for(const [key,F0] of Object.entries(mm.floors||{})){const F={...F0},st=0.25*F.s,cr=F.crop||[0,0,0,0],cx=(cr[0]+cr[2])/2,cy=(cr[1]+cr[3])/2;
+ for(const [key,F0] of Object.entries(mm.floors||{})){if(c.offFl&&key!==c.offFl){fl[key]=F0;continue}const F={...F0},st=0.25*F.s,cr=F.crop||[0,0,0,0],cx=(cr[0]+cr[2])/2,cy=(cr[1]+cr[3])/2;
   if(k==='l')F.tx-=st;else if(k==='r')F.tx+=st;else if(k==='u')F.ty-=st;else if(k==='d')F.ty+=st;
   else{const f=k==='s+'?1.005:1/1.005;F.tx=cx+(F.tx-cx)*f;F.ty=cy+(F.ty-cy)*f;F.s*=f}
   F.tx=+F.tx.toFixed(1);F.ty=+F.ty.toFixed(1);F.s=+F.s.toFixed(4);F.auto=false;fl[key]=F}
@@ -6844,6 +6857,7 @@ if(c==='prepmsel'){if(e.target.checked)prep.msel.add(e.target.value);else prep.m
 if(c==='rpcmap'){adm.rpc={map:e.target.value};render()}else if(c==='prept'){prep.merge=false;prep.team=e.target.value;prep.map='';prep.site='';prep.round=null;prep.rd=null;render()}
 if(c==='bpfile'){const fs=[...e.target.files];e.target.value='';if(fs.length)bpAdd(e.target.dataset.map,fs)}
 if(c==='bpname')bpRename(e.target.dataset.id,e.target.value);
+if(c==='rpcofffl'&&adm.rpc)adm.rpc.offFl=e.target.value;
 if(c==='bpoff'){const fs=[...e.target.files];e.target.value='';if(fs.length)bpOffPick(e.target.dataset.map,fs)}
 if(c==='bpofffl'&&adm.bpOff){const it=adm.bpOff.items[+e.target.dataset.i];if(it)it.floor=e.target.value}
 if(c==='prepdr'){const r=prep.dr={...(prep.dr||{}),[e.target.dataset.k]:e.target.value};if(r.from&&r.to&&r.from>r.to)[r.from,r.to]=[r.to,r.from];const id=e.target.id;render();document.getElementById(id)?.focus()}
