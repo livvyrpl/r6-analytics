@@ -21,9 +21,11 @@ header{display:flex;align-items:center;gap:12px;padding:6px 20px;border-bottom:1
 .assts{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}.asst{padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:rgba(0,0,0,.3)}.ash .mvbg{opacity:.35}.ashi{position:relative;z-index:1;padding:20px;display:flex;flex-direction:column;gap:16px;background:linear-gradient(90deg,rgba(6,5,9,.9),rgba(6,5,9,.55))}
 .ash2{font-size:15px;font-weight:600;padding-bottom:8px;border-bottom:1px solid rgba(var(--pk-rgb),.22)}
 .asgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:12px}.ascd{gap:10px;min-width:0}
-.ascd .prps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px}.ascd .prp{padding:8px 10px;border:1px solid var(--bd);border-radius:10px;background:rgba(0,0,0,.25);gap:6px}.ascd .prp>b{flex:1 1 100%}
-.asrm{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:8px}.asrm>div{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;background:rgba(0,0,0,.25);font-size:13px}
-.rpovs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:10px}.rpov{border:1px solid var(--bd);border-radius:12px;background:rgba(0,0,0,.28);min-width:0}.rpov.on{grid-column:1/-1;border-color:rgba(var(--pk-rgb),.45)}
+.ascd .prps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:5px;font-size:12px}.ascd .prp{padding:4px 8px;border:1px solid rgba(255,255,255,.07);border-radius:8px;background:rgba(0,0,0,.18);gap:5px;flex-wrap:nowrap;min-width:0}.ascd .prp>b{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.asrm{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:5px}.asrm>div{display:flex;flex-direction:row;align-items:center;gap:6px;padding:4px 8px;border:1px solid rgba(255,255,255,.07);border-radius:8px;background:rgba(0,0,0,.18);font-size:12px;min-width:0}.asrm>div>span:last-child{opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rpovs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:10px}.rpov{position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(0,0,0,.25));min-width:0}
+.rpov::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--ac,rgba(255,255,255,.25))}.rpov-res{grid-column:1/-1}.rpov-res .rpov-h{flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:6px 14px}.rpov-res .rpov-h>b{font-size:18px}
+.rpov-sc{display:flex;align-items:baseline;gap:8px;font-size:13px}.rpov-sc b{font-size:18px}.rpov-sc i{opacity:.5;font-style:normal}.rpov-u{display:inline-flex;align-items:center;gap:4px;margin-right:8px;white-space:nowrap}.rpov-u img{width:16px;height:16px;object-fit:contain;background:#fff;border-radius:3px;padding:1px}.rpov.on{grid-column:1/-1;border-color:rgba(var(--pk-rgb),.45)}
 .rpov-h{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;width:100%;padding:12px 14px;cursor:pointer;font-size:13px}.rpov-h:disabled{cursor:default}.rpov-h:focus-visible{outline:2px solid var(--pk);outline-offset:-2px;border-radius:12px}
 .rpov-t{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.75}.rpov-h>b{font-size:15px}
 .rpov-d{display:flex;flex-direction:column;gap:4px;padding:0 10px 12px;max-height:340px;overflow-y:auto}.rpov-r{all:unset;box-sizing:border-box;display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13px}.rpov-r:hover,.rpov-r:focus-visible{background:rgba(var(--pk-rgb),.14)}
@@ -1247,7 +1249,7 @@ function drawCharts(){
 }
 const fmtSize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
 // REPLAYS: read in a worker on this device, previewed, then saved. The files themselves never leave the browser.
-const REC_VER='2026-11-30e',REC_TIMEOUT=12e4,TRADE_SECS=5,squash=s=>norm(s).replace(/[^a-z0-9]/g,'');
+const REC_VER='2026-11-30f',REC_TIMEOUT=12e4,TRADE_SECS=5,squash=s=>norm(s).replace(/[^a-z0-9]/g,'');
 const repMap=n=>{n=mapUnk(n);const s=squash(n),p=MAP_POOL.find(m=>squash(m[0])===s);return p?p[0]:String(n||'').replace(/([a-z])([A-Z0-9])/g,'$1 $2')};
 const repOp=n=>{const s=squash(opKey(n)),o=OPS.find(x=>squash(opKey(x[0]))===s);return o?o[0]:String(n||'')};
 const repErr=e=>/schema cache|does not exist|column/i.test(e.message)?'The replay database tables are not set up yet. Paste stage12.sql and stage13.sql into the Supabase SQL Editor and run them.':scErr(e);
@@ -2077,7 +2079,7 @@ function prepV(){
  if(!cur||!prep||prep.tid!==cur.id)return `<div class="cd"><p>Open Drone Prep or Anti-Strat from a team's dashboard.</p><div>${backDash}</div></div>`;
  if(!canSeeS())return `<div class="cd"><p>Drone Prep and Anti-Strat are for this team's members.</p><div>${backDash}</div></div>`;
  const dr=prep.kind==='drone';
- const head=`<div class="row wrap" style="justify-content:space-between;gap:10px;margin-bottom:12px"><div style="min-width:0;flex:1 1 320px"><h1 class="serif" style="font-size:26px">${dr?'Drone Prep':'Anti-Strat'}</h1><p class="mu">${dr?'Where a team’s drones are sitting at 2:40 on attack, map by map. Log the rooms for each round to find the spots they pre-place drones every time.':'Pick a team, then a map and a side to see the strats they run. Open a strat for its numbers, where they were after prep (7 seconds on defense, 25 on attack) and every round of it.'}</p></div><div class="row wrap" style="gap:8px"><button class="no" data-a="${dr?'sprep':'dprep'}">${dr?'Anti-Strat':'Drone Prep'}</button>${backDash}</div></div>`;
+ const head=`<div class="row wrap" style="justify-content:space-between;gap:10px;margin-bottom:12px"><div style="min-width:0;flex:1 1 320px"><h1 class="serif" style="font-size:26px">${dr?'Drone Prep':'Anti-Strat'}</h1><p class="mu">${dr?'Where a team’s drones are sitting at 2:40 on attack, map by map. Log the rooms for each round to find the spots they pre-place drones every time.':'Pick a team, then a map and a side to see the strats they run. Open a strat for its numbers, where they were after prep (13 seconds on defense, 25 on attack) and every round of it.'}</p></div><div class="row wrap" style="gap:8px"><button class="no" data-a="${dr?'sprep':'dprep'}">${dr?'Anti-Strat':'Drone Prep'}</button>${backDash}</div></div>`;
  if(!prep.loaded)return head+none2('Loading…');
  if(prep.err)return head+`<div class="cd"><p>${esc(prep.err)}</p></div>`;
  if(!dr)return asV(head);
@@ -2169,7 +2171,7 @@ async function asRoomsLoad(rows,map,quiet){
  const busy={done:0,n:todo.length};if(!quiet)p.roomBusy=busy;if(!p.bp)await prepBpLoad();const RM=await rpRoomsReady(map);if(!RM){if(!quiet)p.roomBusy=null;return}
  let i=0;const one=async()=>{while(i<todo.length&&prep===p){const x=todo[i++],m=prepMatch(x);let out=null;
   try{const R=await rpLoad(p.tid,m.replay_match_id,x.r.round_number);if(R?.tracks?.length){const ms=rpMapSetup(R);if(ms.cal){await Promise.all(ms.floors.map(f=>rpcImgReady(f.url)));
-   const ti=asRpTeam(x),c=R.clock||{},t=(c.actionStart||c.prepSeconds||45)+(x.side==='attack'?25:7);out=new Map();
+   const ti=asRpTeam(x),c=R.clock||{},t=(c.actionStart||c.prepSeconds||45)+(x.side==='attack'?25:13);out=new Map();
    R.players.filter(pl=>pl.teamIndex===ti&&pl.operator).forEach(pl=>{const tr=R.tracks.find(q=>q.username===pl.username);const q=tr&&(rpAt(tr,t)||(tr.points.length?{x:tr.points.at(-1)[1],y:tr.points.at(-1)[2],z:tr.points.at(-1)[3]}:null));if(q)out.set(opKey(pl.operator),rpRoomAt(RM,ms,q.x,q.y,q.z))})}}}catch{}
   p.roomOf.set(x.r.id,out);busy.done++}};
  await Promise.all([one(),one(),one()]);if(quiet)return;p.roomBusy=null;if(prep===p&&view==='prep'&&p.map===map&&!p.round)render();
@@ -2235,13 +2237,13 @@ function asStratV(g){
  const can=canEditS(),ed=can&&!!prep.sEdit,pc=asWin(g.w,g.l),foes=prepCount(g.rows.map(x=>[x.foe||'—'])),dates=g.rows.map(x=>x.date).filter(Boolean).sort();
  if(g.rows.some(x=>prepPlayersFor(x)===null))prepPlLoad(g.rows,()=>{if(view==='prep'&&prep.strat===g.key&&!prep.round)render()});
  const stat=(v,k)=>`<div class="asst"><b>${v}</b><small>${k}</small></div>`,ph=mapImg(prep.map,1280);
- const hero=`<section class="mvh ash">${ph?`<img class="mvbg" src="${esc(ph)}" alt="" loading="lazy">`:''}<div class="ashi"><div class="row wrap" style="justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><div class="mvm">${esc(prepTeam().name)} · ${esc(prep.map)} · ${SIDE[prep.side]||''}</div><h1 class="serif" style="font-size:28px;overflow-wrap:anywhere;margin-top:6px">${esc(g.title)}</h1></div>${can?`<div class="row" style="gap:6px">${ed&&g.sid?`<button class="no" style="height:34px" data-a="prepunmerge" data-k="${esc(g.key)}">Unmerge</button>`:''}<button class="${ed?'go':'no'}" style="height:34px;min-width:76px" data-a="asedit">${ed?'Done':'Edit'}</button></div>`:''}</div>
+ const hero=`<section class="mvh ash">${ph?`<img class="mvbg" src="${esc(ph)}" alt="" loading="lazy">`:''}<div class="ashi"><div class="row wrap" style="justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0"><div class="mvm">${esc(prepTeam().name)} · ${esc(prep.map)} · ${SIDE[prep.side]||''}${g.sites[0]?' · '+esc(g.sites.slice(0,2).map(s=>s.name).join(' / ')):''}</div><h1 class="serif" style="font-size:28px;overflow-wrap:anywhere;margin-top:6px">${esc(g.title)}</h1></div>${can?`<div class="row" style="gap:6px">${ed&&g.sid?`<button class="no" style="height:34px" data-a="prepunmerge" data-k="${esc(g.key)}">Unmerge</button>`:''}<button class="${ed?'go':'no'}" style="height:34px;min-width:76px" data-a="asedit">${ed?'Done':'Edit'}</button></div>`:''}</div>
  <div class="assts">${stat(g.rows.length,g.rows.length===1?'time run':'times run')}${stat(g.w+'-'+g.l,'won-lost')}${stat(pc==null?'—':pc+'%','win rate')}${stat(foes.length,foes.length===1?'opponent':'opponents')}${stat(dates.length?esc(fmtD(dates.at(-1))):'—','last run')}</div></div></section>`;
  const name=ed?`<section class="cd mvc" style="gap:10px;margin-bottom:12px"><h2 class="ash2">Edit this strat</h2><div class="row wrap" style="gap:8px;align-items:flex-end"><div style="flex:1 1 240px"><label for="asname">Strat name</label><input id="asname" class="fi" maxlength="120" value="${esc(/^Strat \d+$/.test(g.title)?'':g.title)}" placeholder="For example: Double hatch, Thermite on Games Room wall"></div><button class="no" style="height:40px" data-a="asrename">Save name</button></div></section>`:'';
  const box=(t,h,wide)=>`<section class="cd mvc ascd"${wide?' style="grid-column:1/-1"':''}><h2 class="ash2">${t}</h2>${h}</section>`;
  const rmBox=(()=>{const per=new Map();g.rows.forEach(x=>{const m=prep.roomOf?.get(x.r.id);if(!m)return;m.forEach((room,k)=>{const e=per.get(k)||new Map();e.set(room||'Not in a named room',(e.get(room||'Not in a named room')||0)+1);per.set(k,e)})});
   if(!per.size)return '';const nm=k=>(OPS.find(o=>opKey(o[0])===k)||[k])[0];
-  return box(prep.side==='attack'?'Rooms 25 seconds after prep':'Rooms 7 seconds after prep',`<div class="asrm">${[...per.entries()].sort((a,b)=>nm(a[0]).localeCompare(nm(b[0]))).map(([k,e])=>`<div><span class="opr">${opIcon(nm(k))}<b>${esc(nm(k))}</b></span><span>${[...e.entries()].sort((a,b)=>b[1]-a[1]).map(([r,n])=>esc(r)+(g.rows.length>1?` <span class="mu">${n}</span>`:'')).join('<span class="mu"> / </span>')}</span></div>`).join('')}</div>`,true)})();
+  return box(prep.side==='attack'?'Rooms 25 seconds after prep':'Rooms 13 seconds after prep',`<div class="asrm">${[...per.entries()].sort((a,b)=>nm(a[0]).localeCompare(nm(b[0]))).map(([k,e])=>`<div><span class="opr">${opIcon(nm(k))}<b>${esc(nm(k))}</b></span><span>${[...e.entries()].sort((a,b)=>b[1]-a[1]).map(([r,n])=>esc(r)+(g.rows.length>1?` <span class="mu">${n}</span>`:'')).join('<span class="mu"> / </span>')}</span></div>`).join('')}</div>`,true)})();
  const info=`<div class="asgrid">${box('Operators',prepBars(g.ops,g.rows.length,'round'))}${box('Sites',prepBars(g.sites,g.rows.length,'round'))}${box('Against',prepBars(foes,g.rows.length,'round'))}${box('Who played what',asWho(g),true)}${rmBox}</div>`;
  // where they were: the 2D replay 7 seconds after prep; rounds without a replay keep the board placed by hand
  let shot=asShotH(g.rows);
@@ -2597,7 +2599,7 @@ function rpOpen(key,R,title){
  if(rpv&&rpv.key===key){rpv.R=R;if(!rpv.ms.cal){const ms=rpMapSetup(R);if(ms.cal){rpv.ms=ms;rpv.floor=0;rpv.box=null}}return}
  rpStop();
  const ms=rpMapSetup(R),c=R.clock||{};
- rpv={key,R,title,ms,t:c.prepSeconds?Math.max(0,c.prepSeconds-5):0,playing:false,speed:1,floor:0,follow:'',trail:true,names:true,cards:true,others:true,zoom:1,panX:0,panY:0,size:'M',ui:true,fov:'cone',drones:'all',sheet:true};
+ rpv={key,R,title,ms,t:c.prepSeconds?Math.max(0,c.prepSeconds-5):0,playing:false,speed:1,floor:0,follow:'',trail:true,names:false,shown:new Set(),cards:true,others:true,zoom:1,panX:0,panY:0,size:'M',ui:true,fov:'cone',drones:'all',sheet:true};
  // start on the floor where most players are
  const cnt=ms.floors.map(()=>0);R.tracks.forEach(tr=>{const p=rpAt(tr,rpv.t+20);if(p){const i=rpFloorOf(p.z);if(i>=0)cnt[i]++}});rpv.floor=cnt.indexOf(Math.max(...cnt));if(rpv.floor<0)rpv.floor=0;
 }
@@ -2605,13 +2607,24 @@ function rpStop(){if(rpv){rpv.playing=false;cancelAnimationFrame(rpv.raf)}}
 const rpFloorOf=z=>{const f=rpv.ms.floors;for(let i=0;i<f.length;i++)if(z>=f[i].z0&&z<f[i].z1)return i;return z<(f[0]?.z0??0)?0:f.length-1};
 const rpEnd=()=>Math.max(rpv.R.clock?.end||0,...rpv.R.tracks.map(t=>t.points.length?t.points[t.points.length-1][0]:0));
 const rpTeamCol=i=>i===0?'#3d8ef3':'#f0913a';
-// a hole counts only when it is on a wall of the floor plan: a dark line within 0.8 m of it (the line-up can be a little off)
+// each defender has their own colour (ring, trail, view and a thin square round their gadgets); attackers keep their team's
+const RP_DEF_COLS=['#a461ff','#22c7b8','#f2c230','#ff5fa2','#5fd35a'];
+function rpPlCol(R,name){
+ if(!R._pc){R._pc={};const di=(R.teams||[]).findIndex(x=>x.role==='Defense');let k=0;(R.players||[]).forEach(p=>{R._pc[p.username]=p.teamIndex===di?RP_DEF_COLS[k++%RP_DEF_COLS.length]:rpTeamCol(p.teamIndex)})}
+ return R._pc[name]||'#bbb';
+}
+const RP_GAD_OP={'ADS':'Jager','Signal Disruptor':'Mute','Shock Wire':'Bandit','Volcán Canister':'Goyo','Kóna Station':'Thunderbird','Banshee':'Melusi','Black Mirror':'Mira','Kiba Barrier':'Azami','Razorbloom Shell':'Thorn','Grzmot Mine':'Ela','F-NATT Dread Mine':'Fenrir','Black Eye':'Valkyrie','Surya Gate':'Aruni','Mag-NET':'Wamai','Zoto Canister':'Tubarao','Rtila Electroclaw':'Kaid','T.R.I.P. Connector':'Denari','Gas Grenade':'Smoke','Welcome Mat':'Frost'};
+// who a gadget belongs to: an operator's own gadget to whoever plays that operator on its team, else the player next to it when it showed up
+function rpGadOwner(gd,R){const op=RP_GAD_OP[rpGadName(gd,R)];if(op){const p=(R.players||[]).find(x=>(gd.teamIndex<0||x.teamIndex===gd.teamIndex)&&opKey(x.operator)===opKey(op));if(p)return p.username}return gd.owner||''}
+// a hole counts only when it is on a wall of the floor plan: a dark line within 1.6 m of it (the line-up can be a little off,
+// and the marks sit on the wall's face); furniture in the middle of a room is further than that
 function rpHoleOnWall(ho,ms){
  if(!ms?.cal)return true;const f=ms.floors,F=f.find(e=>ho.z-1>=e.z0&&ho.z-1<e.z1)||(ho.z-1<f[0].z0?f[0]:f[f.length-1]),img=rpImage(F.url);if(!img)return true;
  const k=F.url+'|'+F.s+'|'+F.tx+'|'+F.ty;if(ho._wk===k)return ho._w;const o=rpIn(img);if(!o)return true;const M=o.M;
- const rad=(F.r||0)*Math.PI/180,X=F.fx?-ho.x:ho.x,u=(F.tx+F.s*(X*Math.cos(rad)-ho.y*Math.sin(rad)))*M.sc,v=(F.ty-F.s*(X*Math.sin(rad)+ho.y*Math.cos(rad)))*M.sc,R0=Math.max(2,Math.round(F.s*0.8*M.sc));
- let on=false;for(let dy=-R0;dy<=R0&&!on;dy++)for(let dx=-R0;dx<=R0;dx++){const xx=Math.round(u)+dx,yy=Math.round(v)+dy;if(xx<0||yy<0||xx>=M.W||yy>=M.H||dx*dx+dy*dy>R0*R0)continue;if(M.dark[yy*M.W+xx]){on=true;break}}
- ho._wk=k;ho._w=on;return on;
+ const rad=(F.r||0)*Math.PI/180,X=F.fx?-ho.x:ho.x,u=(F.tx+F.s*(X*Math.cos(rad)-ho.y*Math.sin(rad)))*M.sc,v=(F.ty-F.s*(X*Math.sin(rad)+ho.y*Math.cos(rad)))*M.sc,R0=Math.max(2,Math.round(F.s*1.6*M.sc));
+ // the nearest wall pixel: the hole is drawn there, right on the wall
+ let bd=1e9,bx=0,by=0;for(let dy=-R0;dy<=R0;dy++)for(let dx=-R0;dx<=R0;dx++){const xx=Math.round(u)+dx,yy=Math.round(v)+dy,dd=dx*dx+dy*dy;if(xx<0||yy<0||xx>=M.W||yy>=M.H||dd>R0*R0||dd>=bd)continue;if(M.dark[yy*M.W+xx]){bd=dd;bx=xx;by=yy}}
+ const on=bd<1e9;ho._wk=k;ho._w=on;if(on){ho._u=(bx+0.5)/M.sc;ho._v=(by+0.5)/M.sc}return on;
 }
 // gadget names by the codes in the replay (only the ones known for sure; the rest show as a plain gadget)
 const RP_GAD={'2D1E3A9A':'Signal Disruptor','2D1AAB9A':'Welcome Mat','D2F8F39A':'Shock Wire','FC72B39A':'Volcán Canister','2D1E3B16':'Nitro Cell','133B519A/0CC9B9B2':'Kóna Station','133B519A/4F01B6B2':'Banshee','133B519A/2D1C4FB2':'ADS','1CA56E9A/2D1DAE35':'Black Mirror','9B72AE9A':'Kiba Barrier',
@@ -2685,39 +2698,43 @@ function rpDraw(cvIn){
  if(P.sheet){if(P.img){g.fillStyle='#fff';g.fillRect(P.ox,P.oy,P.iw*P.k,P.ih*P.k);g.drawImage(P.img,P.ox,P.oy,P.iw*P.k,P.ih*P.k)}}
  else if(v.ms.cal){if(P.img){g.save();g.beginPath();g.rect(P.ox+P.cr[0]*P.k,P.oy+P.cr[1]*P.k,(P.cr[2]-P.cr[0])*P.k,(P.cr[3]-P.cr[1])*P.k);g.clip();g.fillStyle='#fff';g.fillRect(P.ox+P.cr[0]*P.k,P.oy+P.cr[1]*P.k,(P.cr[2]-P.cr[0])*P.k,(P.cr[3]-P.cr[1])*P.k);g.drawImage(P.img,P.ox,P.oy,P.iw*P.k,P.ih*P.k);g.restore()}}
  else{g.strokeStyle='rgba(255,255,255,.05)';g.lineWidth=1;for(let x=0;x<W;x+=40){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=40){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}}
- const op=n=>R.players.find(p=>p.username===n)?.operator||'';
+ const op=n=>R.players.find(p=>p.username===n)?.operator||'';v.hits=[];
  const one=v.team>=0?v.team:-1,items=R.tracks.filter(tr=>one<0||tr.teamIndex===one).map(tr=>{const p=rpAt(tr,t);if(!p)return null;const d=deaths[tr.username],dead=d!=null&&t>=d||p.end&&t<end-1.5;return{tr,p,dead,fl:rpFloorOf(p.z)}}).filter(Boolean);
  // trails: the last 12 seconds, on this floor
- if(v.trail)items.forEach(o=>{if(o.dead)return;const pts=o.tr.points;g.strokeStyle=rpTeamCol(o.tr.teamIndex)+'99';g.lineWidth=2;g.beginPath();let on=false;for(const q of pts){if(q[0]<t-12)continue;if(q[0]>t)break;const qf=rpFloorOf(q[3]);if(!P.sheet&&qf!==v.floor){on=false;continue}if(on!==false&&on!==qf+1)on=false;const [x,y]=P.p(q[1],q[2],qf);on?g.lineTo(x,y):g.moveTo(x,y);on=qf+1}g.stroke()});
+ if(v.trail)items.forEach(o=>{if(o.dead)return;const pts=o.tr.points;g.strokeStyle=rpPlCol(R,o.tr.username)+'99';g.lineWidth=2;g.beginPath();let on=false;for(const q of pts){if(q[0]<t-12)continue;if(q[0]>t)break;const qf=rpFloorOf(q[3]);if(!P.sheet&&qf!==v.floor){on=false;continue}if(on!==false&&on!==qf+1)on=false;const [x,y]=P.p(q[1],q[2],qf);on?g.lineTo(x,y):g.moveTo(x,y);on=qf+1}g.stroke()});
  // reinforced walls and hatches, from when they went up
- const defI=(R.teams||[]).findIndex(x=>x.role==='Defense');for(const f of (one<0||one===defI?R.reinforced:null)||[]){if(t<f.t)continue;const ffl=rpFloorOf(f.z+0.3),here=P.sheet||ffl===v.floor;if(!here&&!v.others)continue;g.globalAlpha=here?1:0.3;
+ const defI=(R.teams||[]).findIndex(x=>x.role==='Defense');for(const f of (one<0||one===defI?R.reinforced:null)||[]){if(t<f.t||(f.end&&t>f.end))continue;const ffl=rpFloorOf(f.z+0.3),here=P.sheet||ffl===v.floor;if(!here&&!v.others)continue;g.globalAlpha=here?1:0.3;
   const a=(f.a||0)*Math.PI/180,[x1,y1]=P.p(f.x-Math.cos(a)*0.95,f.y-Math.sin(a)*0.95,ffl),[x2,y2]=P.p(f.x+Math.cos(a)*0.95,f.y+Math.sin(a)*0.95,ffl),w=Math.max(3,Math.min(7,Math.hypot(x2-x1,y2-y1)*0.22));
-  if(f.hatch){const [cx,cy]=P.p(f.x,f.y,ffl),h=Math.max(4,Math.hypot(x2-x1,y2-y1)*0.32);g.fillStyle='#3a3a40';g.strokeStyle='#fff';g.lineWidth=1;g.fillRect(cx-h,cy-h,2*h,2*h);g.strokeRect(cx-h,cy-h,2*h,2*h)}
-  else{g.lineCap='butt';g.strokeStyle='#fff';g.lineWidth=w+2;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.strokeStyle='#3a3a40';g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+  {const [cx,cy]=P.p(f.x,f.y,ffl),ang=Math.atan2(y2-y1,x2-x1),len=Math.max(14,Math.hypot(x2-x1,y2-y1)),th=f.hatch?len:Math.max(6,len*0.32);
+   g.save();g.translate(cx,cy);g.rotate(ang);g.fillStyle='#fff';g.fillRect(-len/2,-th/2,len,th);g.strokeStyle='#222';g.lineWidth=1;
+   for(let i=1;i<4;i++){const xx=-len/2+len*i/4;g.beginPath();g.moveTo(xx,-th/2+1);g.lineTo(xx,th/2-1);g.stroke()}
+   g.strokeStyle='#e03c3c';g.lineWidth=1.5;g.strokeRect(-len/2,-th/2,len,th);g.restore()}
   g.globalAlpha=1}
  // holes in walls from when they opened: a green burst for a rotate, H for a head hole, F for a foot hole, a dot for the rest
  // (the ones made in prep are the defenders'; later ones show for both teams)
  for(const ho of R.holes||[]){if(t<ho.t||(one>=0&&ho.teamIndex>=0&&ho.teamIndex!==one)||!rpHoleOnWall(ho,v.ms))continue;const hfl=rpFloorOf(ho.z-1),here=P.sheet||hfl===v.floor;if(!here&&!v.others)continue;
-  const [x,y]=P.p(ho.x,ho.y,hfl),h=Math.max(3,sz*0.45);g.globalAlpha=here?1:0.3;
+  const [x,y]=ho._u!=null&&P.k?[P.ox+ho._u*P.k,P.oy+ho._v*P.k]:P.p(ho.x,ho.y,hfl),h=Math.max(5,sz*0.6);g.globalAlpha=here?1:0.3;
   if(ho.kind==='rotate'){g.fillStyle='#00b400';g.strokeStyle='#fff';g.lineWidth=1;g.beginPath();for(let i=0;i<16;i++){const a=i*Math.PI/8,rr=i%2?h*0.55:h*1.3;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}g.closePath();g.fill();g.stroke()}
   else if(ho.kind==='head'||ho.kind==='foot'){g.fillStyle='#fff';g.strokeStyle='#111';g.lineWidth=1.5;g.fillRect(x-h,y-h,2*h,2*h);g.strokeRect(x-h,y-h,2*h,2*h);g.fillStyle='#111';g.font='700 '+Math.round(h*1.5)+'px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(ho.kind==='head'?'H':'F',x,y+0.5)}
   else{g.fillStyle='#111';g.strokeStyle='#fff';g.lineWidth=1;g.beginPath();g.arc(x,y,h*0.55,0,7);g.fill();g.stroke()}
   g.globalAlpha=1}
  // gadgets put down or thrown, from when they came to rest: a box (pink for an operator's own gadget, orange for the rest)
  for(const gd of R.gadgets||[]){if(t<gd.t||(gd.end&&t>gd.end)||(one>=0&&gd.teamIndex!==one))continue;const gfl=rpFloorOf(gd.z+0.3),here=P.sheet||gfl===v.floor;if(!here&&!v.others)continue;
-  const [x,y]=P.p(gd.x,gd.y,gfl),h=Math.max(5,sz*0.75),nm=rpGadName(gd,R);g.globalAlpha=here?1:0.3;g.fillStyle='#fff';g.strokeStyle=gd.kind===146?'#e000e0':'#ff8c00';g.lineWidth=2;g.fillRect(x-h,y-h,2*h,2*h);g.strokeRect(x-h,y-h,2*h,2*h);
+  const [x,y]=P.p(gd.x,gd.y,gfl),h=Math.max(5,sz*0.75),nm=rpGadName(gd,R),own=rpGadOwner(gd,R);g.globalAlpha=here?1:0.3;g.fillStyle='#fff';g.strokeStyle=own?rpPlCol(R,own):gd.kind===146?'#e000e0':'#ff8c00';g.lineWidth=1.5;g.fillRect(x-h,y-h,2*h,2*h);g.strokeRect(x-h,y-h,2*h,2*h);
   const gim=nm&&RP_GAD_IMG[nm]?rpImage('gadgets/'+RP_GAD_IMG[nm]+'.png'):null;if(gim)g.drawImage(gim,x-h*0.9,y-h*0.9,h*1.8,h*1.8);else{g.fillStyle='#111';if(gd.kind===150){g.fillRect(x-h*0.55,y-h*0.6,h*1.1,h*1.2)}else{g.beginPath();g.arc(x,y,h*0.45,0,7);g.fill()}}
   if(v.names&&here&&nm){g.font='600 9px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='top';g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=3;g.strokeText(nm,x,y+h+2);g.fillStyle='#000';g.fillText(nm,x,y+h+2)}
   g.globalAlpha=1}
  // drones: a small diamond in the thrower's colour while it is out
- if(v.drones!=='off')for(const d of R.drones||[]){if(one>=0&&d.teamIndex!==one)continue;const P0=d.points;if(!P0.length||t<P0[0][0]||t>P0[P0.length-1][0])continue;const q=rpAt(d,t);if(!q)continue;const dfl=rpFloorOf(q.z),here=P.sheet||dfl===v.floor;if(!here&&v.drones==='floor')continue;
-  const [x,y]=P.p(q.x,q.y,dfl),s=here?sz*0.6:sz*0.45;g.globalAlpha=here?1:0.35;const dim=rpImage('gadgets/drone.png');if(dim)g.drawImage(dim,x-s*1.8,y-s*1.8,s*3.6,s*3.6);else{g.fillStyle='#000';g.strokeStyle='#fff';g.lineWidth=1;g.fillRect(x-s,y-s*0.6,s*2,s*1.2);g.strokeRect(x-s,y-s*0.6,s*2,s*1.2)}
-  if(v.names&&here&&d.owner){g.font='600 9px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='top';g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=3;g.strokeText(d.owner+'’s drone',x,y+s*1.2+2);g.fillStyle='#000';g.fillText(d.owner+'’s drone',x,y+s*1.2+2)}g.globalAlpha=1}
+ if(v.drones!=='off')for(const [di0,d] of (R.drones||[]).entries()){if(one>=0&&d.teamIndex!==one)continue;const P0=d.points;if(!P0.length||t<P0[0][0]||t>P0[P0.length-1][0])continue;const q=rpAt(d,t);if(!q)continue;const dfl=rpFloorOf(q.z),here=P.sheet||dfl===v.floor;if(!here&&v.drones==='floor')continue;
+  const [x,y]=P.p(q.x,q.y,dfl),s=here?sz*0.6:sz*0.45;g.globalAlpha=here?1:0.35;if(here)v.hits.push({x,y,r:s*2,k:'d'+di0});
+  if(q.yaw!=null){const a=q.yaw*Math.PI/180,[x2,y2]=P.p(q.x+Math.cos(a),q.y+Math.sin(a),dfl),ang=Math.atan2(y2-y,x2-x),L=s*3.2,dc=d.owner?rpPlCol(R,d.owner):'#111';g.strokeStyle=dc;g.fillStyle=dc;g.lineWidth=1.5;g.beginPath();g.moveTo(x+Math.cos(ang)*s*1.4,y+Math.sin(ang)*s*1.4);g.lineTo(x+Math.cos(ang)*L,y+Math.sin(ang)*L);g.stroke();g.beginPath();g.moveTo(x+Math.cos(ang)*(L+3),y+Math.sin(ang)*(L+3));g.lineTo(x+Math.cos(ang+2.6)*4+Math.cos(ang)*L,y+Math.sin(ang+2.6)*4+Math.sin(ang)*L);g.lineTo(x+Math.cos(ang-2.6)*4+Math.cos(ang)*L,y+Math.sin(ang-2.6)*4+Math.sin(ang)*L);g.closePath();g.fill()}
+  const dim=rpImage('gadgets/drone.png');if(dim)g.drawImage(dim,x-s*1.8,y-s*1.8,s*3.6,s*3.6);else{g.fillStyle='#000';g.strokeStyle='#fff';g.lineWidth=1;g.fillRect(x-s,y-s*0.6,s*2,s*1.2);g.strokeRect(x-s,y-s*0.6,s*2,s*1.2)}
+  if(here&&d.owner&&(v.names||v.shown?.has('d'+di0))){g.font='600 9px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='top';g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=3;g.strokeText(d.owner+'’s drone',x,y+s*1.2+2);g.fillStyle='#000';g.fillText(d.owner+'’s drone',x,y+s*1.2+2)}g.globalAlpha=1}
  // other floors first, faded, then this floor on top
  const order=[...items].sort((a,b)=>(a.fl===v.floor)-(b.fl===v.floor));
  for(const o of order){
   const here=P.sheet||o.fl===v.floor;if(!here&&!v.others)continue;
-  const [x,y]=P.p(o.p.x,o.p.y,o.fl),col=rpTeamCol(o.tr.teamIndex),r=here?sz:sz*0.7;
+  const [x,y]=P.p(o.p.x,o.p.y,o.fl),col=rpPlCol(R,o.tr.username),r=here?sz:sz*0.7;if(here)v.hits.push({x,y,r:r+4,k:o.tr.username});
   g.globalAlpha=here?1:0.35;
   if(o.dead){g.strokeStyle=col;g.lineWidth=3;g.beginPath();g.moveTo(x-r*0.7,y-r*0.7);g.lineTo(x+r*0.7,y+r*0.7);g.moveTo(x+r*0.7,y-r*0.7);g.lineTo(x-r*0.7,y+r*0.7);g.stroke();g.globalAlpha=1;continue}
   // which way they face: a see-through cone (this floor) or a small pointer
@@ -2725,8 +2742,8 @@ function rpDraw(cvIn){
    if(v.fov==='cone'&&here){const L=Math.max(40,r*5),w=Math.PI/4,gr=g.createRadialGradient(x,y,r,x,y,L);gr.addColorStop(0,col+'66');gr.addColorStop(1,col+'00');g.fillStyle=gr;g.beginPath();g.moveTo(x,y);g.arc(x,y,L,ang-w,ang+w);g.closePath();g.fill()}
    else{g.fillStyle=col;g.beginPath();g.moveTo(x+Math.cos(ang)*(r+8),y+Math.sin(ang)*(r+8));g.lineTo(x+Math.cos(ang+0.5)*(r+1),y+Math.sin(ang+0.5)*(r+1));g.lineTo(x+Math.cos(ang-0.5)*(r+1),y+Math.sin(ang-0.5)*(r+1));g.closePath();g.fill()}}
   g.fillStyle='#111';g.beginPath();g.arc(x,y,r+2,0,7);g.fill();g.strokeStyle=v.follow===o.tr.username?'#fff':col;g.lineWidth=v.follow===o.tr.username?3:2.5;g.stroke();
-  const im=rpImage(rpOpUrl(op(o.tr.username)));if(im)g.drawImage(im,x-r*0.85,y-r*0.85,r*1.7,r*1.7);else{g.fillStyle=col;g.beginPath();g.arc(x,y,r*0.6,0,7);g.fill()}
-  if(v.names&&here){const nm=o.tr.username;g.font='600 9.5px Inter,system-ui,sans-serif';const w=g.measureText(nm).width+8;g.fillStyle='rgba(0,0,0,.72)';g.fillRect(x-w/2,y+r+3,w,13);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(nm,x,y+r+9.5)}
+  const im=rpImage(rpOpUrl(op(o.tr.username)));if(im)g.drawImage(im,x-r*0.85,y-r*0.85,r*1.7,r*1.7);else{g.fillStyle=col;g.font='700 '+Math.round(r*1.2)+'px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('?',x,y+0.5)}
+  if(here&&(v.names||v.shown?.has(o.tr.username))){const nm=o.tr.username;g.font='600 9.5px Inter,system-ui,sans-serif';const w=g.measureText(nm).width+8;g.fillStyle='rgba(0,0,0,.72)';g.fillRect(x-w/2,y+r+3,w,13);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(nm,x,y+r+9.5)}
   g.globalAlpha=1;
  }
  if(!v.ms.cal){g.fillStyle='rgba(255,255,255,.6)';g.font='12px Inter,system-ui,sans-serif';g.textAlign='left';g.textBaseline='top';g.fillText('Map not lined up yet: positions only, no floor plan.',10,8)}
@@ -2739,7 +2756,7 @@ function rpBar(){
  const sk=document.getElementById('rpsk');if(sk&&document.activeElement!==sk){sk.max=String(end);sk.value=String(t)}
  const pb=document.getElementById('rppl');if(pb)pb.textContent=v.playing?'Pause':'Play';
  const deaths=R.clock?.deaths||{};
- const cd=document.getElementById('rpcards');if(cd){const h=[0,1].map(ti=>`<div class="rpct"><b style="color:${rpTeamCol(ti)}">${esc(R.teams[ti]?.name||'Team '+(ti+1))}</b><span class="mu">${esc(R.teams[ti]?.role||'')}</span></div>`+R.players.filter(p=>p.teamIndex===ti).map(p=>{const d=deaths[p.username]!=null&&t>=deaths[p.username],k=(R.kills||[]).filter(x=>x.killer===p.username&&rpKillT(R,x)<=t).length;return `<button class="rpc${d?' dead':''}${v.follow===p.username?' on':''}" data-a="rpfollow" data-k="${esc(p.username)}">${opIcon(p.operator)}<span>${esc(p.username)}</span><span class="mu">${k?k+'K':''}</span></button>`}).join('')).join('');if(cd.dataset.h!==h){cd.innerHTML=h;cd.dataset.h=h}}
+ const cd=document.getElementById('rpcards');if(cd){const h=[0,1].map(ti=>`<div class="rpct"><b style="color:${rpTeamCol(ti)}">${esc(R.teams[ti]?.name||'Team '+(ti+1))}</b><span class="mu">${esc(R.teams[ti]?.role||'')}</span></div>`+R.players.filter(p=>p.teamIndex===ti).map(p=>{const d=deaths[p.username]!=null&&t>=deaths[p.username],k=(R.kills||[]).filter(x=>x.killer===p.username&&rpKillT(R,x)<=t).length;return `<button class="rpc${d?' dead':''}${v.follow===p.username?' on':''}" style="border-left:3px solid ${rpPlCol(R,p.username)}" data-a="rpfollow" data-k="${esc(p.username)}">${opIcon(p.operator)}<span>${esc(p.username)}</span><span class="mu">${k?k+'K':''}</span></button>`}).join('')).join('');if(cd.dataset.h!==h){cd.innerHTML=h;cd.dataset.h=h}}
  const kf=document.getElementById('rpkf');if(kf){const l=(R.kills||[]).filter(k=>rpKillT(R,k)<=t).slice(-6).map(k=>`<div><span style="color:${rpTeamCol(R.players.find(p=>p.username===k.killer)?.teamIndex)}">${esc(k.killer)}</span> <span class="mu">${k.headshot?'⌖':'›'}</span> <span style="color:${rpTeamCol(R.players.find(p=>p.username===k.target)?.teamIndex)}">${esc(k.target)}</span></div>`).join('');if(kf.dataset.h!==l){kf.innerHTML=l;kf.dataset.h=l}}
 }
 // kill time on the round's own clock: the death time the parser worked out, or the timer the kill feed shows
@@ -2780,6 +2797,10 @@ document.addEventListener('input',e=>{if(e.target.id==='rpsk'&&rpv){rpv.t=+e.tar
 document.addEventListener('change',e=>{if(e.target.id==='rpsp'&&rpv)rpv.speed=+e.target.value});
 // drag to move the map, wheel to zoom
 let rpDrag=null;
+let rpDown=null;document.addEventListener('pointerdown',e=>{if(e.target.id==='rpcv'||e.target.id==='asshot')rpDown={x:e.clientX,y:e.clientY}});
+document.addEventListener('pointerup',e=>{const d=rpDown;rpDown=null;if(!d||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return;const id=e.target.id;if(id!=='rpcv'&&id!=='asshot')return;
+ const hits=id==='rpcv'?rpv?.hits:prep?.shotHits,set=id==='rpcv'?rpv?.shown:prep?.shotShown;if(!hits||!set)return;const r=e.target.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ const h=hits.filter(q=>Math.hypot(q.x-x,q.y-y)<=q.r).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];if(!h)return;set.has(h.k)?set.delete(h.k):set.add(h.k);id==='rpcv'?rpDraw():asShotDraw()});
 document.addEventListener('pointerdown',e=>{if(e.target.id!=='rpcv'||!rpv||e.button)return;rpDrag={x:e.clientX,y:e.clientY};e.target.setPointerCapture?.(e.pointerId)});
 document.addEventListener('pointermove',e=>{if(!rpDrag||!rpv)return;rpv.panX+=e.clientX-rpDrag.x;rpv.panY+=e.clientY-rpDrag.y;rpDrag={x:e.clientX,y:e.clientY};if(rpv.follow)rpv.follow='';rpDraw()});
 document.addEventListener('pointerup',()=>{rpDrag=null});
@@ -3500,7 +3521,7 @@ function asShotH(rows){
  const rr=rows.filter(x=>prepMatch(x)?.replay_match_id);if(!rr.length){prep.shot=null;return null}
  const x=rr.find(o=>o.r.id===prep.shotSel)||rr[0];
  const chips=rr.length>1?`<div class="row wrap" style="gap:6px" role="group" aria-label="Round for this picture">${rr.map(o=>`<button class="ch" style="height:30px" data-a="asshotsel" data-id="${o.r.id}" aria-pressed="${o.r.id===x.r.id}">R${o.r.round_number} vs ${esc(o.foe||'—')}</button>`).join('')}</div>`:'';
- const sec=x.side==='attack'?25:7,when=`${sec} seconds after prep on round ${x.r.round_number} vs ${esc(x.foe||'—')}${x.date?', '+esc(fmtD(x.date)):''}`,s=asRp(x);
+ const sec=x.side==='attack'?25:13,when=`${sec} seconds after prep on round ${x.r.round_number} vs ${esc(x.foe||'—')}${x.date?', '+esc(fmtD(x.date)):''}`,s=asRp(x);
  const head=`<div class="row wrap" style="justify-content:space-between;gap:8px"><h2 class="ash2" style="flex:1 1 auto">Where they were</h2>${chips}</div>`;
  if(s.st==='ok'){prep.shot={R:s.R,id:x.r.id,team:asRpTeam(x),sec};return head+`<p class="mu" style="font-size:12.5px">${when}, from the 2D replay.</p><canvas id="asshot" class="asshot" aria-label="Map ${when}"></canvas>`}
  prep.shot=null;
@@ -3510,9 +3531,9 @@ function asShotDraw(){
  const cv=document.getElementById('asshot'),s=prep?.shot;if(!cv||!s)return;
  const R=s.R,c=R.clock||{},keep=rpv;
  try{
-  rpv={key:'shot',R,title:'',ms:rpMapSetup(R),t:(c.actionStart||c.prepSeconds||45)+(s.sec||7),team:s.team??-1,playing:false,speed:1,floor:0,follow:'',trail:false,names:true,cards:false,others:true,zoom:1,panX:0,panY:0,size:'M',ui:true,fov:'cone',drones:'all',sheet:true};
+  rpv={key:'shot',R,title:'',ms:rpMapSetup(R),t:(c.actionStart||c.prepSeconds||45)+(s.sec||13),team:s.team??-1,playing:false,speed:1,floor:0,follow:'',trail:false,names:false,shown:prep.shotShown||(prep.shotShown=new Set()),cards:false,others:true,zoom:1,panX:0,panY:0,size:'M',ui:true,fov:'cone',drones:'all',sheet:true};
   const f=rpv.ms.floors[0],im=rpv.ms.cal&&f?.url?rpImage(f.url):null;if(im)cv.style.aspectRatio=im.naturalWidth+' / '+im.naturalHeight;
-  rpDraw(cv);
+  rpDraw(cv);prep.shotHits=rpv.hits;
  }finally{rpv=keep}
 }
 // rooms of a map, ready to use now (loads them the first time and draws the page again)
@@ -3536,15 +3557,15 @@ function rpOverviewH(R,mine){
  const plant=(R.gadgets||[]).find(g=>g.code==='59F6D09A'&&g.code2==='33C17729');
  const wc={KilledOpponents:'All of the other team eliminated',DisabledDefuser:'Defuser disabled',DefusedBomb:'Defuser planted and held',SecuredArea:'Area secured',Time:'Time ran out',ExtractedHostage:'Hostage extracted'}[R.winCondition]||'';
  const win=R.winningTeam,won=win!=null?`<b style="color:${tc(win)}">${tn(win)}</b> won`:'Winner not known',how=wc||(plant?'The defuser was planted':'');
- const box=(k,title,sum,detail)=>`<section class="rpov${open===k?' on':''}"><button class="rpov-h" data-a="rpov" data-k="${k}" aria-expanded="${open===k}"${detail?'':' disabled'}><span class="rpov-t">${title}</span>${sum}</button>${open===k&&detail?`<div class="rpov-d">${detail}</div>`:''}</section>`;
- const resB=`<section class="rpov"><div class="rpov-h" style="cursor:default"><span class="rpov-t">Result</span><b>${won}</b><span class="mu">${esc(how||'How it was won is not known')}</span></div></section>`;
+ const box=(k,title,sum,detail,ac)=>`<section class="rpov${open===k?' on':''}"${ac?` style="--ac:${ac}"`:''}><button class="rpov-h" data-a="rpov" data-k="${k}" aria-expanded="${open===k}"${detail?'':' disabled'}><span class="rpov-t">${title}</span>${sum}</button>${open===k&&detail?`<div class="rpov-d">${detail}</div>`:''}</section>`;
+ const resB=`<section class="rpov rpov-res" style="--ac:${win!=null?tc(win):'#888'}"><div class="rpov-h" style="cursor:default"><span class="rpov-t">Result</span><b>${won}</b><span class="mu">${esc(how||'How it was won is not known')}</span>${R.site?`<span class="mu" style="margin-left:auto">${esc(R.site)}</span>`:''}</div></section>`;
  // kills
  const per={};kills.forEach(k=>{per[k.killer]=(per[k.killer]||0)+1});const tk=[0,1].map(i=>kills.filter(k=>pl(k.killer)?.teamIndex===i).length);
  const topN=Object.entries(per).sort((a,b)=>b[1]-a[1])[0];
- const kSum=`<span><b style="color:${tc(0)}">${tk[0]}</b> – <b style="color:${tc(1)}">${tk[1]}</b></span><span class="mu">${topN?esc(topN[0])+' got '+plural(topN[1],'kill'):'No kills'}</span>`;
+ const kSum=`<span class="rpov-sc"><span style="color:${tc(0)}">${tn(0)} <b>${tk[0]}</b></span><i>–</i><span style="color:${tc(1)}"><b>${tk[1]}</b> ${tn(1)}</span></span><span class="mu">${topN?esc(topN[0])+' got '+plural(topN[1],'kill'):'No kills'}</span>`;
  const kDet=kills.length?`<div class="rpov-pl">${R.players.slice().sort((a,b)=>(per[b.username]||0)-(per[a.username]||0)).map(p=>`<span>${opIcon(p.operator)}<b style="color:${tc(p.teamIndex)}">${esc(p.username)}</b> ${per[p.username]||0}</span>`).join('')}</div>`+kills.map(k=>go(k.t,`<span class="rpov-tm">${at(k.t)}</span><span><b style="color:${tc(pl(k.killer)?.teamIndex)}">${esc(k.killer)}</b> ${k.headshot?'<span class="mu">headshot</span> ':''}killed <b style="color:${tc(pl(k.target)?.teamIndex)}">${esc(k.target)}</b></span>`)).join(''):'';
- const fb=kills[0],fbB=fb?`<section class="rpov"><button class="rpov-h" data-a="rpgo" data-t="${Math.max(0,fb.t-2).toFixed(2)}"><span class="rpov-t">Opening kill</span><b><span style="color:${tc(pl(fb.killer)?.teamIndex)}">${esc(fb.killer)}</span> on <span style="color:${tc(pl(fb.target)?.teamIndex)}">${esc(fb.target)}</span></b><span class="mu">${at(fb.t)}${fb.headshot?' · headshot':''}</span></button></section>`:'';
- const plB=plant?`<section class="rpov"><button class="rpov-h" data-a="rpgo" data-t="${Math.max(0,plant.t-2).toFixed(2)}"><span class="rpov-t">Plant</span><b>Planted at ${at(plant.t)}</b><span class="mu">${esc(rpWhere(R,ms,plant.x,plant.y,plant.z)||'')}${plant.owner?' · '+esc(plant.owner):''}</span></button></section>`:'';
+ const fb=kills[0],fbB=fb?`<section class="rpov" style="--ac:${tc(pl(fb.killer)?.teamIndex)}"><button class="rpov-h" data-a="rpgo" data-t="${Math.max(0,fb.t-2).toFixed(2)}"><span class="rpov-t">Opening kill</span><b><span style="color:${tc(pl(fb.killer)?.teamIndex)}">${esc(fb.killer)}</span> on <span style="color:${tc(pl(fb.target)?.teamIndex)}">${esc(fb.target)}</span></b><span class="mu">${at(fb.t)}${fb.headshot?' · headshot':''}</span></button></section>`:'';
+ const plB=plant?`<section class="rpov" style="--ac:#e0b030"><button class="rpov-h" data-a="rpgo" data-t="${Math.max(0,plant.t-2).toFixed(2)}"><span class="rpov-t">Plant</span><b>Planted at ${at(plant.t)}</b><span class="mu">${esc(rpWhere(R,ms,plant.x,plant.y,plant.z)||'')}${plant.owner?' · '+esc(plant.owner):''}</span></button></section>`:'';
  // utility: gadgets, reinforcements, holes and drones, team by team
  const items=[];
  (R.gadgets||[]).forEach(g=>{if(g===plant)return;items.push({t:g.t,team:g.teamIndex,what:rpGadName(g,R)||'Gadget',who:g.owner||'',x:g.x,y:g.y,z:g.z})});
@@ -3553,14 +3574,14 @@ function rpOverviewH(R,mine){
  (R.drones||[]).forEach(d=>{const q=d.points?.[0];if(q)items.push({t:q[0],team:d.teamIndex,what:'Drone',who:d.owner||'',x:q[1],y:q[2],z:q[3]})});
  items.sort((a,b)=>a.t-b.t);
  const cnt=i=>{const m={};items.filter(o=>o.team===i).forEach(o=>m[o.what]=(m[o.what]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1])};
- const uSum=[0,1].map(i=>{const l=cnt(i);return `<span><b style="color:${tc(i)}">${tn(i)}</b> <span class="mu">${l.length?l.slice(0,4).map(([w,n])=>n+'× '+esc(w)).join(', ')+(l.length>4?'…':''):'none seen'}</span></span>`}).join('');
+ const uSum=[0,1].map(i=>{const l=cnt(i);return `<span><b style="color:${tc(i)}">${tn(i)}</b> <span class="mu">${l.length?l.slice(0,4).map(([w,n])=>`<span class="rpov-u">${RP_GAD_IMG[w]?`<img src="gadgets/${RP_GAD_IMG[w]}.png" alt="">`:''}${n}× ${esc(w)}</span>`).join(' ')+(l.length>4?'…':''):'none seen'}</span></span>`}).join('');
  const uDet=items.length?items.map(o=>go(o.t,`<span class="rpov-tm">${at(o.t)}</span><span><b style="color:${o.team>=0?tc(o.team):'inherit'}">${esc(o.what)}</b>${o.who?' <span class="mu">· '+esc(o.who)+'</span>':''}</span><span class="mu">${esc(rpWhere(R,ms,o.x,o.y,o.z))}</span>`)).join(''):'';
  // a few more numbers
  const hs=kills.filter(k=>k.headshot).length,deaths=c.deaths||{},alive=[0,1].map(i=>R.players.filter(p=>p.teamIndex===i&&deaths[p.username]==null).length);
  const trade=kills.filter((k,i)=>kills.slice(0,i).some(j=>j.killer===k.target&&k.t-j.t<=5&&pl(j.target)?.teamIndex===pl(k.killer)?.teamIndex)).length;
  const dur=(c.end||0)-(c.actionStart||pre);
  const moreB=`<section class="rpov"><div class="rpov-h" style="cursor:default"><span class="rpov-t">More</span><span class="rpov-kv"><span><b>${kills.length?Math.round(hs/kills.length*100)+'%':'—'}</b><small>headshot kills</small></span><span><b>${trade}</b><small>trades (5 s)</small></span><span><b><span style="color:${tc(0)}">${alive[0]}</span> v <span style="color:${tc(1)}">${alive[1]}</span></b><small>left alive</small></span><span><b>${dur>0?rpFmt(dur):'—'}</b><small>action phase</small></span></span></div></section>`;
- return `<div class="rpovs">${resB}${box('kills','Kills',kSum,kDet)}${fbB}${plB}${box('util','Utility',uSum,uDet)}${moreB}</div>`;
+ return `<div class="rpovs">${resB}${box('kills','Kills',kSum,kDet,'rgba(var(--pk-rgb),.8)')}${fbB}${plB}${box('util','Utility',uSum,uDet,'#22c7b8')}${moreB}</div>`;
 }
 function asReplayH(rows,sel){
  const x=rows.find(o=>o.r.id===sel)||rows[0];if(!x)return '';
