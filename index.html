@@ -2502,7 +2502,7 @@ const RP_B='replays';
 // the version goes in the file name: rounds stored by an older reader (no facing or drones) are read and stored again
 // v3: reinforcements, gadgets, holes and how the round was won; v4: when gadgets and reinforcements leave, drone facing
 // (older files still open until the game is read again)
-const RP_V=6,rpPrev=(tid,mid,n,v=RP_V-1)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}-v${v}.json.gz`,rpName=n=>`R${String(n).padStart(2,'0')}-v${RP_V}.json.gz`,rpPath=(tid,mid,n)=>`${tid}/${mid}/${rpName(n)}`,rpOld=(tid,mid,n)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}.json.gz`;
+const RP_V=7,rpPrev=(tid,mid,n,v=RP_V-1)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}-v${v}.json.gz`,rpName=n=>`R${String(n).padStart(2,'0')}-v${RP_V}.json.gz`,rpPath=(tid,mid,n)=>`${tid}/${mid}/${rpName(n)}`,rpOld=(tid,mid,n)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}.json.gz`;
 // which rounds of a replay already have their 2D file, read once per visit to the Import page
 const rpListed=new Map(),rpListedSet=new Map();
 const rpListedNow=(tid,mid)=>rpListedSet.get(tid+'/'+mid)||null;
@@ -2640,8 +2640,9 @@ function rpGadOwner(gd,R){
  if(gd.item&&gd.owner&&(R.loadouts||[]).length)return gd.owner;const op=RP_GAD_OP[rpGadName(gd,R)];if(op){const p=(R.players||[]).find(x=>(gd.teamIndex<0||x.teamIndex===gd.teamIndex)&&opKey(x.operator)===opKey(op));if(p)return p.username}return gd.owner||''}
 // a hole counts only when it is on a wall of the floor plan: a dark line within 1.6 m of it (the line-up can be a little off,
 // and the marks sit on the wall's face); furniture in the middle of a room is further than that
-// holes are hidden: the replay's marks are bullet and melee marks on any surface (hard walls too), not breaches
-const RP_SHOW_HOLES=false;
+// only shotgun holes show (two shotgun shots or more on one spot of a wall: a hole to look or walk through); single bullet
+// and melee marks are left out. A rotate takes about five shots or more
+const RP_SHOW_HOLES=true,rpSgHoles=R=>(R.holes||[]).filter(h=>(h.pellets||0)>=12).map(h=>h._sg?h:Object.assign(h,{_sg:1,t:h.t2||h.t,kind:(h.pellets>=36||(h.kind==='rotate'&&h.pellets>=24))?'rotate':'hole'}));
 const rpHoleOnWall=(ho,ms)=>rpWallSnap(ho,ms,ho.z-1,1.6);
 // snaps something that sits on a wall onto the nearest wall line of the floor plan (within maxM metres); false when there is none
 function rpWallSnap(ho,ms,zq,maxM){
@@ -2747,7 +2748,7 @@ function rpDraw(cvIn){
   g.globalAlpha=1}
  // holes in walls from when they opened: a green burst for a rotate, H for a head hole, F for a foot hole, a dot for the rest
  // (the ones made in prep are the defenders'; later ones show for both teams)
- for(const ho of RP_SHOW_HOLES?R.holes||[]:[]){if(t<ho.t||(one>=0&&ho.teamIndex>=0&&ho.teamIndex!==one)||!rpHoleOnWall(ho,v.ms))continue;const hfl=rpFloorOf(ho.z-1),here=P.sheet||hfl===v.floor;if(!here&&!v.others)continue;
+ for(const ho of RP_SHOW_HOLES?rpSgHoles(R):[]){if(t<ho.t||(one>=0&&ho.teamIndex>=0&&ho.teamIndex!==one)||!rpHoleOnWall(ho,v.ms))continue;const hfl=rpFloorOf(ho.z-1),here=P.sheet||hfl===v.floor;if(!here&&!v.others)continue;
   const [x,y]=ho._u!=null&&P.k?[P.ox+ho._u*P.k,P.oy+ho._v*P.k]:P.p(ho.x,ho.y,hfl),h=Math.max(5,sz*0.6);g.globalAlpha=here?1:0.3;
   if(ho.kind==='rotate'){g.fillStyle='#00b400';g.strokeStyle='#fff';g.lineWidth=1;g.beginPath();for(let i=0;i<16;i++){const a=i*Math.PI/8,rr=i%2?h*0.55:h*1.3;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}g.closePath();g.fill();g.stroke()}
   else{g.fillStyle='#fff';g.strokeStyle='#111';g.lineWidth=1;g.fillRect(x-h,y-h,2*h,2*h);g.strokeRect(x-h,y-h,2*h,2*h);g.fillStyle='#111';g.beginPath();g.arc(x,y,h*0.62,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=Math.max(1,h*0.18);g.beginPath();g.moveTo(x-h*0.62,y);g.lineTo(x+h*0.62,y);g.stroke()}
@@ -3604,7 +3605,7 @@ function rpOverviewH(R,mine){
  const items=[];
  (R.gadgets||[]).forEach(g=>{if(g===plant)return;items.push({t:g.t,team:g.teamIndex,what:rpGadName(g,R)||'Gadget',who:g.owner||'',x:g.x,y:g.y,z:g.z})});
  (R.reinforced||[]).forEach(f=>items.push({t:f.t,team:defI,what:f.hatch?'Reinforced hatch':'Reinforced wall',who:'',x:f.x,y:f.y,z:f.z+0.3}));
- (RP_SHOW_HOLES?R.holes||[]:[]).filter(h=>rpHoleOnWall(h,ms)).forEach(h=>items.push({t:h.t,team:h.teamIndex,what:{head:'Head hole',foot:'Foot hole',rotate:'Rotate',hole:'Hole'}[h.kind]||'Hole',who:'',x:h.x,y:h.y,z:h.z-1}));
+ (RP_SHOW_HOLES?rpSgHoles(R):[]).filter(h=>rpHoleOnWall(h,ms)).forEach(h=>items.push({t:h.t,team:h.teamIndex,what:h.kind==='rotate'?'Rotate':'Shotgun hole',who:'',x:h.x,y:h.y,z:h.z-1}));
  (R.drones||[]).forEach(d=>{const q=d.points?.[0];if(q)items.push({t:q[0],team:d.teamIndex,what:'Drone',who:d.owner||'',x:q[1],y:q[2],z:q[3]})});
  items.sort((a,b)=>a.t-b.t);
  const cnt=i=>{const m={};items.filter(o=>o.team===i).forEach(o=>m[o.what]=(m[o.what]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1])};

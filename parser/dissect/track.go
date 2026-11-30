@@ -852,9 +852,10 @@ func (r *Reader) buildHoles(b []byte, from int, elapsed func(uint32) float32, tr
 	type mark struct {
 		t, x, y, z, nx, ny float32
 		panel              uint32
+		grp                uint32 // how many marks came with it in one go (a shotgun shot is a group of about 8)
 	}
 	marks := []mark{}
-	var seq uint32
+	var seq, grp uint32
 	for i := from; i < len(b); {
 		k := bytes.Index(b[i:], ones)
 		if k < 0 {
@@ -868,6 +869,7 @@ func (r *Reader) buildHoles(b []byte, from int, elapsed func(uint32) float32, tr
 		}
 		if cnt := binary.LittleEndian.Uint32(b[q-4:]); binary.LittleEndian.Uint32(b[q-8:]) == 0 && cnt >= 1 && cnt < 200 && binary.LittleEndian.Uint32(b[q-12:]) == cnt*82+8 {
 			seq = binary.LittleEndian.Uint32(b[q-16:])
+			grp = cnt
 		}
 		if seq == 0 || binary.LittleEndian.Uint32(b[q+4:]) == 0 {
 			continue // a mark on a player or gadget, not on the map
@@ -877,7 +879,7 @@ func (r *Reader) buildHoles(b []byte, from int, elapsed func(uint32) float32, tr
 		if x != x || y != y || z != z || math.Abs(float64(x)) > 500 || math.Abs(float64(y)) > 500 || math.Abs(float64(nz)) > 0.5 {
 			continue // floors and ceilings are not walls
 		}
-		marks = append(marks, mark{elapsed(seq), x, y, z, nx, ny, binary.LittleEndian.Uint32(b[q:])})
+		marks = append(marks, mark{elapsed(seq), x, y, z, nx, ny, binary.LittleEndian.Uint32(b[q:]), grp})
 	}
 	sort.SliceStable(marks, func(i, j int) bool { return marks[i].t < marks[j].t })
 	type hole struct {
@@ -960,6 +962,15 @@ func (r *Reader) buildHoles(b []byte, from int, elapsed func(uint32) float32, tr
 			kind = "foot"
 		}
 		ho := Hole{T: h.ms[3].t, X: cx, Y: cy, Z: cz, W: max(w, 0.3), Kind: kind, N: len(h.ms), TeamIndex: -1}
+		// pellets: marks that came in groups of 6 or more (shotgun shots); when it had two shots
+		for _, o := range h.ms {
+			if o.grp >= 6 {
+				ho.Pellets++
+				if ho.Pellets == 12 {
+					ho.T2 = o.t
+				}
+			}
+		}
 		if hgt == hgt {
 			ho.H = float32(math.Round(float64(hgt)*10) / 10)
 		}
@@ -989,6 +1000,8 @@ type Hole struct {
 	Angle     float32 `json:"a"`
 	Kind      string  `json:"kind"`
 	N         int     `json:"n"`
+	Pellets   int     `json:"pellets,omitempty"` // marks from shotgun shots
+	T2        float32 `json:"t2,omitempty"`      // when the second shotgun shot hit it
 	TeamIndex int     `json:"teamIndex"`
 }
 
