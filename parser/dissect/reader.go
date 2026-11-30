@@ -59,6 +59,7 @@ type Reader struct {
 	Drones                   []DroneTrack        `json:"drones,omitempty"`
 	Reinforced               []Fixture           `json:"reinforced,omitempty"`
 	Gadgets                  []Gadget            `json:"gadgets,omitempty"`
+	Loadouts                 []Loadout           `json:"loadouts,omitempty"`
 	Holes                    []Hole              `json:"holes,omitempty"`
 	LocationEvents           []LocationEvent     `json:"locationEvents,omitempty"`
 	Scoreboard               Scoreboard
@@ -306,6 +307,8 @@ func (r *Reader) Read() (err error) {
 	}
 	r.SkippedRecords = skipped
 	if !r.readPartial {
+		r.operatorsFromRoleNames()
+		r.readLoadouts(r.b)
 		r.roundEnd()
 		r.detectRevivesFromScore()
 		r.detectBleedouts()

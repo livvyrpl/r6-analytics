@@ -41,6 +41,7 @@ type Result struct {
 	Drones       []dissect.DroneTrack  `json:"drones,omitempty"` // drones, with who most likely threw them
 	Reinforced   []dissect.Fixture     `json:"reinforced,omitempty"` // reinforced wall and hatch panels
 	Gadgets      []dissect.Gadget      `json:"gadgets,omitempty"`    // gadgets put down or thrown, with who most likely did it
+	Loadouts     []dissect.Loadout     `json:"loadouts,omitempty"`   // what each player carries (game item ids)
 	Holes        []dissect.Hole        `json:"holes,omitempty"`      // holes shot or hit into walls, with when
 }
 
@@ -141,6 +142,7 @@ func parse(data []byte, warnings *warningCollector) (Result, error) {
 	res.Drones = r.Drones
 	res.Reinforced = r.Reinforced
 	res.Gadgets = r.Gadgets
+	res.Loadouts = r.Loadouts
 	res.Holes = r.Holes
 	if !h.Timestamp.IsZero() {
 		res.Timestamp = h.Timestamp.UTC().Format("2006-01-02T15:04:05Z")

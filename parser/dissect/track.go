@@ -683,7 +683,17 @@ func (r *Reader) buildTracks() {
 		if _, ok := kinds[id]; ok {
 			continue
 		}
-		kinds[id] = spawnKind{n: binary.LittleEndian.Uint32(b[M-4:]), a: binary.LittleEndian.Uint32(b[M+60:]), b: binary.LittleEndian.Uint32(b[M+64:])}
+		kd := spawnKind{n: binary.LittleEndian.Uint32(b[M-4:]), a: binary.LittleEndian.Uint32(b[M+60:]), b: binary.LittleEndian.Uint32(b[M+64:])}
+		// the game item id (5 bytes): right after the first code for a gadget, after the second for an operator gadget or shield
+		if M+70 <= len(b) {
+			i1 := uint64(binary.LittleEndian.Uint32(b[M+61:])) | uint64(b[M+65])<<32
+			i2 := uint64(binary.LittleEndian.Uint32(b[M+65:])) | uint64(b[M+69])<<32
+			kd.item = i1
+			if kd.n != 142 && i2>>32 >= 0x30 && i2>>32 < 0x80 {
+				kd.item = i2
+			}
+		}
+		kinds[id] = kd
 	}
 	// when an object leaves the round (63 73 85 FE: a gadget destroyed or gone off, a reinforcement breached)
 	gone := map[uint32]float32{}
@@ -791,11 +801,24 @@ func (r *Reader) buildTracks() {
 		if e, ok := gone[id]; ok && e >= rest && (g.End == 0 || e < g.End) {
 			g.End = e
 		}
+		if kd.item != 0 {
+			g.Item = fmt.Sprintf("%X", kd.item)
+		}
+		// whose loadout has this item: theirs (when two players carry the same one, the nearer of them)
+		carriers := map[string]bool{}
+		for _, lo := range r.Loadouts {
+			if g.Item != "" && (lo.OpGadget == g.Item || lo.SecGadget == g.Item) {
+				carriers[lo.Username] = true
+			}
+		}
 		best := math.Inf(1)
 		inPrep := prepLen > 0 && float64(rest) < prepLen
 		for _, tr := range tracks {
 			// during prep only the defenders are inside, so whatever goes down then is one of theirs
-			if inPrep && (tr.TeamIndex < 0 || tr.TeamIndex >= len(r.Header.Teams) || r.Header.Teams[tr.TeamIndex].Role != Defense) {
+			if len(carriers) > 0 && !carriers[tr.Username] {
+				continue
+			}
+			if len(carriers) == 0 && inPrep && (tr.TeamIndex < 0 || tr.TeamIndex >= len(r.Header.Teams) || r.Header.Teams[tr.TeamIndex].Role != Defense) {
 				continue
 			}
 			// who was next to it when it first showed up (a thrown one starts in the thrower's hand)
@@ -967,7 +990,10 @@ type Hole struct {
 var createMarker = []byte{0x61, 0x73, 0x85, 0xFE}
 var removeMarker = []byte{0x63, 0x73, 0x85, 0xFE}
 
-type spawnKind struct{ n, a, b uint32 }
+type spawnKind struct {
+	n, a, b uint32
+	item    uint64
+}
 
 // Gadget is a gadget put down or thrown somewhere: where it came to rest, when (seconds since prep start), what kind of
 // object it is (142 gadget, 146 operator gadget, 150 deployable shield), its two codes, and who most likely put it there.
@@ -980,6 +1006,7 @@ type Gadget struct {
 	Kind      int     `json:"kind"`
 	Code      string  `json:"code"`
 	Code2     string  `json:"code2"`
+	Item      string  `json:"item,omitempty"` // the game item id, hex
 	Owner     string  `json:"owner,omitempty"`
 	TeamIndex int     `json:"teamIndex"`
 }
