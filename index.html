@@ -2718,7 +2718,7 @@ function rpBuilding(M,panels){
  return ok;
 }
 function rpIn(img){
- if(!img?.naturalWidth)return null;let o=rpInWM.get(img);if(o!==undefined)return o;
+ if(!img?.naturalWidth||rpIsOff(img.src))return null;let o=rpInWM.get(img);if(o!==undefined)return o;
  try{const M=rpcMask(img);o={M,ok:rpBuilding(M,rpcPanels(M)),near:{}}}catch{o=null}rpInWM.set(img,o);return o;
 }
 function rpSnap(img,crop,u,v){
@@ -3021,6 +3021,79 @@ function rpcAuto(){
 // ---- EVERY MAP AT ONCE. Each picture shows its floors side by side; each height players stood at is matched to one
 // of those drawings (the best fits, one height per drawing), lined up and saved. The owner then checks and fixes.
 const rpcImgReady=u=>new Promise(ok=>{const i=rpImage(u);if(i)return ok(i);const im=rpImg.get(u);if(!im)return ok(null);const done=()=>ok(im.naturalWidth?im:null);im.addEventListener('load',done,{once:true});im.addEventListener('error',()=>ok(null),{once:true})});
+// Lining up an official picture: one size, turn and spot for every floor (same camera). First the size and spot where
+// everyone's positions fall inside the building and spread over it; then fine-tuned so reinforced walls sit on the wall
+// lines (white, or yellow for breakable walls).
+async function rpOffFit(c,img,n,names,bpId){
+ const F=await rpcFiles(c.map),Rs=[],want=F.games.slice(0,10).flatMap(g=>g.ns.slice(0,12).map(rn=>[g.mid,rn])).slice(0,60);for(let i=0;i<want.length;i+=6)(await Promise.all(want.slice(i,i+6).map(([mid,rn])=>rpLoad(cur.id,mid,rn)))).forEach(R=>{if(R?.tracks?.length)Rs.push(R)});
+ if(!Rs.length)return{err:'no 2D replay yet'};
+ let bands=rpAutoFloors({tracks:Rs.flatMap(R=>R.tracks)},n);
+ // more heights than floors on the picture (the roof left out): the quietest one joins its neighbour
+ while(bands.length>n){let i=0;bands.forEach((b,j)=>{if((b.n||0)<(bands[i].n||0))i=j});const j=i===bands.length-1?i-1:i===0?1:((bands[i-1].n||0)>(bands[i+1].n||0)?i-1:i+1),a=Math.min(i,j);const A=bands[a],B=bands[a+1];bands.splice(a,2,{z0:A.z0,z1:B.z1,z:(A.n||0)>=(B.n||0)?A.z:B.z,n:(A.n||0)+(B.n||0)})}
+ if(bands.length<n)return{err:`the replays only show ${plural(bands.length,'floor')} but the picture has ${n}`};
+ const W0=img.naturalWidth,H0=img.naturalHeight,cw=Math.floor(W0/n),SC=Math.min(1,window.__OFFSC||1400/cw),w=Math.round(cw*SC),h=Math.round(H0*SC),N=w*h;
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d',{willReadFrequently:true}),masks=[],TH=window.__OFFTH??Math.max(2,Math.round(4*SC));
+ for(let k=0;k<n;k++){g.fillStyle='#000';g.fillRect(0,0,w,h);g.drawImage(img,k*cw,0,cw,H0,0,0,w,h);const d=g.getImageData(0,0,w,h).data,wl=new Uint8Array(N),yl=new Uint8Array(N);
+  for(let i=0;i<N;i++){const r=d[i*4],gg=d[i*4+1],b=d[i*4+2];if(Math.min(r,gg,b)>215)wl[i]=1;else if(r>170&&gg>140&&b<90){wl[i]=1;yl[i]=1}}
+  const th=new Uint8Array(N);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(wl[y*w+x])for(let dy=-TH;dy<=TH;dy++)for(let dx=-TH;dx<=TH;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<w&&Y<h)th[Y*w+X]=1}
+  const out=new Uint8Array(N),q=[];for(let x=0;x<w;x++)q.push(x,(h-1)*w+x);for(let y=0;y<h;y++)q.push(y*w,y*w+w-1);
+  while(q.length){const i=q.pop();if(out[i]||th[i])continue;out[i]=1;const x=i%w;if(x>0)q.push(i-1);if(x<w-1)q.push(i+1);if(i>=w)q.push(i-w);if(i<N-w)q.push(i+w)}
+  const CS=Math.max(6,Math.round(15*SC)),CW=Math.ceil(w/CS),cell=new Uint8Array(CW*Math.ceil(h/CS));let nC=0;for(let i=0;i<N;i++)if(!out[i]&&!th[i]){const cc=((((i/w)|0)/CS)|0)*CW+(((i%w)/CS)|0);if(!cell[cc]){cell[cc]=1;nC++}}
+  masks.push({out,cell,CS,CW,nC:Math.max(1,nC),D:rpcDist(yl,w,h),stamp:new Uint32Array(cell.length)});await nap(0)}
+ // positions per floor (band i, low to high, is picture n-1-i, right to left)
+ // only near each floor's own height (not on stairs, not up on the roof)
+ const pts=Array.from({length:n},()=>[]);Rs.forEach(R=>R.tracks.forEach(t=>t.points.forEach((p,i)=>{if(i%3)return;const bi=bands.findIndex(b=>p[3]>=b.z0&&p[3]<b.z1);if(bi>=0&&(bands[bi].z==null||Math.abs(p[3]-bands[bi].z)<1.5))pts[n-1-bi].push([p[1],p[2]])})));
+ const sub=(L,m)=>{const st=Math.max(1,Math.floor(L.length/m));return L.filter((_,i)=>i%st===0)},P1=pts.map(L=>sub(L,400)),P2=pts.map(L=>sub(L,2500));
+ if(!P1.some(l=>l.length>=30))return{err:'not enough replay positions'};
+ let tick=0;const score=(P,s,r,fx,tx,ty)=>{const a=r*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);let tot=0,nn=0;P.forEach((L,k)=>{if(L.length<30)return;const M=masks[k];let ins=0,seen=0;tick++;for(const [x0,y] of L){const X=fx?-x0:x0,u=Math.round(tx+s*(X*cs-y*sn)),v=Math.round(ty-s*(X*sn+y*cs));if(u<0||v<0||u>=w||v>=h)continue;const j=v*w+u;if(!M.out[j]){ins++;const cc=((v/M.CS)|0)*M.CW+((u/M.CS)|0);if(M.cell[cc]&&M.stamp[cc]!==tick){M.stamp[cc]=tick;seen++}}}tot+=(ins/L.length)*(seen/M.nC);nn++});return nn?tot/nn:0};
+ const all=P1.flat(),mx=all.reduce((a,q)=>a+q[0],0)/all.length,my=all.reduce((a,q)=>a+q[1],0)/all.length,GS=Math.max(8,Math.round(w/28)),ob=[];
+ // every turn (quarter turns, mirrored or not): the best size and spot by "inside the building and spread over it"
+ for(const fx of [false,true])for(const r of [0,90,180,270]){let o={v:-1};for(let s=3*SC;s<=22*SC;s*=1.1){const a=r*Math.PI/180,X=fx?-mx:mx,cu=s*(X*Math.cos(a)-my*Math.sin(a)),cvv=-s*(X*Math.sin(a)+my*Math.cos(a));
+   for(let gx=GS;gx<w;gx+=GS)for(let gy=GS;gy<h;gy+=GS){const v=score(P1,s,r,fx,gx-cu,gy-cvv);if(v>o.v)o={v,s,r,fx,tx:gx-cu,ty:gy-cvv}}}ob.push(o);await nap(0)}
+ // reinforcements per floor: only breakable walls and hatches can be reinforced, and those are the yellow ones on the
+ // official pictures (yellow and black walls, yellow floor traps)
+ const wp=Array.from({length:n},()=>[]);Rs.forEach(R=>(R.reinforced||[]).forEach(f=>{const bi=bands.findIndex(b=>f.z+0.3>=b.z0&&f.z+0.3<b.z1);if(bi>=0)wp[n-1-bi].push([f.x,f.y])}));
+ const nw=wp.reduce((a,l)=>a+l.length,0);
+ const wsc=(s,r,fx,tx,ty)=>{const a=r*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);let t=0,on=0;wp.forEach((L,k)=>{for(const [x0,y] of L){const X=fx?-x0:x0,u=Math.round(tx+s*(X*cs-y*sn)),v=Math.round(ty-s*(X*sn+y*cs));const dd=u<0||v<0||u>=w||v>=h?99:masks[k].D[v*w+u];t+=Math.min(dd,2*s);if(dd<=0.35*s)on++}});return{m:t/Math.max(1,nw),on}};
+ // the few best turns are finished: finer size and spot (the official pictures are drawn square to the map: no small
+ // turns), then slid and sized a little so the reinforced walls land on wall lines
+ ob.sort((x,y)=>y.v-x.v);const cand=ob.slice(0,3);const st0=ob.find(o=>o.r===0&&!o.fx);if(st0&&!cand.includes(st0))cand.push(st0);let best=null;
+ for(const c0 of cand){let bb={...c0};
+  for(const [ds,st] of [[1.04,GS/2],[1.02,4],[1.01,2],[1.005,1]]){const B={...bb};bb.v=score(P2,B.s,B.r,B.fx,B.tx,B.ty);for(const m of [1/ds,1,ds])for(let dx=-3;dx<=3;dx++)for(let dy=-3;dy<=3;dy++){const s=B.s*m,tx=B.tx+dx*st,ty=B.ty+dy*st,v=score(P2,s,B.r,B.fx,tx,ty);if(v>bb.v)bb={...bb,v,s,tx,ty}}await nap(0)}
+  bb.on=-1;if(nw>=8){const B={...bb},v0=bb.v;let bw={...wsc(B.s,B.r,B.fx,B.tx,B.ty),s:B.s,tx:B.tx,ty:B.ty};const Rm=Math.round(B.s*3);
+   const ar=B.r*Math.PI/180,Xm=B.fx?-mx:mx,ex=Xm*Math.cos(ar)-my*Math.sin(ar),ey=Xm*Math.sin(ar)+my*Math.cos(ar),u0=B.tx+B.s*ex,w0=B.ty-B.s*ey;
+   // sized around the middle of where everyone was, so a bigger size does not also slide it away
+   for(let m=0.85;m<=1.1501;m+=0.005){const s=B.s*m,tx0=u0-s*ex,ty0=w0+s*ey;for(let dx=-Rm;dx<=Rm;dx++)for(let dy=-Rm;dy<=Rm;dy++){const tx=tx0+dx,ty=ty0+dy,q=wsc(s,B.r,B.fx,tx,ty);if(q.m<bw.m&&score(P2,s,B.r,B.fx,tx,ty)>=v0*0.85)bw={...q,s,tx,ty}}await nap(0)}
+   bb={...bb,s:bw.s,tx:bw.tx,ty:bw.ty,on:bw.on,wm:bw.m}}
+  if(window.__DIAG)console.log('official cand',JSON.stringify(bb));
+  if(!best||bb.v>best.v)best=bb}
+ const walls=nw>=8?Math.round(best.on/nw*100):null;
+ const K=1/SC,floors={};bands.forEach((b,bi)=>{const pi=n-1-bi;floors[rpcKey(bi)]={bp:bpId,name:names[pi]||rpcPanelName(pi,n),s:+(best.s*K).toFixed(4),r:+best.r.toFixed(2),fx:!!best.fx,tx:+(pi*cw+best.tx*K).toFixed(1),ty:+(best.ty*K).toFixed(1),z0:Math.max(-50,+b.z0.toFixed(1)),z1:Math.min(50,+b.z1.toFixed(1)),auto:true,official:true,fit:+best.v.toFixed(2),crop:[pi*cw,0,(pi+1)*cw,H0]}});
+ if(window.__DIAG&&window.__OFFPROBE){const q=window.__OFFPROBE;console.log('official probe',JSON.stringify({v:score(P2,q[0]*SC,0,false,q[1]*SC,q[2]*SC),w:wsc(q[0]*SC,0,false,q[1]*SC,q[2]*SC)}))}
+ if(window.__DIAG)console.log('official fit',JSON.stringify({best,walls,nw,bands,SC}));
+ return{floors,walls};
+}
+
+// Moving the painted colours (bomb sites and stairs, rooms) from the old picture to a new official one: each spot of the new
+// picture is turned into its spot on the map (new line-up) and then into the old picture (old line-up), same floor
+async function rpOffMove(map,mm,oldFloors,newFloors,newImg,newBp){
+ const of=Object.values(oldFloors||{}).filter(f=>f.bp&&f.bp!==newBp);if(!of.length)return'';
+ const oldBp=(adm.bp?.rows||[]).find(b=>b.id===of[0].bp),oldImg=oldBp&&await rpcImgReady(oldBp.image_url);if(!oldImg)return'';
+ const nf=Object.values(newFloors),W0=newImg.naturalWidth,H0=newImg.naturalHeight,kN=Math.min(1,2400/W0),NW=Math.round(W0*kN),NH=Math.round(H0*kN);
+ const zOf=f=>(Math.max(f.z0,-8)+Math.min(f.z1,12))/2;
+ const move=async url=>{const L=await rpcImgReady(url);if(!L)return null;const c=document.createElement('canvas');c.width=L.naturalWidth;c.height=L.naturalHeight;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(L,0,0);const sd=g.getImageData(0,0,c.width,c.height).data,kO=c.width/oldImg.naturalWidth;
+  const out=document.createElement('canvas');out.width=NW;out.height=NH;const og=out.getContext('2d'),od=og.createImageData(NW,NH),D=od.data;
+  for(const F of nf){const zq=zOf(F),O=of.find(e=>zq>=e.z0&&zq<e.z1);if(!O)continue;const a1=(F.r||0)*Math.PI/180,c1=Math.cos(a1),s1=Math.sin(a1),a2=(O.r||0)*Math.PI/180,c2=Math.cos(a2),s2=Math.sin(a2),cr=F.crop||[0,0,W0,H0];
+   for(let j=Math.floor(cr[1]*kN);j<Math.min(NH,cr[3]*kN);j++)for(let i=Math.floor(cr[0]*kN);i<Math.min(NW,cr[2]*kN);i++){const u=i/kN,v=j/kN,a=(u-F.tx)/F.s,b=(F.ty-v)/F.s,X=a*c1+b*s1,y=-a*s1+b*c1,x=F.fx?-X:X;
+    const X2=O.fx?-x:x,uo=(O.tx+O.s*(X2*c2-y*s2))*kO,vo=(O.ty-O.s*(X2*s2+y*c2))*kO,io=Math.round(uo),jo=Math.round(vo);
+    if(io<0||jo<0||io>=c.width||jo>=c.height)continue;if(O.crop&&(uo/kO<O.crop[0]||uo/kO>=O.crop[2]))continue;const q=(jo*c.width+io)*4,p=(j*NW+i)*4;if(sd[q+3]<128)continue;D[p]=sd[q];D[p+1]=sd[q+1];D[p+2]=sd[q+2];D[p+3]=255}
+   await nap(0)}
+  og.putImageData(od,0,0);return await new Promise(ok=>out.toBlob(ok,'image/png'))};
+ const said=[];
+ if(mm.paint?.url&&mm.paint.bp===of[0].bp){const b=await move(mm.paint.url);if(b){const path='paint/'+newBp+'.png',up=await sb.storage.from('blueprints').upload(path,b,{contentType:'image/png',upsert:true});if(!up.error){mm.paint={...mm.paint,bp:newBp,url:sb.storage.from('blueprints').getPublicUrl(path).data.publicUrl+'?v='+Date.now()};said.push('bomb site colours')}}}
+ if(mm.rooms?.url&&mm.rooms.bp===of[0].bp){const b=await move(mm.rooms.url);if(b){const path='paint/rooms-'+newBp+'.png',up=await sb.storage.from('blueprints').upload(path,b,{contentType:'image/png',upsert:true});if(!up.error){mm.rooms={...mm.rooms,bp:newBp,url:sb.storage.from('blueprints').getPublicUrl(path).data.publicUrl+'?v='+Date.now()};rpRoomsCache.delete(map);said.push(plural(mm.rooms.list?.length||0,'room'))}}}
+ return said.length?said.join(' and ')+' moved over':'';
+}
 async function rpcSamples(map){
  if(!cur)return [];const q=await sb.from('scout_matches').select('replay_match_id,map,match_date').eq('owner_team_id',cur.id).order('match_date',{ascending:false}).limit(2000);
  const F=await rpcFiles(map);return (await Promise.all(F.games.slice(0,4).map(g=>rpLoad(cur.id,g.mid,g.ns[0])))).filter(R=>R?.tracks?.length);
@@ -3086,6 +3159,10 @@ async function rpcAutoAll0(b,only,box={}){
   if(stop)break;actSet(job,{detail:map+' ('+(mi+1)+' of '+maps.length+')',pct:Math.round(mi/maps.length*100)});
   const c={map,Rs:await rpcSamples(map)};if(!c.Rs.length){note.push(map+': no 2D replay yet');continue}
   const bp=bpFloors(map,rows)[0],img=bp&&await rpcImgReady(bp.image_url);if(!img){note.push(map+': its picture could not be read');continue}
+  if(rpIsOff(bp.image_url)){const off=all[map]?.official,n=off?.names?.length||1;actSet(job,{detail:map+': lining up the official picture'});
+   const R3=await rpOffFit(c,img,n,off?.names||[],bp.id);if(R3.err){note.push(map+': '+R3.err);continue}
+   const mm={...(all[map]||{})};let moved='';try{moved=await rpOffMove(map,mm,mm.floors,R3.floors,img,bp.id)}catch(e){console.error(e)}
+   mm.floors=R3.floors;all[map]=mm;done++;note.push(`${map}: ${n} floors on the official picture${R3.walls!=null?`, ${R3.walls}% of reinforcements on a breakable wall or hatch`:''}${moved?' ('+moved+')':''}`);continue}
   const pt=all[map]?.paint,pimg=pt?.url&&pt.bp===bp.id?await rpcImgReady(pt.url):null;
   let M;try{M=rpcMask(img,pimg)}catch{note.push(map+': its picture could not be read');continue}
   const panels=rpcPanels(M),k=panels.length;if(!k){note.push(map+': no floors found on its picture');continue}
@@ -3713,7 +3790,7 @@ function bpListV(H0){
  if(adm.bp.err)return H+`<div class="cd"><p>${esc(adm.bp.err)}</p></div>`;
  const maps=[...new Set([...MAP_POOL.map(m=>m[0]),...adm.bp.rows.map(b=>mapCanon(b.map))])];
  const busy=adm.bpBusy||{};
- return H+`<div style="display:flex;flex-direction:column;gap:12px;max-width:980px">${maps.map(m=>{const fl=bpFloors(m,adm.bp.rows),fid='bpf-'+m.replace(/[^a-z0-9]/gi,'');return `<section class="cd" style="gap:10px" aria-label="${esc(m)}"><div class="row wrap" style="gap:12px;justify-content:space-between"><div class="row" style="gap:12px;min-width:0">${mapPhoto(m,'t')}<div style="min-width:0"><h2 style="font-size:17px;font-weight:600">${esc(m)}</h2><p class="mu" style="font-size:12.5px">${fl.length?plural(fl.length,'floor'):'No blueprints yet'}</p></div></div><div><label class="no bpup" for="${fid}" style="display:inline-flex;align-items:center;height:34px;padding:0 12px;cursor:pointer">${busy[m]?esc(busy[m]):'Add pictures or a PDF'}</label><input id="${fid}" type="file" class="sr" accept="image/png,image/jpeg,image/webp,application/pdf" multiple data-c="bpfile" data-map="${esc(m)}"${busy[m]?' disabled':''}></div></div>${fl.length?`<div class="bpg">${fl.map((f,i)=>`<div class="bpc"><img src="${esc(f.image_url)}" alt="${esc(m)}, ${esc(f.floor)}" loading="lazy"><input class="fi" style="height:34px" maxlength="60" value="${esc(f.floor)}" aria-label="Floor name" data-c="bpname" data-id="${f.id}"><div class="row" style="gap:4px;justify-content:space-between"><span class="row" style="gap:4px"><button class="actx" data-a="bpmove" data-id="${f.id}" data-k="-1"${i?'':' disabled'} aria-label="Move ${esc(f.floor)} up">↑</button><button class="actx" data-a="bpmove" data-id="${f.id}" data-k="1"${i<fl.length-1?'':' disabled'} aria-label="Move ${esc(f.floor)} down">↓</button></span><button class="actx" style="color:#ff8a8a" data-a="bpdel" data-id="${f.id}">Remove</button></div></div>`).join('')}</div>`:''}</section>`}).join('')}</div>`;
+ return H+`<div style="display:flex;flex-direction:column;gap:12px;max-width:980px">${maps.map(m=>{const fl=bpFloors(m,adm.bp.rows),fid='bpf-'+m.replace(/[^a-z0-9]/gi,'');return `<section class="cd" style="gap:10px" aria-label="${esc(m)}"><div class="row wrap" style="gap:12px;justify-content:space-between"><div class="row" style="gap:12px;min-width:0">${mapPhoto(m,'t')}<div style="min-width:0"><h2 style="font-size:17px;font-weight:600">${esc(m)}</h2><p class="mu" style="font-size:12.5px">${fl.length?plural(fl.length,'floor'):'No blueprints yet'}</p></div></div><div><label class="no bpup" for="${fid}" style="display:inline-flex;align-items:center;height:34px;padding:0 12px;cursor:pointer">${busy[m]?esc(busy[m]):'Add pictures or a PDF'}</label><input id="${fid}" type="file" class="sr" accept="image/png,image/jpeg,image/webp,application/pdf" multiple data-c="bpfile" data-map="${esc(m)}"${busy[m]?' disabled':''}> <label class="no bpup" for="${fid}o" style="display:inline-flex;align-items:center;height:34px;padding:0 12px;cursor:pointer" title="The pictures (or the .zip) from the map's page on ubisoft.com">Add official map pictures</label><input id="${fid}o" type="file" class="sr" accept="image/png,image/jpeg,image/webp,application/zip,.zip" multiple data-c="bpoff" data-map="${esc(m)}"></div></div>${bpOffH(m)}${fl.length?`<div class="bpg">${fl.map((f,i)=>`<div class="bpc"><img src="${esc(f.image_url)}" alt="${esc(m)}, ${esc(f.floor)}" loading="lazy"><input class="fi" style="height:34px" maxlength="60" value="${esc(f.floor)}" aria-label="Floor name" data-c="bpname" data-id="${f.id}"><div class="row" style="gap:4px;justify-content:space-between"><span class="row" style="gap:4px"><button class="actx" data-a="bpmove" data-id="${f.id}" data-k="-1"${i?'':' disabled'} aria-label="Move ${esc(f.floor)} up">↑</button><button class="actx" data-a="bpmove" data-id="${f.id}" data-k="1"${i<fl.length-1?'':' disabled'} aria-label="Move ${esc(f.floor)} down">↓</button></span><button class="actx" style="color:#ff8a8a" data-a="bpdel" data-id="${f.id}">Remove</button></div></div>`).join('')}</div>`:''}</section>`}).join('')}</div>`;
 }
 // ---- SITE NAMES: for each map, up to 4 bomb sites with a default name and the other names (other languages, spellings) that mean the same site.
 // Rounds are shown with the default name everywhere: names are swapped when rounds load, so stats group under one site.
@@ -3832,6 +3909,60 @@ async function bpPdfPages(file){
  for(let i=1;i<=doc.numPages&&i<=12;i++){const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(4,2400/Math.max(v0.width,v0.height))}),c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;out.push({blob:await new Promise(ok=>c.toBlob(ok,'image/png')),name:doc.numPages>1?`${bpName(file)} page ${i}`:bpName(file)})}
  return out;
 }
+// Official map pictures (ubisoft.com map pages): one top-down picture per floor, all from the same camera. They are trimmed
+// to the building and the street around it and put side by side (top floor on the left) as one picture.
+const JSZIP='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+const BP_OFF_FL=[['skip','Leave out'],['Roof','Roof'],['3F','3F'],['2F','2F'],['1F','1F'],['Basement','Basement'],['B2','2nd basement']],BP_OFF_RANK={Roof:6,'3F':5,'2F':4,'1F':3,Basement:2,B2:1};
+const rpIsOff=u=>/\/official-[^/]*$/.test(String(u||'').split('?')[0]);
+async function bpOffPick(map,files){
+ const items=[];
+ try{for(const f of files){
+  if(/\.zip$/i.test(f.name)||/zip/.test(f.type)){await loadScript(JSZIP);const z=await JSZip.loadAsync(f);for(const e of Object.values(z.files)){if(e.dir||/__MACOSX/.test(e.name)||!/\.(png|jpe?g|webp)$/i.test(e.name))continue;const b=await e.async('blob');items.push({name:e.name.split('/').pop(),blob:new Blob([b],{type:/\.png$/i.test(e.name)?'image/png':/\.webp$/i.test(e.name)?'image/webp':'image/jpeg'})})}}
+  else if(/^image\//.test(f.type))items.push({name:f.name,blob:f})}}
+ catch(e){return toast('Could not read that file: '+(e.message||e))}
+ if(!items.length)return toast('No pictures found in that.');
+ items.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+ const guess={1:'1F',2:'2F',3:'Basement'};
+ items.forEach((it,i)=>{const n=+((it.name.match(/(\d+)\.\w+$/)||[])[1])||i+1;it.floor=/roof/i.test(it.name)?'skip':guess[n]||'skip';it.url=URL.createObjectURL(it.blob)});
+ adm.bpOff={map,items};render();
+}
+// the building on an official picture: the biggest patch of white wall lines (the key box in the corner is left out)
+function bpOffBox(im){
+ const S=Math.min(1,800/im.width),w=Math.round(im.width*S),h=Math.round(im.height*S),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(im,0,0,w,h);const d=g.getImageData(0,0,w,h).data;
+ const N=w*h,wh=new Uint8Array(N);for(let i=0;i<N;i++){const x=i%w,y=(i/w)|0;if(x>w*0.78&&y>h*0.76)continue;if(Math.min(d[i*4],d[i*4+1],d[i*4+2])>215)wh[i]=1}
+ const lab=new Int32Array(N).fill(-1);let best=null;
+ for(let st=0;st<N;st++){if(!wh[st]||lab[st]>=0)continue;const q=[st];lab[st]=st;let n=0,x0=1e9,y0=1e9,x1=-1,y1=-1;while(q.length){const i=q.pop();n++;const x=i%w,y=(i/w)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h)continue;const j=Y*w+X;if(wh[j]&&lab[j]<0){lab[j]=st;q.push(j)}}}
+  if(!best||n>best.n)best={n,b:[x0,y0,x1,y1]}}
+ return best&&best.n>200?best.b.map(v=>Math.round(v/S)):null;
+}
+async function bpOffGo(){
+ const o=adm.bpOff;if(!o||o.busy)return;const use=o.items.filter(x=>x.floor!=='skip');
+ if(!use.length)return toast('Pick at least one floor.');if(new Set(use.map(x=>x.floor)).size!==use.length)return toast('Two pictures are set to the same floor.');
+ use.sort((a,b)=>BP_OFF_RANK[b.floor]-BP_OFF_RANK[a.floor]);o.busy='Reading the pictures…';render();
+ try{
+  const ims=await Promise.all(use.map(x=>createImageBitmap(x.blob)));const W=ims[0].width,H=ims[0].height;
+  if(ims.some(i=>i.width!==W||i.height!==H))throw new Error('the pictures are not all the same size, so they are not one set');
+  let bx0=1e9,by0=1e9,bx1=-1,by1=-1;for(const im of ims){const b=bpOffBox(im);if(!b)continue;bx0=Math.min(bx0,b[0]);by0=Math.min(by0,b[1]);bx1=Math.max(bx1,b[2]);by1=Math.max(by1,b[3])}
+  if(bx1<0)throw new Error('no building found on the pictures');
+  // the street around the building stays in, so you can see where attackers come from
+  const mg=Math.round(Math.max(bx1-bx0,by1-by0)*0.12);bx0=Math.max(0,bx0-mg);by0=Math.max(0,by0-mg);bx1=Math.min(W,bx1+mg);by1=Math.min(H,by1+mg);
+  const cw=bx1-bx0,ch=by1-by0,cv=document.createElement('canvas');cv.width=cw*ims.length;cv.height=ch;const g=cv.getContext('2d');
+  ims.forEach((im,k)=>{g.drawImage(im,bx0,by0,cw,ch,k*cw,0,cw,ch);{const lx0=Math.max(bx0,W*0.795),ly0=Math.max(by0,H*0.785),lx1=Math.min(bx1,W*0.98),ly1=Math.min(by1,H*0.97);if(lx1>lx0&&ly1>ly0){g.fillStyle='#1c1d20';g.fillRect(k*cw+lx0-bx0,ly0-by0,lx1-lx0,ly1-ly0)}}const t=use[k].floor==='Basement'?'B':use[k].floor;g.font='800 '+Math.round(ch/16)+'px Inter,system-ui,sans-serif';g.textBaseline='top';g.lineWidth=5;g.strokeStyle='rgba(0,0,0,.85)';g.strokeText(t,k*cw+12,10);g.fillStyle='#7fd7ff';g.fillText(t,k*cw+12,10)});
+  o.busy='Uploading…';render();
+  const blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',0.9)),path=`${o.map.replace(/[^a-z0-9]+/gi,'-').toLowerCase()}/official-${crypto.randomUUID()}.jpg`;
+  const up=await sb.storage.from('blueprints').upload(path,blob,{contentType:'image/jpeg'});if(up.error)throw new Error(up.error.message);
+  const sort=Math.min(0,...bpFloors(o.map,adm.bp.rows).map(b=>b.sort))-1;
+  const r=await sb.from('map_blueprints').insert({map:o.map,floor:'Official: '+use.map(x=>x.floor).join(' | '),sort,image_url:sb.storage.from('blueprints').getPublicUrl(path).data.publicUrl}).select().single();if(r.error)throw new Error(prepErr(r.error));
+  adm.bp.rows=[...adm.bp.rows,r.data];if(prep)prep.bp=adm.bp.rows;
+  const key=mapCanon(o.map),all={...(siteSet.replay_maps||{})},m={...(all[key]||{})};m.official={bp:r.data.id,names:use.map(x=>x.floor),w:cw,h:ch,box:[bx0,by0,bx1,by1]};all[key]=m;
+  const s2=await sb.from('site_settings').update({replay_maps:all,updated_at:new Date().toISOString()}).eq('id',true).select().single();if(s2.error)throw new Error(s2.error.message);siteSet=s2.data;
+  o.items.forEach(x=>URL.revokeObjectURL(x.url));adm.bpOff=null;toast(`Made the ${o.map} picture: ${plural(use.length,'floor')} side by side. Now press Line up ${o.map} on the Replay maps tab.`);render();
+ }catch(e){o.busy='';toast('Could not make the picture: '+(e.message||e));render()}
+}
+const bpOffH=m=>{const o=adm.bpOff;if(!o||o.map!==m)return'';
+ return `<div class="cd" style="gap:8px;background:rgba(0,0,0,.25)"><h3 class="oph">Official map pictures</h3><p class="mu" style="font-size:12.5px">Say which floor each picture is (leave the roof out). The site trims them to the building and the street around it and puts the floors side by side, top floor on the left. Then press Line up ${esc(m)} on the Replay maps tab.</p>
+ <div class="bpg">${o.items.map((it,i)=>`<div class="bpc"><img src="${it.url}" alt="${esc(it.name)}"><select class="fi" style="height:34px" data-c="bpofffl" data-i="${i}" aria-label="Which floor is ${esc(it.name)}">${BP_OFF_FL.map(([v,l])=>`<option value="${v}"${it.floor===v?' selected':''}>${l}</option>`).join('')}</select></div>`).join('')}</div>
+ <div class="row wrap" style="gap:6px;justify-content:flex-end;align-items:center">${o.busy?`<span class="mu" style="font-size:12.5px">${esc(o.busy)}</span>`:''}<button class="no" data-a="bpoffno">Cancel</button><button class="go" data-a="bpoffgo"${o.busy?' disabled':''}>Make the side-by-side picture</button></div></div>`};
 async function bpAdd(map,files){
  const say=t=>{(adm.bpBusy=adm.bpBusy||{})[map]=t;if(view==='bprints')render()};
  const items=[];let added=0;
@@ -6495,7 +6626,7 @@ const A={
 mapimgdel:d=>{if(confirm('Use the built-in picture for '+d.k+' again?'))mapImgSave(d.k,null)},banpull:async(d,b)=>{const r=sco.m.find(x=>x.id===d.id);if(!r)return;b.disabled=true;const res=await banPull(mvSeriesRows(r).rows);b.disabled=false;toast(res&&typeof res==='object'?'Filled in '+plural(res.n,'detail')+'. The '+res.note+'.':typeof res==='string'?res:res?'Filled in '+plural(res,'detail')+' from official / siege.gg pages.':'Nothing new on the official or siege.gg page for this series.');if(view==='sc')render()},banpullall:d=>banPullAll(),dprep:()=>openPrep('drone'),sprep:()=>openPrep('strat'),rpplay:()=>rpPlay(),rpfollow:d=>{if(!rpv)return;rpv.follow=rpv.follow===d.k?'':d.k;if(rpv.follow)rpCenter(rpv.follow);rpDraw()},rpfloor:d=>{if(!rpv)return;rpv.floor=+d.k;rpv.follow='';rpFloorBtns();rpDraw()},rptog:d=>{if(!rpv)return;rpv[d.k]=!rpv[d.k];rpRebuild()},rpsize:d=>{if(!rpv)return;rpv.size=d.k;rpRebuild()},rpfit:()=>{if(!rpv)return;rpv.zoom=1;rpv.panX=rpv.panY=0;rpv.follow='';rpDraw()},rpfull:()=>{const w=document.getElementById('rpw');if(!w)return;document.fullscreenElement?document.exitFullscreen?.():w.requestFullscreen?.()},rphelp:()=>rpHelp(),rpdrones:()=>{if(!rpv)return;rpv.drones={all:'floor',floor:'off',off:'all'}[rpv.drones]||'all';rpRebuild()},rpfov:()=>rpFov(),rphelpx:()=>$('#dlg').close(),
 asrpsel:d=>{prep.rpSel=d.id;prep.rpOv='';rpStop();rpv=null;render()},rpov:d=>{prep.rpOv=prep.rpOv===d.k?'':d.k;render()},rpgo:d=>{if(!rpv)return;rpPlay(false);rpSeek(+d.t);document.getElementById('rpbox')?.scrollIntoView({behavior:'smooth',block:'center'})},asrpfill:(d,b)=>asRpFill(b),
 rpcband:d=>{rpcPick(+d.k);render()},rpcbp:d=>{const c=adm.rpc;if(!c)return;c.bp=d.k;c.s=null;c.auto=false;render()},rpptool:d=>{if(adm.rpp){adm.rpp.tool=d.k;render()}},rppmode:d=>{if(adm.rpp){adm.rpp.mode=d.k;render()}},rppundo:()=>{const p=adm.rpp;if(!p?.undo.length)return;const u=p.undo.pop();u.c.getContext('2d').putImageData(u.d,0,0);p.dirty=true;p.lblDirty=true;render()},rppclear:()=>{const p=adm.rpp;if(!p||!confirm(p.layer==='rooms'?'Clear all the room colours on this map? The room names stay.':'Clear all the colours on this map?'))return;rppSnap();rppTgt(p).getContext('2d').clearRect(0,0,p.W,p.H);p.dirty=true;p.lblDirty=true;render()},
- rppzoom:d=>{if(d.k==='fit'){const p=adm.rpp;if(!p)return;p.zoom=1;rppDraw()}else rppZoom(d.k==='in'?1.5:1/1.5)},rppradd:()=>{const p=adm.rpp;if(!p?.rulPend)return;const m=parseFloat(String(document.getElementById('rpprm')?.value||'').replace(',','.'));if(!(m>0&&m<500)){toast('Type the number written next to the dotted line, like 33.1');return}p.rulers.push([...p.rulPend,m]);p.rulPend=null;p.dirty=true;render()},rpprcancel:()=>{const p=adm.rpp;if(!p)return;p.rulPend=null;p.rul0=null;render()},rpprdel:d=>{const p=adm.rpp;if(!p)return;p.rulers.splice(+d.i,1);p.dirty=true;render()},rpphfind:()=>{const p=adm.rpp;if(!p)return;try{p.hatches=rpHatchFind(p.img);p.hatchGuess=true;p.dirty=true}catch{}render()},rpphclear:()=>{const p=adm.rpp;if(!p||!confirm('Take off every hatch mark on this map?'))return;p.hatches=[];p.dirty=true;render()},rpplayer:d=>{const p=adm.rpp;if(!p)return;p.layer=d.k;p.tool=d.k==='rooms'?(p.roomList.length?'room:0':'erase'):(Object.keys(p.cols)[0]?'site:'+Object.keys(p.cols)[0]:'blue');render()},
+ rppzoom:d=>{if(d.k==='fit'){const p=adm.rpp;if(!p)return;p.zoom=1;rppDraw()}else rppZoom(d.k==='in'?1.5:1/1.5)},bpoffgo:()=>bpOffGo(),bpoffno:()=>{adm.bpOff?.items.forEach(x=>URL.revokeObjectURL(x.url));adm.bpOff=null;render()},rppradd:()=>{const p=adm.rpp;if(!p?.rulPend)return;const m=parseFloat(String(document.getElementById('rpprm')?.value||'').replace(',','.'));if(!(m>0&&m<500)){toast('Type the number written next to the dotted line, like 33.1');return}p.rulers.push([...p.rulPend,m]);p.rulPend=null;p.dirty=true;render()},rpprcancel:()=>{const p=adm.rpp;if(!p)return;p.rulPend=null;p.rul0=null;render()},rpprdel:d=>{const p=adm.rpp;if(!p)return;p.rulers.splice(+d.i,1);p.dirty=true;render()},rpphfind:()=>{const p=adm.rpp;if(!p)return;try{p.hatches=rpHatchFind(p.img);p.hatchGuess=true;p.dirty=true}catch{}render()},rpphclear:()=>{const p=adm.rpp;if(!p||!confirm('Take off every hatch mark on this map?'))return;p.hatches=[];p.dirty=true;render()},rpplayer:d=>{const p=adm.rpp;if(!p)return;p.layer=d.k;p.tool=d.k==='rooms'?(p.roomList.length?'room:0':'erase'):(Object.keys(p.cols)[0]?'site:'+Object.keys(p.cols)[0]:'blue');render()},
  rpprecolor:()=>{const p=adm.rpp;if(!p?.roomList.length)return;rppSnap();const g=p.rooms.getContext('2d'),id=g.getImageData(0,0,p.W,p.H),d=id.data,old=p.roomList.map(r=>rppHex(r.color)),nl=[];p.roomList.forEach(r=>nl.push({...r,color:rppRoomCol(nl)}));const nw=nl.map(r=>rppHex(r.color)),key=c=>c[0]*65536+c[1]*256+c[2],map=new Map(old.map((c,i)=>[key(c),nw[i]]));for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const m=map.get(d[i]*65536+d[i+1]*256+d[i+2]);if(m){d[i]=m[0];d[i+1]=m[1];d[i+2]=m[2]}}g.putImageData(id,0,0);p.roomList=nl;p.dirty=true;p.lblDirty=true;render();toast('Every room has its own colour now. Press Save colours to keep it.')},rppaddroom:()=>{const p=adm.rpp,e=$('#rppnewroom'),nm=(e?.value||'').trim();if(!p||!nm)return toast('Type the room name first.');if(p.roomList.some(r=>norm(r.name)===norm(nm)))return toast(nm+' is already on the list.');p.roomList.push({name:nm,color:rppRoomCol(p.roomList)});p.tool='room:'+(p.roomList.length-1);p.dirty=true;p.lblDirty=true;render();setTimeout(()=>$('#rppnewroom')?.focus(),0)},
  rppdelroom:d=>{const p=adm.rpp,i=+d.k,r=p?.roomList[i];if(!r||!confirm('Remove '+r.name+' and its colour?'))return;rppSnap();const g=p.rooms.getContext('2d'),id=g.getImageData(0,0,p.W,p.H),a=id.data,c=rppHex(r.color);for(let j=0;j<a.length;j+=4)if(Math.abs(a[j]-c[0])<8&&Math.abs(a[j+1]-c[1])<8&&Math.abs(a[j+2]-c[2])<8)a[j+3]=0;g.putImageData(id,0,0);p.roomList.splice(i,1);p.tool=p.roomList.length?'room:0':'erase';p.dirty=true;p.lblDirty=true;render()},rppsave:(d,b)=>rppSave(b),
 rpcarm:d=>{const c=adm.rpc;if(!c)return;c.arm=c.arm===+d.k?null:+d.k;render()},rpcsitego:(d,b)=>rpcFromSites(b),rpcsiteclr:()=>{const c=adm.rpc;if(c){c.lm={};c.arm=null;render()}},
@@ -6626,6 +6757,8 @@ if(c==='prepmsel'){if(e.target.checked)prep.msel.add(e.target.value);else prep.m
 if(c==='rpcmap'){adm.rpc={map:e.target.value};render()}else if(c==='prept'){prep.merge=false;prep.team=e.target.value;prep.map='';prep.site='';prep.round=null;prep.rd=null;render()}
 if(c==='bpfile'){const fs=[...e.target.files];e.target.value='';if(fs.length)bpAdd(e.target.dataset.map,fs)}
 if(c==='bpname')bpRename(e.target.dataset.id,e.target.value);
+if(c==='bpoff'){const fs=[...e.target.files];e.target.value='';if(fs.length)bpOffPick(e.target.dataset.map,fs)}
+if(c==='bpofffl'&&adm.bpOff){const it=adm.bpOff.items[+e.target.dataset.i];if(it)it.floor=e.target.value}
 if(c==='prepdr'){const r=prep.dr={...(prep.dr||{}),[e.target.dataset.k]:e.target.value};if(r.from&&r.to&&r.from>r.to)[r.from,r.to]=[r.to,r.from];const id=e.target.id;render();document.getElementById(id)?.focus()}
 if(c==='mapimg'){mapImgUp(e.target);return}
 if(c==='sodr'){const r=sco.dr={...(sco.dr||{}),[e.target.dataset.k]:e.target.value};if(r.from&&r.to&&r.from>r.to)[r.from,r.to]=[r.to,r.from];const id=e.target.id;render();document.getElementById(id)?.focus()}
