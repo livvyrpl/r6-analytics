@@ -730,11 +730,23 @@ func (r *Reader) buildTracks() {
 			continue
 		}
 		g := Gadget{T: rest, X: last.x, Y: last.y, Z: last.z, Kind: int(kd.n), Code: fmt.Sprintf("%08X", kd.a), Code2: fmt.Sprintf("%08X", kd.b), TeamIndex: -1}
+		// a gadget that keeps sending its state while it stands (an ADS, a shield) and stops well before the round ends
+		// was destroyed or picked up then
+		after := 0
+		for _, q := range pts {
+			if q.t >= rest {
+				after++
+			}
+		}
+		if after >= 30 && float64(last.t) < roundEnd-3 {
+			g.End = last.t
+		}
 		best := math.Inf(1)
 		for _, tr := range tracks {
-			q, ok := posAt(tr, rest)
+			// who was next to it when it first showed up (a thrown one starts in the thrower's hand)
+			q, ok := posAt(tr, pts[0].t)
 			if !ok {
-				q, ok = posAt(tr, pts[0].t)
+				q, ok = posAt(tr, rest)
 			}
 			if !ok {
 				continue
@@ -913,6 +925,7 @@ type spawnKind struct{ n, a, b uint32 }
 // object it is (142 gadget, 146 operator gadget, 150 deployable shield), its two codes, and who most likely put it there.
 type Gadget struct {
 	T         float32 `json:"t"`
+	End       float32 `json:"end,omitempty"` // when it was destroyed or picked up, if it was
 	X         float32 `json:"x"`
 	Y         float32 `json:"y"`
 	Z         float32 `json:"z"`
