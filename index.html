@@ -1232,7 +1232,7 @@ function drawCharts(){
 }
 const fmtSize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
 // REPLAYS: read in a worker on this device, previewed, then saved. The files themselves never leave the browser.
-const REC_VER='2026-11-24',REC_TIMEOUT=12e4,TRADE_SECS=5,squash=s=>norm(s).replace(/[^a-z0-9]/g,'');
+const REC_VER='2026-11-30',REC_TIMEOUT=12e4,TRADE_SECS=5,squash=s=>norm(s).replace(/[^a-z0-9]/g,'');
 const repMap=n=>{n=mapUnk(n);const s=squash(n),p=MAP_POOL.find(m=>squash(m[0])===s);return p?p[0]:String(n||'').replace(/([a-z])([A-Z0-9])/g,'$1 $2')};
 const repOp=n=>{const s=squash(opKey(n)),o=OPS.find(x=>squash(opKey(x[0]))===s);return o?o[0]:String(n||'')};
 const repErr=e=>/schema cache|does not exist|column/i.test(e.message)?'The replay database tables are not set up yet. Paste stage12.sql and stage13.sql into the Supabase SQL Editor and run them.':scErr(e);
@@ -2462,7 +2462,7 @@ const rpGz=async o=>new Response(new Blob([JSON.stringify(o)]).stream().pipeThro
 const rpUngz=async b=>JSON.parse(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text());
 let rpNoBucket=false;const rpHave=new Map(),rpQ=[];let rpBusy=0;
 // the round as the viewer needs it, without the scoreboard numbers
-const rpSlim=r=>({v:1,matchId:r.matchId,roundNumber:r.roundNumber,map:r.map,timestamp:r.timestamp||'',site:r.site||'',winningTeam:r.winningTeam??null,teams:(r.teams||[]).map(t=>({name:t.name,role:t.role})),players:(r.players||[]).map(p=>({username:p.username,teamIndex:p.teamIndex,operator:p.operator,role:p.role})),kills:(r.kills||[]).map(k=>({killer:k.killer,target:k.target,time:k.timeSeconds,headshot:!!k.headshot})),clock:r.clock||null,tracks:r.tracks||[],drones:r.drones||[]});
+const rpSlim=r=>({v:1,matchId:r.matchId,roundNumber:r.roundNumber,map:r.map,timestamp:r.timestamp||'',site:r.site||'',winningTeam:r.winningTeam??null,teams:(r.teams||[]).map(t=>({name:t.name,role:t.role})),players:(r.players||[]).map(p=>({username:p.username,teamIndex:p.teamIndex,operator:p.operator,role:p.role})),kills:(r.kills||[]).map(k=>({killer:k.killer,target:k.target,time:k.timeSeconds,headshot:!!k.headshot})),clock:r.clock||null,tracks:r.tracks||[],drones:r.drones||[],reinforced:r.reinforced||[]});
 function rpQueue(tid,res){
  if(rpNoBucket||!tid||!res?.matchId||!res.roundNumber||!(res.tracks||[]).length)return;
  rpQ.push([tid,rpSlim(res)]);rpPump();
@@ -2635,6 +2635,12 @@ function rpDraw(cvIn){
  const items=R.tracks.map(tr=>{const p=rpAt(tr,t);if(!p)return null;const d=deaths[tr.username],dead=d!=null&&t>=d||p.end&&t<end-1.5;return{tr,p,dead,fl:rpFloorOf(p.z)}}).filter(Boolean);
  // trails: the last 12 seconds, on this floor
  if(v.trail)items.forEach(o=>{if(o.dead)return;const pts=o.tr.points;g.strokeStyle=rpTeamCol(o.tr.teamIndex)+'99';g.lineWidth=2;g.beginPath();let on=false;for(const q of pts){if(q[0]<t-12)continue;if(q[0]>t)break;const qf=rpFloorOf(q[3]);if(!P.sheet&&qf!==v.floor){on=false;continue}if(on!==false&&on!==qf+1)on=false;const [x,y]=P.p(q[1],q[2],qf);on?g.lineTo(x,y):g.moveTo(x,y);on=qf+1}g.stroke()});
+ // reinforced walls and hatches, from when they went up
+ for(const f of R.reinforced||[]){if(t<f.t)continue;const ffl=rpFloorOf(f.z+0.3),here=P.sheet||ffl===v.floor;if(!here&&!v.others)continue;g.globalAlpha=here?1:0.3;
+  const a=(f.a||0)*Math.PI/180,[x1,y1]=P.p(f.x-Math.cos(a)*0.95,f.y-Math.sin(a)*0.95,ffl),[x2,y2]=P.p(f.x+Math.cos(a)*0.95,f.y+Math.sin(a)*0.95,ffl),w=Math.max(3,Math.min(7,Math.hypot(x2-x1,y2-y1)*0.22));
+  if(f.hatch){const [cx,cy]=P.p(f.x,f.y,ffl),h=Math.max(4,Math.hypot(x2-x1,y2-y1)*0.32);g.fillStyle='#3a3a40';g.strokeStyle='#fff';g.lineWidth=1;g.fillRect(cx-h,cy-h,2*h,2*h);g.strokeRect(cx-h,cy-h,2*h,2*h)}
+  else{g.lineCap='butt';g.strokeStyle='#fff';g.lineWidth=w+2;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.strokeStyle='#3a3a40';g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+  g.globalAlpha=1}
  // drones: a small diamond in the thrower's colour while it is out
  if(v.drones!=='off')for(const d of R.drones||[]){const P0=d.points;if(!P0.length||t<P0[0][0]||t>P0[P0.length-1][0])continue;const q=rpAt(d,t);if(!q)continue;const dfl=rpFloorOf(q.z),here=P.sheet||dfl===v.floor;if(!here&&v.drones==='floor')continue;
   const [x,y]=P.p(q.x,q.y,dfl),s=here?sz*0.6:sz*0.45;g.globalAlpha=here?1:0.35;g.fillStyle='#000';g.strokeStyle='#fff';g.lineWidth=1;g.fillRect(x-s,y-s*0.6,s*2,s*1.2);g.strokeRect(x-s,y-s*0.6,s*2,s*1.2);

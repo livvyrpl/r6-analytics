@@ -288,6 +288,9 @@ func (r *Reader) buildTracks() {
 	objs := map[uint32]*obj{}
 	// drones: position records without the player bits (flags 0x80 with 0x40 or 0x20, not 0x18)
 	drones := map[uint32]*obj{}
+	// placed objects (first full record) and the ones fixed to a wall or hatch panel (reinforcements)
+	placed := map[uint32]Fixture{}
+	onPanel := map[uint32]bool{}
 	posRun := -1
 	for fi, fr := range frames {
 		if posRun >= 0 && runOf[fi] != posRun {
@@ -312,12 +315,38 @@ func (r *Reader) buildTracks() {
 			if z, _ := u32(b, m-8); z != 0 {
 				continue
 			}
+			// a reinforcement is an object fixed to one of the map's wall or hatch panels: C0 04 01 04 then the panel's id
+			if fl == 0xC0 && b[m+5] == 4 && m+12 <= len(b) && b[m+6] == 1 && b[m+7] == 4 {
+				id, _ := u32(b, m-12)
+				onPanel[id] = true
+				continue
+			}
 			x := math.Float32frombits(binary.LittleEndian.Uint32(b[m+6:]))
 			y := math.Float32frombits(binary.LittleEndian.Uint32(b[m+10:]))
 			z := math.Float32frombits(binary.LittleEndian.Uint32(b[m+14:]))
 			ax, ay := math.Abs(float64(x)), math.Abs(float64(y))
 			if x != x || y != y || z != z || ax > 500 || ay > 500 || math.Abs(float64(z)) > 100 || (ax < 0.05 && ay < 0.05) || (ax != 0 && ax < 1e-6) || (ay != 0 && ay < 1e-6) {
 				continue
+			}
+			// where a placed object stands: its first full record (flags C0, then 1 = position, or 3 = position and turn)
+			if fl&0xC0 == 0xC0 && fl&0x18 == 0 && (b[m+5] == 1 || b[m+5] == 3) {
+				id, _ := u32(b, m-12)
+				if _, ok := placed[id]; !ok {
+					// a panel sent without a turn lies flat: a hatch
+					p := Fixture{T: elapsed(fr.num), X: x, Y: y, Z: z, Hatch: b[m+5] == 1}
+					if b[m+5] == 3 && m+38 <= len(b) {
+						var q [4]float64
+						for j := range q {
+							q[j] = float64(math.Float32frombits(binary.LittleEndian.Uint32(b[m+22+4*j:])))
+						}
+						if n := math.Sqrt(q[0]*q[0] + q[1]*q[1] + q[2]*q[2] + q[3]*q[3]); math.Abs(n-1) < 0.02 {
+							qx, qy, qz, qw := q[0], q[1], q[2], q[3]
+							// the panel's own x runs along the wall
+							p.Angle = float32(math.Round(math.Atan2(2*(qx*qy+qz*qw), 1-2*(qy*qy+qz*qz)) * 180 / math.Pi))
+						}
+					}
+					placed[id] = p
+				}
 			}
 			if posRun < 0 {
 				posRun = runOf[fi]
@@ -619,4 +648,23 @@ func (r *Reader) buildTracks() {
 		c.Deaths[k] = float32(v)
 	}
 	r.Clock = &c
+	// reinforcements, in the order they went up
+	r.Reinforced = make([]Fixture, 0, 24)
+	for id := range onPanel {
+		if p, ok := placed[id]; ok {
+			r.Reinforced = append(r.Reinforced, p)
+		}
+	}
+	sort.Slice(r.Reinforced, func(i, j int) bool { return r.Reinforced[i].T < r.Reinforced[j].T })
+}
+
+// Fixture is something put up on the map: a reinforced wall or hatch panel (about 2 m wide), where its base middle is,
+// when it went up (seconds since prep start) and which way the wall runs (degrees in the map's x-y plane).
+type Fixture struct {
+	T     float32 `json:"t"`
+	X     float32 `json:"x"`
+	Y     float32 `json:"y"`
+	Z     float32 `json:"z"`
+	Angle float32 `json:"a"`
+	Hatch bool    `json:"hatch,omitempty"`
 }
