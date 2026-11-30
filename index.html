@@ -1232,7 +1232,7 @@ function drawCharts(){
 }
 const fmtSize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
 // REPLAYS: read in a worker on this device, previewed, then saved. The files themselves never leave the browser.
-const REC_VER='2026-11-30b',REC_TIMEOUT=12e4,TRADE_SECS=5,squash=s=>norm(s).replace(/[^a-z0-9]/g,'');
+const REC_VER='2026-11-30c',REC_TIMEOUT=12e4,TRADE_SECS=5,squash=s=>norm(s).replace(/[^a-z0-9]/g,'');
 const repMap=n=>{n=mapUnk(n);const s=squash(n),p=MAP_POOL.find(m=>squash(m[0])===s);return p?p[0]:String(n||'').replace(/([a-z])([A-Z0-9])/g,'$1 $2')};
 const repOp=n=>{const s=squash(opKey(n)),o=OPS.find(x=>squash(opKey(x[0]))===s);return o?o[0]:String(n||'')};
 const repErr=e=>/schema cache|does not exist|column/i.test(e.message)?'The replay database tables are not set up yet. Paste stage12.sql and stage13.sql into the Supabase SQL Editor and run them.':scErr(e);
@@ -2462,7 +2462,7 @@ const rpGz=async o=>new Response(new Blob([JSON.stringify(o)]).stream().pipeThro
 const rpUngz=async b=>JSON.parse(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text());
 let rpNoBucket=false;const rpHave=new Map(),rpQ=[];let rpBusy=0;
 // the round as the viewer needs it, without the scoreboard numbers
-const rpSlim=r=>({v:1,matchId:r.matchId,roundNumber:r.roundNumber,map:r.map,timestamp:r.timestamp||'',site:r.site||'',winningTeam:r.winningTeam??null,teams:(r.teams||[]).map(t=>({name:t.name,role:t.role})),players:(r.players||[]).map(p=>({username:p.username,teamIndex:p.teamIndex,operator:p.operator,role:p.role})),kills:(r.kills||[]).map(k=>({killer:k.killer,target:k.target,time:k.timeSeconds,headshot:!!k.headshot})),clock:r.clock||null,tracks:r.tracks||[],drones:r.drones||[],reinforced:r.reinforced||[],gadgets:r.gadgets||[]});
+const rpSlim=r=>({v:1,matchId:r.matchId,roundNumber:r.roundNumber,map:r.map,timestamp:r.timestamp||'',site:r.site||'',winningTeam:r.winningTeam??null,teams:(r.teams||[]).map(t=>({name:t.name,role:t.role})),players:(r.players||[]).map(p=>({username:p.username,teamIndex:p.teamIndex,operator:p.operator,role:p.role})),kills:(r.kills||[]).map(k=>({killer:k.killer,target:k.target,time:k.timeSeconds,headshot:!!k.headshot})),clock:r.clock||null,tracks:r.tracks||[],drones:r.drones||[],reinforced:r.reinforced||[],gadgets:r.gadgets||[],holes:r.holes||[]});
 function rpQueue(tid,res){
  if(rpNoBucket||!tid||!res?.matchId||!res.roundNumber||!(res.tracks||[]).length)return;
  rpQ.push([tid,rpSlim(res)]);rpPump();
@@ -2647,6 +2647,14 @@ function rpDraw(cvIn){
   const a=(f.a||0)*Math.PI/180,[x1,y1]=P.p(f.x-Math.cos(a)*0.95,f.y-Math.sin(a)*0.95,ffl),[x2,y2]=P.p(f.x+Math.cos(a)*0.95,f.y+Math.sin(a)*0.95,ffl),w=Math.max(3,Math.min(7,Math.hypot(x2-x1,y2-y1)*0.22));
   if(f.hatch){const [cx,cy]=P.p(f.x,f.y,ffl),h=Math.max(4,Math.hypot(x2-x1,y2-y1)*0.32);g.fillStyle='#3a3a40';g.strokeStyle='#fff';g.lineWidth=1;g.fillRect(cx-h,cy-h,2*h,2*h);g.strokeRect(cx-h,cy-h,2*h,2*h)}
   else{g.lineCap='butt';g.strokeStyle='#fff';g.lineWidth=w+2;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.strokeStyle='#3a3a40';g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+  g.globalAlpha=1}
+ // holes in walls from when they opened: a green burst for a rotate, H for a head hole, F for a foot hole, a dot for the rest
+ // (the ones made in prep are the defenders'; later ones show for both teams)
+ for(const ho of R.holes||[]){if(t<ho.t||(one>=0&&ho.teamIndex>=0&&ho.teamIndex!==one))continue;const hfl=rpFloorOf(ho.z-1),here=P.sheet||hfl===v.floor;if(!here&&!v.others)continue;
+  const [x,y]=P.p(ho.x,ho.y,hfl),h=Math.max(3,sz*0.45);g.globalAlpha=here?1:0.3;
+  if(ho.kind==='rotate'){g.fillStyle='#00b400';g.strokeStyle='#fff';g.lineWidth=1;g.beginPath();for(let i=0;i<16;i++){const a=i*Math.PI/8,rr=i%2?h*0.55:h*1.3;g.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}g.closePath();g.fill();g.stroke()}
+  else if(ho.kind==='head'||ho.kind==='foot'){g.fillStyle='#fff';g.strokeStyle='#111';g.lineWidth=1.5;g.fillRect(x-h,y-h,2*h,2*h);g.strokeRect(x-h,y-h,2*h,2*h);g.fillStyle='#111';g.font='700 '+Math.round(h*1.5)+'px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(ho.kind==='head'?'H':'F',x,y+0.5)}
+  else{g.fillStyle='#111';g.strokeStyle='#fff';g.lineWidth=1;g.beginPath();g.arc(x,y,h*0.55,0,7);g.fill();g.stroke()}
   g.globalAlpha=1}
  // gadgets put down or thrown, from when they came to rest: a box (pink for an operator's own gadget, orange for the rest)
  for(const gd of R.gadgets||[]){if(t<gd.t||(one>=0&&gd.teamIndex!==one))continue;const gfl=rpFloorOf(gd.z+0.3),here=P.sheet||gfl===v.floor;if(!here&&!v.others)continue;

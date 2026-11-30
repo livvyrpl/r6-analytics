@@ -41,6 +41,7 @@ type Result struct {
 	Drones       []dissect.DroneTrack  `json:"drones,omitempty"` // drones, with who most likely threw them
 	Reinforced   []dissect.Fixture     `json:"reinforced,omitempty"` // reinforced wall and hatch panels
 	Gadgets      []dissect.Gadget      `json:"gadgets,omitempty"`    // gadgets put down or thrown, with who most likely did it
+	Holes        []dissect.Hole        `json:"holes,omitempty"`      // holes shot or hit into walls, with when
 }
 
 // Team is one side in the round. Score is the match score after this round,
@@ -140,6 +141,7 @@ func parse(data []byte, warnings *warningCollector) (Result, error) {
 	res.Drones = r.Drones
 	res.Reinforced = r.Reinforced
 	res.Gadgets = r.Gadgets
+	res.Holes = r.Holes
 	if !h.Timestamp.IsZero() {
 		res.Timestamp = h.Timestamp.UTC().Format("2006-01-02T15:04:05Z")
 	}

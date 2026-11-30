@@ -754,6 +754,143 @@ func (r *Reader) buildTracks() {
 		r.Gadgets = append(r.Gadgets, g)
 	}
 	sort.Slice(r.Gadgets, func(i, j int) bool { return r.Gadgets[i].T < r.Gadgets[j].T })
+	r.buildHoles(b, frames[len(frames)-1].end, elapsed, tracks, prepLen)
+}
+
+// buildHoles reads the marks bullets and melee leave on walls (a list after the frames: groups of 82-byte records, each
+// group headed by the frame it happened in) and turns a bunch of marks on one wall panel into a hole: when it opened
+// (the 4th mark), where, how high above the floor, and which way the wall runs.
+func (r *Reader) buildHoles(b []byte, from int, elapsed func(uint32) float32, tracks []PlayerTrack, prepLen float64) {
+	ones := []byte{0, 0, 0x80, 0x3f, 0, 0, 0x80, 0x3f, 0, 0, 0x80, 0x3f, 0, 0, 0x80, 0x3f}
+	type mark struct {
+		t, x, y, z, nx, ny float32
+		panel             uint32
+	}
+	marks := []mark{}
+	var seq uint32
+	for i := from; i < len(b); {
+		k := bytes.Index(b[i:], ones)
+		if k < 0 {
+			break
+		}
+		p := i + k
+		i = p + 16
+		q := p - 16
+		if q < 16 || p+40 > len(b) {
+			continue
+		}
+		if cnt := binary.LittleEndian.Uint32(b[q-4:]); binary.LittleEndian.Uint32(b[q-8:]) == 0 && cnt >= 1 && cnt < 200 && binary.LittleEndian.Uint32(b[q-12:]) == cnt*82+8 {
+			seq = binary.LittleEndian.Uint32(b[q-16:])
+		}
+		if seq == 0 || binary.LittleEndian.Uint32(b[q+4:]) == 0 {
+			continue // a mark on a player or gadget, not on the map
+		}
+		f := func(o int) float32 { return math.Float32frombits(binary.LittleEndian.Uint32(b[p+o:])) }
+		x, y, z, nx, ny, nz := f(16), f(20), f(24), f(28), f(32), f(36)
+		if x != x || y != y || z != z || math.Abs(float64(x)) > 500 || math.Abs(float64(y)) > 500 || math.Abs(float64(nz)) > 0.5 {
+			continue // floors and ceilings are not walls
+		}
+		marks = append(marks, mark{elapsed(seq), x, y, z, nx, ny, binary.LittleEndian.Uint32(b[q:])})
+	}
+	sort.SliceStable(marks, func(i, j int) bool { return marks[i].t < marks[j].t })
+	type hole struct {
+		ms    []mark
+		panel uint32
+	}
+	hs := []*hole{}
+	for _, m := range marks {
+		var in *hole
+		for _, h := range hs {
+			if h.panel != m.panel {
+				continue
+			}
+			var cx, cy, cz float32
+			for _, o := range h.ms {
+				cx, cy, cz = cx+o.x, cy+o.y, cz+o.z
+			}
+			n := float32(len(h.ms))
+			if math.Hypot(float64(cx/n-m.x), float64(cy/n-m.y)) < 1.5 && math.Abs(float64(cz/n-m.z)) < 1.5 {
+				in = h
+				break
+			}
+		}
+		if in == nil {
+			in = &hole{panel: m.panel}
+			hs = append(hs, in)
+		}
+		in.ms = append(in.ms, m)
+	}
+	r.Holes = make([]Hole, 0, len(hs))
+	for _, h := range hs {
+		if len(h.ms) < 4 {
+			continue
+		}
+		var cx, cy, cz, nx, ny float32
+		x0, x1, y0, y1, z0, z1 := float32(1e9), float32(-1e9), float32(1e9), float32(-1e9), float32(1e9), float32(-1e9)
+		for _, o := range h.ms {
+			cx, cy, cz, nx, ny = cx+o.x, cy+o.y, cz+o.z, nx+o.nx, ny+o.ny
+			x0, x1 = min(x0, o.x), max(x1, o.x)
+			y0, y1 = min(y0, o.y), max(y1, o.y)
+			z0, z1 = min(z0, o.z), max(z1, o.z)
+		}
+		n := float32(len(h.ms))
+		cx, cy, cz = cx/n, cy/n, cz/n
+		// the floor under it: the usual height of players standing within 4 m (and not above it)
+		zs := []float64{}
+		for _, tr := range tracks {
+			for j := 0; j < len(tr.Points); j += 5 {
+				q := tr.Points[j]
+				if math.Hypot(float64(q.X-cx), float64(q.Y-cy)) < 4 && q.Z <= cz+0.3 && q.Z > cz-3 {
+					zs = append(zs, float64(q.Z))
+				}
+			}
+		}
+		hgt := float32(math.NaN())
+		if len(zs) >= 5 {
+			sort.Float64s(zs)
+			hgt = cz - float32(zs[len(zs)/2])
+		}
+		w := float32(math.Hypot(float64(x1-x0), float64(y1-y0)))
+		kind := "hole"
+		switch {
+		case z1-z0 >= 1.0 && w >= 0.8:
+			kind = "rotate"
+		case hgt == hgt && hgt >= 1.1:
+			kind = "head"
+		case hgt == hgt && hgt <= 0.6:
+			kind = "foot"
+		}
+		ho := Hole{T: h.ms[3].t, X: cx, Y: cy, Z: cz, W: max(w, 0.3), Kind: kind, N: len(h.ms), TeamIndex: -1}
+		if hgt == hgt {
+			ho.H = float32(math.Round(float64(hgt)*10) / 10)
+		}
+		ho.Angle = float32(math.Round(math.Atan2(float64(ny), float64(nx))*180/math.Pi + 90))
+		// made during prep: the defenders'
+		if prepLen > 0 && float64(ho.T) < prepLen {
+			for ti, team := range r.Header.Teams {
+				if team.Role == Defense {
+					ho.TeamIndex = ti
+				}
+			}
+		}
+		r.Holes = append(r.Holes, ho)
+	}
+	sort.Slice(r.Holes, func(i, j int) bool { return r.Holes[i].T < r.Holes[j].T })
+}
+
+// Hole is an opening shot or hit into a wall: when it opened (seconds since prep start), its middle, its height above
+// the floor, how wide it is, which way the wall runs, and head / foot / rotate / hole by its height and size.
+type Hole struct {
+	T         float32 `json:"t"`
+	X         float32 `json:"x"`
+	Y         float32 `json:"y"`
+	Z         float32 `json:"z"`
+	H         float32 `json:"h,omitempty"`
+	W         float32 `json:"w"`
+	Angle     float32 `json:"a"`
+	Kind      string  `json:"kind"`
+	N         int     `json:"n"`
+	TeamIndex int     `json:"teamIndex"`
 }
 
 var createMarker = []byte{0x61, 0x73, 0x85, 0xFE}

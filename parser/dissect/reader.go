@@ -59,6 +59,7 @@ type Reader struct {
 	Drones                   []DroneTrack        `json:"drones,omitempty"`
 	Reinforced               []Fixture           `json:"reinforced,omitempty"`
 	Gadgets                  []Gadget            `json:"gadgets,omitempty"`
+	Holes                    []Hole              `json:"holes,omitempty"`
 	LocationEvents           []LocationEvent     `json:"locationEvents,omitempty"`
 	Scoreboard               Scoreboard
 	SkippedRecords           int  `json:"-"`
