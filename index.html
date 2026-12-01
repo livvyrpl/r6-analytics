@@ -338,7 +338,7 @@ function navPlace(){
  if(view==='player'&&pl)p.s={page:pl.page,uid:pl.uid,fromRoster:!!pl.fromRoster};
  if(view==='scrims'&&scr)p.s={st:scr.st,id:scr.id,tab:scr.tab||'over',sort:scr.sort||'',dr:scr.dr||null};
  if(view==='strats'&&stra)p.s={st:stra.st,id:stra.id};
- if(view==='prep'&&prep)p.s={kind:prep.kind,team:prep.team,map:prep.map,side:prep.side,site:prep.site||'',round:prep.round||'',strat:prep.strat||'',rep:prep.rep||''};
+ if(view==='prep'&&prep)p.s={kind:prep.kind,mode:prep.mode||'',pvw:prep.pv?.who??null,team:prep.team,map:prep.map,side:prep.side,site:prep.site||'',round:prep.round||'',strat:prep.strat||'',rep:prep.rep||''};
  if(view==='schedule'&&sch)p.s={st:sch.st,forUser:sch.forUser,fromHub:!!sch.fromHub};
  return p;
 }
@@ -362,7 +362,7 @@ async function navGo(p){
  if(p.view==='analyst'){await openAnalyst(s.page||'over');if(an){an.opp=s.opp||null;render()}return}
  if(p.view==='player'){if(!pl||pl.tid!==cur?.id)pl={tid:cur.id,uid:s.uid,names:{},players:[]};else pl.uid=s.uid;view='player';await openPlayer(s.page||'over');pl.fromRoster=s.fromRoster;render();return}
  if(p.view==='scrims'){await A.scrims();if(scr){scr.tab=s.tab||'over';scr.sort=s.sort||'';scr.dr=s.dr||null}if(s.st==='detail'&&s.id)await A.sopen({id:s.id});else render();return}
- if(p.view==='prep'){await openPrep(s.kind||'drone');if(prep){Object.assign(prep,{team:s.team||'',map:s.map||'',side:s.side||(s.kind==='drone'?'attack':''),site:s.site||'',round:s.round||null,strat:s.strat||null,rep:s.rep||'',rd:null});render()}return}
+ if(p.view==='prep'){await openPrep(s.kind||'drone');if(prep){Object.assign(prep,{mode:s.mode||(s.team?'team':''),...(s.pvw!=null?{pv:{who:s.pvw,win:'auto'}}:{}),team:s.team||'',map:s.map||'',side:s.side||(s.kind==='drone'?'attack':''),site:s.site||'',round:s.round||null,strat:s.strat||null,rep:s.rep||'',rd:null});render()}return}
  if(p.view==='strats'){await openStrats();if(s.st==='view'&&s.id)A.stview({id:s.id});return}
  if(p.view==='schedule')return openSch(s.forUser||'',s.fromHub);
  if(p.view==='roster')return openRoster();
