@@ -750,7 +750,8 @@ const addD=(s,n)=>{const d=new Date(s+'T00:00');d.setDate(d.getDate()+n);return 
 const weekStart=s=>addD(s,-new Date(s+'T00:00').getDay()),dLabel=(s,o)=>new Date(s+'T00:00').toLocaleDateString(undefined,o),plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const KCOL={scrim:'#e0569f',gameday:'#3f9ae8',off_day:'#bd8b14',other:'#9a7bea',goal:'#2ba58a'},KINDL={...KIND,goal:'Goal deadline'};
 const goalEvent=g=>({id:'goal-'+g.id,kind:'goal',title:g.title,entry_date:g.deadline,entry_time:null,notes:'',opponent:null,maps:[],user_id:me.id});
-const schShown=()=>[...(sch.list||[]),...(sch.goals||[])].filter(e=>!sch.forUser||!e.user_id||e.user_id===sch.forUser);
+const schWho=e=>e.user_id||(e.roster_id?'r:'+e.roster_id:null);
+const schShown=()=>[...(sch.list||[]),...(sch.goals||[])].filter(e=>!sch.forUser||!schWho(e)||schWho(e)===sch.forUser);
 const normHex=s=>{const h=String(s).trim().replace(/^#/,'').toLowerCase();return /^[0-9a-f]{6}$/.test(h)?'#'+h:/^[0-9a-f]{3}$/.test(h)?'#'+[...h].map(c=>c+c).join(''):null};
 const fmtT=t=>new Date('2000-01-01T'+t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
 const myTz=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||'your time zone';
@@ -762,7 +763,7 @@ function scheduleV(){
  return sch.st==='form'&&(canEditSch()||canOwnOff())?schForm():schList();
 }
 function schRow(e){
- const who=e.kind==='goal'?'Only visible to you':e.user_id?sch.names[e.user_id]||'Former member':'Whole team',time=schTime(e);
+ const who=e.kind==='goal'?'Only visible to you':schWho(e)?sch.names[schWho(e)]||'Former member':'Whole team',time=schTime(e);
  const meta=[time,who,e.opponent?'vs '+e.opponent:'',e.maps.join(', ')].filter(Boolean).join(' · ');
  return `<div class="tr"><div class="row wrap"><span class="badge">${KINDL[e.kind]}</span><b style="flex:1 1 180px;min-width:0;overflow-wrap:anywhere">${esc(e.title)}</b>${e.kind==='goal'?'<button class="no" style="height:32px" data-a="pmine">Open journal</button>':''}${canDelEntry(e)?`<span class="row" style="gap:8px">${canEditSch()?`<button class="no" style="height:32px" data-a="schedit" data-id="${e.id}">Edit</button>`:''}<button class="no" style="height:32px" data-a="schdel" data-id="${e.id}">Delete</button></span>`:''}</div><div class="mu" style="overflow-wrap:anywhere">${esc(meta)}</div>${e.notes?`<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(e.notes)}</div>`:''}</div>`;
 }
@@ -798,12 +799,12 @@ function schList(){
 }
 function schForm(){
  const e=sch.id?(sch.list||[]).find(x=>x.id===sch.id):null,ed=canEditSch(),kind=e?.kind||(ed?'scrim':'off_day'),game=kind==='scrim'||kind==='gameday';
- const ppl=[...sch.members];if(e?.user_id&&!ppl.some(p=>p.id===e.user_id))ppl.push({id:e.user_id,name:sch.names[e.user_id]||'Former member'});
+ const ppl=[...sch.members,...(sch.rosterOnly||[])];if(e&&schWho(e)&&!ppl.some(p=>p.id===schWho(e)))ppl.push({id:schWho(e),name:sch.names[schWho(e)]||'Former member'});
  const half='flex:1;min-width:200px',loc=e?schLocal(e):{d:sch.anchor,t:''};
  return `<div class="row wrap" style="margin-bottom:20px"><h1 class="serif" style="font-size:24px">${e?'Edit entry':ed?'Add to schedule':'Add off day'}</h1></div>
  <form class="cd" data-s="sched" data-dirty${e?' data-auto="sched"':''} style="max-width:720px">
  ${ed?`<div class="row wrap" style="gap:12px;align-items:flex-start"><div style="${half}"><label for="shk">Type</label><select id="shk" class="fi" data-c="shk">${Object.keys(KIND).map(k=>`<option value="${k}"${k===kind?' selected':''}>${KIND[k]}</option>`).join('')}</select></div>
- <div style="${half}"><label for="shw">Who it is for</label><select id="shw" class="fi"><option value="">Whole team</option>${ppl.map(p=>`<option value="${p.id}"${p.id===e?.user_id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></div></div>`:''}
+ <div style="${half}"><label for="shw">Who it is for</label><select id="shw" class="fi"><option value="">Whole team</option>${ppl.map(p=>`<option value="${p.id}"${e&&p.id===schWho(e)?' selected':''}>${esc(p.name)}${p.noacc?' (no account)':''}</option>`).join('')}</select></div></div>`:''}
  <div><label for="sht">Title</label><input id="sht" class="fi" required maxlength="120" value="${esc(e?.title||'')}" placeholder="${ed?'e.g. Week 3 match':'e.g. Family trip'}"></div>
  <div class="row wrap" style="gap:12px;align-items:flex-start"><div style="${half}"><label for="shd">Date</label><input id="shd" class="fi" type="date" required value="${esc(loc.d)}"></div><div style="${half}"><label for="shi">Time in ${esc(myTz())} (optional)</label><input id="shi" class="fi" type="time" value="${esc(loc.t)}"></div></div>
  ${ed?`<div id="shgame" class="row wrap" style="gap:12px;align-items:flex-start"${game?'':' hidden'}><div style="${half}"><label for="sho">Opponent</label><input id="sho" class="fi" maxlength="120" value="${esc(e?.opponent||'')}"></div><div style="${half}"><span class="lb">Maps</span>${mapPick(e?.maps||[])}</div></div>`:''}
@@ -818,8 +819,11 @@ async function fetchSch(){
  const p=ids.length?await sb.from('profiles').select('id,email,display_name').in('id',ids):{data:[]};
  if(sch?.tid!==tid)return;
  sch.names=Object.fromEntries((p.data||[]).map(x=>[x.id,x.display_name||'Team member']));
+ const ro=await sb.from('team_roster').select('id,name,linked_user_id').eq('team_id',tid);if(sch?.tid!==tid)return;sch.roster=ro.data||[];
+ sch.roster.forEach(x=>{if(x.linked_user_id)sch.names[x.linked_user_id]=x.name;sch.names['r:'+x.id]=x.name});
  sch.members=mids.filter(i=>sch.names[i]).map(i=>({id:i,name:sch.names[i]})).sort((a,b)=>a.name.localeCompare(b.name));
- sch.players=sch.members.filter(p=>allMem.some(m=>m.team_id===tid&&m.user_id===p.id&&plR(m.roles)));
+ sch.rosterOnly=sch.roster.filter(x=>!x.linked_user_id).map(x=>({id:'r:'+x.id,name:x.name,noacc:true})).sort((a,b)=>a.name.localeCompare(b.name));
+ sch.players=[...sch.members.filter(p=>allMem.some(m=>m.team_id===tid&&m.user_id===p.id&&plR(m.roles))),...sch.rosterOnly];
  const mg=isPl()?await sb.from('journal_goals').select('id,title,deadline,status').eq('team_id',tid).eq('user_id',me.id):{data:[]};
  if(sch?.tid!==tid)return;
  sch.goals=(mg.data||[]).filter(g=>g.deadline&&g.status!=='done').map(goalEvent);
@@ -827,6 +831,7 @@ async function fetchSch(){
 }
 async function saveSch(form,qt){
  const btn=form.querySelector('.go'),ed=canEditSch(),kind=ed?$('#shk').value:'off_day',game=kind==='scrim'||kind==='gameday',row={kind,title:$('#sht').value.trim(),entry_date:$('#shd').value,entry_time:null,starts_at:null,notes:$('#shn').value,opponent:game?$('#sho').value.trim()||null:null,maps:game?readPick():[],user_id:ed?$('#shw').value||null:me.id};
+ {const v=row.user_id||'';if(v.startsWith('r:')){row.user_id=null;row.roster_id=v.slice(2)}else{const rr=(sch.roster||[]).find(x=>x.linked_user_id&&x.linked_user_id===v);if(rr)row.roster_id=rr.id;else if(sch.roster)row.roster_id=null}}
  if(!row.title||!row.entry_date)return say(qt,'Enter a title and a date');
  if($('#shi').value){row.starts_at=new Date(row.entry_date+'T'+$('#shi').value).toISOString();
   const was=sch.id&&sch.list.find(x=>x.id===sch.id);if(was?.starts_at&&new Date(was.starts_at).getTime()===new Date(row.starts_at).getTime())row.entry_date=was.entry_date}
@@ -838,6 +843,7 @@ async function saveSch(form,qt){
  sdirty=false;sch.st='list';sch.id=null;sch.anchor=schLocal(row).d;await fetchSch();render();toast('Schedule saved');
 }
 const canPick=()=>canEditSch(),canViewPl=()=>canPick()||hasR(['captain']),isPl=()=>plR(mem[cur?.id]),ownP=()=>pl?.uid===me.id&&isPl();
+const plRid=v=>String(v||'').startsWith('r:')?String(v).slice(2):'',plUid=v=>plRid(v)?null:(v||null);
 const STAT={not_started:'Not started',in_progress:'In progress',done:'Done'};
 const pErr=e=>/schema cache|does not exist/i.test(e.message)?'The player database tables are not set up yet. Paste stage3.sql into the Supabase SQL Editor and run it.':e.code==='PGRST116'||/row-level security/i.test(e.message)?'You do not have permission to make that change.':e.message;
 const daysTo=d=>Math.round((new Date(d+'T00:00')-new Date(today()+'T00:00'))/864e5);
@@ -852,6 +858,7 @@ async function openPlayer(page){
  if(view==='dash'&&pl)pl.fromRoster=false;
  view='player';
  if(!pl||pl.tid!==cur.id)pl={tid:cur.id,uid:isPl()?me.id:(allMem.find(m=>m.team_id===cur.id&&plR(m.roles))?.user_id||''),names:{},players:[]};
+ if(!pl.uid&&canViewPl()){const ro=await sb.from('team_roster').select('id,name,linked_user_id').eq('team_id',cur.id);const f=(ro.data||[]).sort((a,b)=>a.name.localeCompare(b.name))[0];if(f)pl.uid=f.linked_user_id||'r:'+f.id}
  if(!canViewPl()&&isPl())pl.uid=me.id;
  Object.assign(pl,{page,goals:null,notes:[],events:[],stats:[],err:'',form:null,noteFor:null});
  render();
@@ -860,40 +867,44 @@ async function openPlayer(page){
  if(view==='player')render();
 }
 async function loadPlayer(){
- const s=pl,uid=s.uid,tid=s.tid,ids=[...new Set([...allMem.filter(m=>m.team_id===tid&&plR(m.roles)).map(m=>m.user_id),...(uid?[uid]:[])])];
+ const s=pl,key=s.uid,rid0=plRid(key),uid=plUid(key),tid=s.tid,ids=[...new Set([...allMem.filter(m=>m.team_id===tid&&plR(m.roles)).map(m=>m.user_id),...(uid?[uid]:[])])];
  let none={data:[]},[p,g,n,e,r,sn,lk,vn]=await Promise.all([
   ids.length?sb.from('profiles').select('id,email,display_name').in('id',ids):none,
-  uid?sb.from('journal_goals').select('*').eq('team_id',tid).eq('user_id',uid):none,
+  uid?sb.from('journal_goals').select('*').eq('team_id',tid).eq('user_id',uid):rid0?sb.from('journal_goals').select('*').eq('team_id',tid).eq('roster_id',rid0):none,
   uid?sb.from('journal_notes').select('*').eq('team_id',tid).eq('user_id',uid):none,
   sb.from('schedule_entries').select('*').eq('team_id',tid),
   uid?statRows(tid,[uid]):none,
-  uid&&(canViewPl()||uid===me.id)?sb.from('scrim_player_notes').select('*').eq('team_id',tid).eq('user_id',uid):none,
-  uid?sb.from('team_roster').select('id,name,linked_user_id').eq('team_id',tid):none,
-  uid?sb.from('scrim_vod_notes').select('*').eq('team_id',tid):none]);
+  uid&&(canViewPl()||uid===me.id)?sb.from('scrim_player_notes').select('*').eq('team_id',tid).eq('user_id',uid):rid0&&canViewPl()?sb.from('scrim_player_notes').select('*').eq('team_id',tid).eq('roster_id',rid0):none,
+  sb.from('team_roster').select('id,name,linked_user_id').eq('team_id',tid),
+  key?sb.from('scrim_vod_notes').select('*').eq('team_id',tid):none]);
+ const rmine=rid0||(lk.data||[]).find(x=>x.linked_user_id===uid)?.id||'';
+ if(rid0&&!r.error){const rn=(lk.data||[]).find(x=>x.id===rid0)?.name;if(rn){const q2=await allRows(()=>sb.from('player_round_stats').select('*').eq('owner_team_id',tid).eq('player_key',rn.trim().toLowerCase()).order('id'));if(!q2.error)r={data:tdrRows(tid,q2.data,'match_date').map(x=>({...x,died:x.deaths>0}))}}}
  const sc=(sn.data||[]).length?await sb.from('scrims').select('id,opponent,scrim_date').in('id',sn.data.map(x=>x.scrim_id)):none;
  const by=[...new Set((g.data||[]).map(x=>x.assigned_by).filter(Boolean))],bp=by.length?await sb.from('profiles').select('id,display_name').in('id',by):none;
- if(pl!==s||s.uid!==uid)return;
+ if(pl!==s||s.uid!==key)return;
  e=tdrQ(tid,e,'entry_date');if(teamDR(tid)&&sc.data){const ok=new Set(tdrRows(tid,sc.data,'scrim_date').map(x=>x.id));sn={...sn,data:(sn.data||[]).filter(x=>ok.has(x.scrim_id))}}vn=tdrQ(tid,vn,'scrim_date');
  s.byNames=Object.fromEntries((bp.data||[]).map(x=>[x.id,x.display_name]));
- s.names=Object.fromEntries((p.data||[]).map(x=>[x.id,x.display_name||'Team member']));
- s.players=ids.filter(i=>allMem.some(m=>m.team_id===tid&&m.user_id===i&&plR(m.roles))).map(i=>({id:i,name:s.names[i]||'Player'})).sort((a,b)=>a.name.localeCompare(b.name));
+ s.names=Object.fromEntries((p.data||[]).map(x=>[x.id,x.display_name||'Team member']));s.rid=rmine;
+ {const ro=lk.data||[];ro.forEach(x=>{if(x.linked_user_id)s.names[x.linked_user_id]=x.name;s.names['r:'+x.id]=x.name});
+  const list=ro.map(x=>({id:x.linked_user_id||'r:'+x.id,name:x.name,acc:!!x.linked_user_id}));ids.filter(i=>allMem.some(m=>m.team_id===tid&&m.user_id===i&&plR(m.roles))&&!ro.some(x=>x.linked_user_id===i)).forEach(i=>list.push({id:i,name:s.names[i]||'Player',acc:true}));
+  s.players=list.sort((a,b)=>a.name.localeCompare(b.name))}
  const bad=[g,n,r,e,sn,sc].find(x=>x.error);
  s.snotes=(sn.data||[]).map(x=>({...((sc.data||[]).find(c=>c.id===x.scrim_id)||{opponent:'Unknown',scrim_date:'2000-01-01'}),...x,nid:x.id||null})).sort((a,b)=>b.scrim_date.localeCompare(a.scrim_date));
- {const mine=(lk.data||[]).filter(x=>x.linked_user_id===uid).map(x=>x.id);s.vnotes=(vn.data||[]).filter(x=>(x.roster_ids||[]).some(id=>mine.includes(id))).sort((a,b)=>String(b.scrim_date||'').localeCompare(String(a.scrim_date||''))||a.at_seconds-b.at_seconds)}
- s.err=bad?pErr(bad.error):'';s.goals=g.data||[];s.notes=n.data||[];s.events=e.data||[];s.linked=(lk.data||[]).filter(x=>x.linked_user_id===uid).map(x=>x.name);{const nk=new Set(s.linked.map(norm));s.stats=(r.data||[]).filter(x=>x.user_id===uid||nk.has(norm(x.player_username)))}
+ {const mine=rmine?[rmine]:[];s.vnotes=(vn.data||[]).filter(x=>(x.roster_ids||[]).some(id=>mine.includes(id))).sort((a,b)=>String(b.scrim_date||'').localeCompare(String(a.scrim_date||''))||a.at_seconds-b.at_seconds)}
+ s.err=bad?pErr(bad.error):'';s.goals=g.data||[];s.notes=n.data||[];s.events=e.data||[];s.linked=(lk.data||[]).filter(x=>(uid&&x.linked_user_id===uid)||x.id===rid0).map(x=>x.name);{const nk=new Set(s.linked.map(norm));s.stats=(r.data||[]).filter(x=>(uid&&x.user_id===uid)||nk.has(norm(x.player_username)))}
 }
 function playerV(){
  if(!cur||!pl||pl.tid!==cur.id)return `<div class="cd"><p>Open the Player Deck from a team's dashboard.</p><div>${backDash}</div></div>`;
  if(!canViewPl()&&!isPl())return `<div class="cd"><p>The Player Deck is for this team's players.</p><div>${backDash}</div></div>`;
  const own=ownP(),nm=pl.names[pl.uid]||'Player',T={over:'Overview',journal:'Journal',stats:own?'My Stats':'Stats',notes:'Scrim notes'}[pl.page];
- const pick=canViewPl()?`<div style="flex:1 1 170px;max-width:260px"><select class="fi" style="height:34px;padding:0 10px" data-c="plfor" aria-label="Choose a player">${pl.players.map(p=>`<option value="${p.id}"${p.id===pl.uid?' selected':''}>${esc(p.name)}${p.id===me.id?' (you)':''}</option>`).join('')}</select></div>`:'';
+ const pick=canViewPl()?`<div style="flex:1 1 170px;max-width:260px"><select class="fi" style="height:34px;padding:0 10px" data-c="plfor" aria-label="Choose a player">${pl.players.map(p=>`<option value="${p.id}"${p.id===pl.uid?' selected':''}>${esc(p.name)}${p.id===me.id?' (you)':p.acc?'':' (no account)'}</option>`).join('')}</select></div>`:'';
  const tabs=`<div class="row wrap" style="gap:8px" role="group" aria-label="Player pages">${[['pover','Overview','over'],['pmysch',own?'My Schedule':'Schedule',''],['pjournal','Journal','journal'],['pstats',own?'My Stats':'Stats','stats'],...(canViewPl()||own?[['pnotes',own&&pl.snotes?.some(n=>n.notes.trim()&&!n.seen_at)?`Scrim notes · ${pl.snotes.filter(n=>n.notes.trim()&&!n.seen_at).length} new`:'Scrim notes','notes']]:[])].map(x=>`<button class="ch" data-a="${x[0]}" aria-pressed="${x[2]===pl.page}">${x[1]}</button>`).join('')}</div>`;
  const head=`<div class="row wrap" style="margin-bottom:16px">${tile(cur,48)}<div style="flex:1 1 200px;min-width:0"><h1 class="serif" style="font-size:24px">${T}</h1><p class="mu" style="overflow-wrap:anywhere">${own?esc(cur.name):`Viewing ${esc(nm)}${pl.page==='over'?'':pl.page==='journal'&&canPick()?'. You can add goals for this player here.':'. Read only.'}`}</p></div>${pl.fromRoster?'<button class="no" data-a="phub">Back to Player Hub</button>':backDash}</div><div class="row wrap" style="margin-bottom:20px;justify-content:space-between">${tabs}${pick}</div>`;
- const body=!pl.uid?'<div class="cd"><p class="mu">This team has no one with the Player role yet.</p></div>':!pl.goals?'<p class="mu">Loading…</p>':pl.err?`<div class="cd"><p>${esc(pl.err)}</p></div>`:pl.page==='journal'?journalB(own):pl.page==='stats'?statsB():pl.page==='notes'?notesB():overB();
+ const body=!pl.uid?'<div class="cd"><p class="mu">No players yet. Add your players\' names to the roster in Team Settings.</p></div>':!pl.goals?'<p class="mu">Loading…</p>':pl.err?`<div class="cd"><p>${esc(pl.err)}</p></div>`:pl.page==='journal'?journalB(own):pl.page==='stats'?statsB():pl.page==='notes'?notesB():overB();
  return head+body;
 }
 function overB(){
- const t=today(),end=addD(t,6),ev=[...pl.events,...(ownP()?pl.goals.filter(g=>g.deadline&&g.status!=='done').map(goalEvent):[])].filter(e=>{const d=schLocal(e).d;return d>=t&&d<=end&&(!e.user_id||e.user_id===pl.uid)}).sort((a,b)=>schKey(a).localeCompare(schKey(b)));
+ const t=today(),end=addD(t,6),ev=[...pl.events,...(ownP()?pl.goals.filter(g=>g.deadline&&g.status!=='done').map(goalEvent):[])].filter(e=>{const d=schLocal(e).d;return d>=t&&d<=end&&((!e.user_id&&!e.roster_id)||e.user_id===pl.uid||(pl.rid&&e.roster_id===pl.rid))}).sort((a,b)=>schKey(a).localeCompare(schKey(b)));
  const act=pl.goals.filter(g=>g.status!=='done').sort(goalSort);
  return `<div class="ov"><div class="cd" style="gap:8px"><h2 style="font-size:15px;font-weight:600">Next 7 days</h2>${ev.length?ev.map(e=>upRow(e,'pmysch')).join(''):'<p class="mu">Nothing scheduled in the next 7 days.</p>'}</div>
  <div class="cd" style="gap:8px"><h2 style="font-size:15px;font-weight:600">Active goals</h2>${act.length?act.map(g=>`<button class="u" data-a="pjournal" style="padding:10px;justify-content:space-between;flex-wrap:wrap"><span style="min-width:0;flex:1 1 150px"><b style="display:block;font-weight:600;overflow-wrap:anywhere">${esc(g.title)}</b><span class="mu" style="font-size:12.5px">${STAT[g.status]}</span></span>${dueHtml(g)}</button>`).join(''):'<p class="mu">No active goals.</p>'}</div></div>
@@ -938,7 +949,7 @@ async function saveGoal(form,qt){
  const btn=form.querySelector('.go'),row={title:$('#gt').value.trim(),description:$('#gd').value,deadline:$('#gl').value||null,status:$('#gs').value};
  if(!row.title)return say(qt,'Enter a title');
  btn.disabled=true;
- const r=pl.form==='new'?await sb.from('journal_goals').insert({...row,team_id:pl.tid,user_id:pl.uid}).select().single():await sb.from('journal_goals').update(row).eq('id',pl.form).select().single();
+ const r=pl.form==='new'?await sb.from('journal_goals').insert({...row,team_id:pl.tid,user_id:plUid(pl.uid),...(pl.rid?{roster_id:pl.rid}:{})}).select().single():await sb.from('journal_goals').update(row).eq('id',pl.form).select().single();
  btn.disabled=false;
  if(r.error)return say(qt,pErr(r.error));
  if(qt){const gl=(pl.goals||[]).find(x=>x.id===r.data.id);if(gl)Object.assign(gl,r.data);return{}}
@@ -5092,17 +5103,17 @@ function teamSetV(){
  <section class="cd" id="rosc" style="max-width:720px;margin-top:16px">${rostInner()}</section>`;
 }
 function rostInner(){
- const head='<div><h2 style="font-size:17px;font-weight:600">Roster</h2><p class="mu">In-game names, used when replays are parsed. These are separate from player accounts. Link a name to a player\'s account so they can see their stats.</p></div>';
+ const head='<div><h2 style="font-size:17px;font-weight:600">Roster</h2><p class="mu">Your players by in-game name. Goals, off days and scrim notes go to these names, so players don\'t need an account. To let a player sign in and see their own page, type their email next to their name and press Give access: an account with that email is linked straight away, otherwise they get an invite and are linked when they sign up. Emails are never shown on the site.</p></div>';
  if(!rost||rost.tid!==cur?.id||!rost.list)return head+'<p class="mu">Loading roster…</p>';
  if(rost.err)return head+`<p>${esc(rost.err)}</p>`;
  const opts=v=>`<option value="">Not linked</option>${rost.players.map(p=>`<option value="${p.id}"${p.id===v?' selected':''}>${esc(p.name)}</option>`).join('')}${v&&!rost.players.some(p=>p.id===v)?`<option value="${esc(v)}" selected>Former player</option>`:''}`;
- return head+`${rost.list.length?rost.list.map(r=>`<div class="row wrap" style="gap:8px;padding:8px 0;border-top:1px solid var(--bd)"><b style="flex:1 1 140px;min-width:0;font-weight:600;overflow-wrap:anywhere">${esc(r.name)}</b><select class="fi" style="flex:1 1 170px;width:auto;height:36px;padding:0 10px" data-c="rlink" data-id="${r.id}" aria-label="Player account for ${esc(r.name)}">${opts(r.linked_user_id)}</select><button type="button" class="no" style="height:36px" data-a="rosdel" data-id="${r.id}" aria-label="Remove ${esc(r.name)}">Remove</button></div>`).join(''):'<p class="mu">No names on the roster yet.</p>'}
+ return head+`${rost.list.length?rost.list.map(r=>`<div class="row wrap" style="gap:8px;padding:8px 0;border-top:1px solid var(--bd)"><b style="flex:1 1 140px;min-width:0;font-weight:600;overflow-wrap:anywhere">${esc(r.name)}</b><select class="fi" style="flex:1 1 170px;width:auto;height:36px;padding:0 10px" data-c="rlink" data-id="${r.id}" aria-label="Player account for ${esc(r.name)}">${opts(r.linked_user_id)}</select><button type="button" class="no" style="height:36px" data-a="rosdel" data-id="${r.id}" aria-label="Remove ${esc(r.name)}">Remove</button><div class="row" style="gap:6px;flex:1 1 100%;align-items:center"><span class="mu" style="font-size:12.5px;flex:none">${r.linked_user_id?'✓ Has access':(rost.invited||[]).includes(r.id)?'Invite sent':'No access yet'}</span><input class="fi" style="flex:1;min-width:0;height:34px" type="email" id="rem-${r.id}" placeholder="${r.linked_user_id?'Email to change who has access':'Email to give access'}" aria-label="Email for ${esc(r.name)}" autocomplete="off"><button type="button" class="no" style="height:34px;flex:none" data-a="rosacc" data-id="${r.id}">Give access</button></div></div>`).join(''):'<p class="mu">No names on the roster yet.</p>'}
  <form data-s="rost" class="row" style="gap:8px"><input id="rosn" class="fi" style="flex:1;min-width:0" maxlength="60" aria-label="In-game name" placeholder="In-game name"><button class="go" style="flex:none">Add</button></form>`;
 }
 async function openTset(){
  view='tset';rost={tid:cur.id,list:null,players:[],err:''};render();
  if(!canEditSch())return;
- const s=rost,tid=s.tid,ids=[...new Set(allMem.filter(m=>m.team_id===tid&&plR(m.roles)).map(m=>m.user_id))],[r,p]=await Promise.all([sb.from('team_roster').select('*').eq('team_id',tid),ids.length?sb.from('profiles').select('id,email,display_name').in('id',ids):{data:[]}]);
+ const s=rost,tid=s.tid,ids=[...new Set(allMem.filter(m=>m.team_id===tid&&plR(m.roles)).map(m=>m.user_id))],[r,p,iv]=await Promise.all([sb.from('team_roster').select('*').eq('team_id',tid),ids.length?sb.from('profiles').select('id,email,display_name').in('id',ids):{data:[]},sb.rpc('roster_invited',{p_team:tid})]);s.invited=iv?.error?[]:(iv?.data||[]);
  if(rost!==s)return;
  s.err=r.error?(/schema cache|does not exist/i.test(r.error.message)?'The roster table is not set up yet. Paste stage9.sql into the Supabase SQL Editor and run it.':r.error.message):'';
  s.list=(r.data||[]).sort((a,b)=>a.name.localeCompare(b.name));
@@ -6783,7 +6794,7 @@ const A={
  phub:()=>openRoster(),
  tset:()=>openTset(),tsvclr:()=>{const a=$('#tsvf'),b=$('#tsvt');if(!a)return;a.value='';b.value='';a.dispatchEvent(new Event('change',{bubbles:true}))},
  rosdel:d=>{const r=rost.list.find(x=>x.id===d.id);askDel('Remove '+r.name+' from the roster?','Stats already saved under this name stay, but the linked player will no longer see them.','rosdelyes',d.id)},
- rosdelyes:async(d,b)=>{b.disabled=true;const r=await sb.from('team_roster').delete().eq('id',d.id).select();$('#dlg').close();if(r.error||!r.data.length)return toast('You do not have permission to change the roster.');rost.list=rost.list.filter(x=>x.id!==d.id);$('#rosc').innerHTML=rostInner()},
+ rosacc:async(d,b)=>{const e=($('#rem-'+d.id)?.value||'').trim();if(!e)return toast('Type their email first');b.disabled=true;const q=await sb.rpc('roster_give_access',{p_roster:d.id,p_email:e});b.disabled=false;if(q.error)return toast(/roster_give_access|schema cache|does not exist/i.test(q.error.message)?'Giving access needs a database update: paste stage59.sql into the Supabase SQL Editor and run it.':q.error.message);toast(q.data==='linked'?'Linked: they can sign in and see their page now.':'Invite made: send them the sign-up link. Their name links when they sign up.');await openTset()},rosdelyes:async(d,b)=>{b.disabled=true;const r=await sb.from('team_roster').delete().eq('id',d.id).select();$('#dlg').close();if(r.error||!r.data.length)return toast('You do not have permission to change the roster.');rost.list=rost.list.filter(x=>x.id!==d.id);$('#rosc').innerHTML=rostInner()},
  tsw:(d,b)=>{sdirty=true;$('#tsx').value=d.c;document.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x===b))},
  lpopen:()=>{sco.lp={step:'link',url:'',range:'12',pages:[],on:new Set(),teams:[],tOn:new Set(),rosters:false,fails:[],sum:{},prog:{i:0,n:0}};render();$('#lpu')?.focus()},
  lpclose:()=>{if(sco.lp?.running)return;sco.lp=null;render()},
