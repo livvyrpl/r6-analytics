@@ -53,7 +53,7 @@ header img{height:54px;filter:var(--logof) drop-shadow(0 0 10px rgba(var(--pk-rg
 header .brand{display:flex;flex-direction:column;align-items:flex-start;line-height:.95;font-size:34px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;background:linear-gradient(180deg,#fff,var(--pk-lt) 45%,var(--pk));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 12px rgba(var(--pk-rgb),.55))}
 header .brand small{font:500 11px Inter,sans-serif;letter-spacing:.5em;margin-top:4px;margin-left:2px}
 @media(max-width:600px){#sky .mn{top:110px;right:-70px;opacity:.7}#sky .tl{top:120px;right:-30px;width:220px;height:220px;opacity:.16}header{padding:10px 16px}header img{height:42px}header .brand{font-size:26px}header .brand small{font-size:9px;letter-spacing:.4em}}
-main{max-width:1180px;margin:0 auto;padding:16px 20px calc(16px + var(--actpad,0px))}main.prepv section.cd:has(#asshot):not(:has(section.cd)),main.prepv section.cd:has(#rpbox):not(:has(section.cd)){width:calc(100vw - 64px);max-width:none;margin-left:calc(50% - 50vw + 32px)}
+main{max-width:1180px;margin:0 auto;padding:16px 20px calc(16px + var(--actpad,0px))}
 .tb{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:10px;border:1px solid var(--bd2);background:var(--cd);color:var(--pk);font-weight:500;cursor:pointer}
 .tb:hover,.no:hover,.ch:hover{border-color:var(--pk)}
 .go{height:34px;padding:0 14px;border:0;border-radius:10px;background:var(--pk);color:#1a0b15;font-weight:600;cursor:pointer}.go:hover{filter:brightness(1.12);box-shadow:0 0 28px rgba(var(--pk-rgb),.35)}
@@ -3112,7 +3112,7 @@ async function rpOffFit(c,img,n,names,bpId){
   while(q.length){const i=q.pop();if(out0[i]||thk[i])continue;out0[i]=1;const x=i%w;if(x>0)q.push(i-1);if(x<w-1)q.push(i+1);if(i>=w)q.push(i-w);if(i<N-w)q.push(i+w)}
   const Do=rpcDist(out0,w,h),out=new Uint8Array(N);for(let i=0;i<N;i++)if(Do[i]<=GR)out[i]=1;
   const CS=Math.max(6,Math.round(15*SC)),CW=Math.ceil(w/CS),cell=new Uint8Array(CW*Math.ceil(h/CS));let nC=0;for(let i=0;i<N;i++)if(!out[i]&&!th[i]){const cc=((((i/w)|0)/CS)|0)*CW+(((i%w)/CS)|0);if(!cell[cc]){cell[cc]=1;nC++}}
-  masks.push({out,cell,CS,CW,nC:Math.max(1,nC),D:rpcDist(yl,w,h),stamp:new Uint32Array(cell.length)});await nap(0)}
+  const wt=new Uint8Array(N);for(let i=0;i<N;i++)if(wl[i]&&!yl[i])wt[i]=1;masks.push({out,cell,CS,CW,nC:Math.max(1,nC),D:rpcDist(yl,w,h),wt,stamp:new Uint32Array(cell.length)});await nap(0)}
  // positions per floor (band i, low to high, is picture n-1-i, right to left)
  // only near each floor's own height (not on stairs, not up on the roof)
  const pts=Array.from({length:n},()=>[]);Rs.forEach(R=>R.tracks.forEach(t=>t.points.forEach((p,i)=>{if(i%3)return;const bi=bands.findIndex(b=>p[3]>=b.z0&&p[3]<b.z1);if(bi>=0&&(bands[bi].z==null||Math.abs(p[3]-bands[bi].z)<1.5))pts[n-1-bi].push([p[1],p[2]])})));
@@ -3158,6 +3158,19 @@ async function rpOffFit(c,img,n,names,bpId){
    for(let m=0.9;m<=1.1001;m+=0.005){const s=best.s*m,tx0=u0-s*ex,ty0=w0+s*ey;for(let dx=-Rm;dx<=Rm;dx++)for(let dy=-Rm;dy<=Rm;dy++){const tx=tx0+dx,ty=ty0+dy,q=one(s,tx,ty);if(q.m<bm.m&&(!useIn||score(Pk,s,best.r,best.fx,tx,ty)>=v0*0.85))bm={...q,s,tx,ty}}await nap(0)}
    per[k]=bm;onAll+=bm.on;nAll+=L.length}
   else if(L.length){const q=one(best.s,best.tx,best.ty);onAll+=q.on;nAll+=L.length}}
+ // last, each floor so players don't walk through hard (white) walls: steps of each path on that floor, and the share of
+ // them that cross a white wall, made as small as possible (with the reinforcements still on yellow)
+ for(let k=0;k<n;k++){const bi=n-1-k,bd=bands[bi],segs=[];
+  for(const R of Rs)for(const t of R.tracks){let pr=null;for(let j=0;j<t.points.length;j++){const q=t.points[j];if(q[3]<bd.z0||q[3]>=bd.z1||(bd.z!=null&&Math.abs(q[3]-bd.z)>1.5)){pr=null;continue}if(pr){const L=Math.hypot(q[1]-pr[1],q[2]-pr[2]);if(q[0]-pr[0]<0.6&&L>0.15&&L<2.5)segs.push([pr[1],pr[2],q[1],q[2]])}pr=q}}
+  if(segs.length<300)continue;const st0=Math.max(1,Math.floor(segs.length/3000)),SG=segs.filter((_,i)=>i%st0===0),WT=masks[k].wt,L0=wp[k];
+  const cross=(s,tx,ty)=>{let nn=0;const need=Math.max(2,s*0.25);for(const [x1,y1,x2,y2] of SG){const X1=best.fx?-x1:x1,X2=best.fx?-x2:x2,u1=tx+s*(X1*acs-y1*asn),v1=ty-s*(X1*asn+y1*acs),u2=tx+s*(X2*acs-y2*asn),v2=ty-s*(X2*asn+y2*acs),L=Math.hypot(u2-u1,v2-v1),stp=Math.max(2,Math.ceil(L/1.5));let hit=0;
+    for(let j=0;j<=stp;j++){const f=j/stp,u=Math.round(u1+(u2-u1)*f),v=Math.round(v1+(v2-v1)*f);if(u<0||v<0||u>=w||v>=h)continue;if(WT[v*w+u]){hit++;if(hit>=need){nn++;break}}else if(hit)break}}return nn/SG.length*100};
+  const yel=(s,tx,ty)=>{if(L0.length<4)return 0;let t=0;for(const [x0,y] of L0){const X=best.fx?-x0:x0,u=Math.round(tx+s*(X*acs-y*asn)),v=Math.round(ty-s*(X*asn+y*acs));const dd=u<0||v<0||u>=w||v>=h?99:masks[k].D[v*w+u];t+=Math.min(dd,2*s)/s}return t/L0.length};
+  const cost=(s,tx,ty)=>cross(s,tx,ty)+0.6*yel(s,tx,ty);
+  const P0=per[k],cx=w/2,cy=h/2;let B={...P0,c:cost(P0.s,P0.tx,P0.ty)};const c0=B.c;
+  for(const [mr,ms,dr,ds] of [[0.1,0.02,2,0.5],[0.02,0.005,0.5,0.125]]){const C={...B};for(let m=1-mr;m<=1+mr+1e-9;m+=ms)for(let dx=-dr;dx<=dr+1e-9;dx+=ds)for(let dy=-dr;dy<=dr+1e-9;dy+=ds){const s2=C.s*m,tx=cx+(C.tx-cx)*m+dx*s2,ty=cy+(C.ty-cy)*m+dy*s2,c=cost(s2,tx,ty);if(c<B.c)B={s:s2,tx,ty,c}}await nap(0)}
+  if(window.__DIAG)console.log('official walls',k,JSON.stringify({segs:SG.length,before:+c0.toFixed(3),after:+B.c.toFixed(3),cross:+cross(B.s,B.tx,B.ty).toFixed(3)}));
+  per[k]={...per[k],s:B.s,tx:B.tx,ty:B.ty}}
  if(window.__DIAG)console.log('official per floor',JSON.stringify(per));
  const walls=nAll>=8?Math.round(onAll/nAll*100):null;
  const K=1/SC,floors={};bands.forEach((b,bi)=>{const pi=n-1-bi;floors[rpcKey(bi)]={bp:bpId,name:names[pi]||rpcPanelName(pi,n),s:+(per[pi].s*K).toFixed(4),r:+best.r.toFixed(2),fx:!!best.fx,tx:+(pi*cw+per[pi].tx*K).toFixed(1),ty:+(per[pi].ty*K).toFixed(1),z0:Math.max(-50,+b.z0.toFixed(1)),z1:Math.min(50,+b.z1.toFixed(1)),auto:true,official:true,fit:+best.v.toFixed(2),crop:[pi*cw,0,(pi+1)*cw,H0]}});
