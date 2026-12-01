@@ -4030,6 +4030,16 @@ function bpOffBox(im){
   if(!best||n>best.n)best={n,b:[x0,y0,x1,y1]}}
  return best&&best.n>200?best.b.map(v=>Math.round(v/S)):null;
 }
+// the building on a set of official pictures: the street and roofs around it are the same on every floor's picture, only
+// the building changes, so it is where the pictures differ (the key box in the corner is left out)
+function bpOffDiff(ims){
+ const W0=ims[0].width,H0=ims[0].height,S=Math.min(1,800/W0),w=Math.round(W0*S),h=Math.round(H0*S),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});
+ const ds=ims.map(im=>{g.clearRect(0,0,w,h);g.drawImage(im,0,0,w,h);return g.getImageData(0,0,w,h).data});
+ const on=new Uint8Array(w*h);for(let i=0;i<w*h;i++){const x=i%w,y=(i/w)|0;if(x>w*0.78&&y>h*0.76)continue;let mx=0;for(let a=0;a<ds.length;a++)for(let b=a+1;b<ds.length;b++){const e=Math.abs(ds[a][i*4]-ds[b][i*4])+Math.abs(ds[a][i*4+1]-ds[b][i*4+1])+Math.abs(ds[a][i*4+2]-ds[b][i*4+2]);if(e>mx)mx=e}if(mx>60)on[i]=1}
+ const rows=new Array(h).fill(0),cols=new Array(w).fill(0);let n=0;for(let i=0;i<w*h;i++)if(on[i]){rows[(i/w)|0]++;cols[i%w]++;n++}if(n<200)return null;
+ const cut=(a,tot)=>{let lo=0,acc=0;while(lo<a.length-1&&acc+a[lo]<tot*0.01)acc+=a[lo++];let hi=a.length-1;acc=0;while(hi>0&&acc+a[hi]<tot*0.01)acc+=a[hi--];return[lo,hi]};
+ const [y0,y1]=cut(rows,n),[x0,x1]=cut(cols,n);return[x0,y0,x1,y1].map(v=>Math.round(v/S));
+}
 async function bpOffGo(){
  const o=adm.bpOff;if(!o||o.busy)return;const use=o.items.filter(x=>x.floor!=='skip');
  if(!use.length)return toast('Pick at least one floor.');if(new Set(use.map(x=>x.floor)).size!==use.length)return toast('Two pictures are set to the same floor.');
@@ -4037,7 +4047,7 @@ async function bpOffGo(){
  try{
   const ims=await Promise.all(use.map(x=>createImageBitmap(x.blob)));const W=ims[0].width,H=ims[0].height;
   if(ims.some(i=>i.width!==W||i.height!==H))throw new Error('the pictures are not all the same size, so they are not one set');
-  let bx0=1e9,by0=1e9,bx1=-1,by1=-1;for(const im of ims){const b=bpOffBox(im);if(!b)continue;bx0=Math.min(bx0,b[0]);by0=Math.min(by0,b[1]);bx1=Math.max(bx1,b[2]);by1=Math.max(by1,b[3])}
+  let bx0=1e9,by0=1e9,bx1=-1,by1=-1;const bd=ims.length>1?bpOffDiff(ims):null;if(bd)[bx0,by0,bx1,by1]=bd;else for(const im of ims){const b=bpOffBox(im);if(!b)continue;bx0=Math.min(bx0,b[0]);by0=Math.min(by0,b[1]);bx1=Math.max(bx1,b[2]);by1=Math.max(by1,b[3])}
   if(bx1<0)throw new Error('no building found on the pictures');
   // the street around the building stays in, so you can see where attackers come from
   const mg=Math.round(Math.max(bx1-bx0,by1-by0)*0.12);bx0=Math.max(0,bx0-mg);by0=Math.max(0,by0-mg);bx1=Math.min(W,bx1+mg);by1=Math.min(H,by1+mg);
