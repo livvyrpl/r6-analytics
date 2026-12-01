@@ -7289,22 +7289,11 @@ async function scrRgSave(G,r){
  const q=r.id?await sb.from('scrim_rounds').update(row).eq('id',r.id).select().single():await sb.from('scrim_rounds').insert(row).select().single();
  if(q.error)throw new Error(q.error.code==='23505'?`Round ${r.n} is already saved for this map`:scrRgErr(q.error));
  r.id=q.data.id;const i=scr.rr.findIndex(x=>x.id===q.data.id);if(i<0)scr.rr.push(q.data);else scr.rr[i]=q.data;
- asSoon('rgsum:'+G.key,()=>scrRgSum(G),1500);
+ 
 }
 async function scrRgDel(G,r){
  const q=await sb.from('scrim_rounds').delete().eq('id',r.id);if(q.error)throw new Error(scrRgErr(q.error));
- const i=scr.rr.findIndex(x=>x.id===r.id);if(i>=0)scr.rr.splice(i,1);asSoon('rgsum:'+G.key,()=>scrRgSum(G),1500);
-}
-// once every round has a result, the map's score, split, starting side and attack/defense rounds follow the rounds
-async function scrRgSum(G){
- const rs=G.rows.filter(r=>!r.gone).sort((a,b)=>a.n-b.n);if(!rs.length||rs.some(r=>!r.res))return;
- const W=rs.filter(r=>r.res==='W').length,L=rs.length-W,h=rs.filter(r=>r.n<=6),c=(s,w)=>rs.filter(r=>r.side===s&&r.res===w).length;
- const v={score:fmtPair({a:W,b:L}),split:h.length===6?fmtPair({a:h.filter(r=>r.res==='W').length,b:h.filter(r=>r.res==='L').length}):null,started_on:rs[0].n===1&&rs[0].side?rs[0].side:null,atk_won:c('attack','W'),atk_lost:c('attack','L'),def_won:c('defense','W'),def_lost:c('defense','L')};
- const o=scrMr(G.map);if(o&&Object.keys(v).every(x=>(o[x]??null)===v[x]))return;
- await scrMrUp(G,v);
- const s=curScrim();if(s&&s.id===G.sid){const sc=s.maps.map(m=>parseScore(scrMr(m)?.score)).filter(Boolean);if(sc.length){const text=s.maps.length===1?fmtPair(sc[0]):sc.filter(p=>p.a>p.b).length+'-'+sc.filter(p=>p.a<p.b).length;if(text!==s.score){const q=await sb.from('scrims').update({score:text}).eq('id',s.id).select().single();if(!q.error)s.score=text}}}
- if(view==='scrims'&&scr.st==='form')document.querySelectorAll('.mapd').forEach(el=>{const sel=el.querySelector('[data-c=mapsel]');if(norm(sel?sel.value:el.dataset.map)!==norm(G.map))return;const set=(f,x)=>{const i=el.querySelector(`[data-f=${f}]`);if(i&&x!=null)i.value=x};set('score',v.score);set('split',v.split);set('started_on',v.started_on)});
- else if(view==='scrims'&&scr.st==='detail')render();
+ const i=scr.rr.findIndex(x=>x.id===r.id);if(i>=0)scr.rr.splice(i,1);
 }
 // a scrim map's rounds to look at: a strip of rounds (colour = who won, grey = no data), then one line per round
 const SR_US='124,196,255',SR_THEM='255,122,138',SR_NONE='120,116,140';
@@ -7331,7 +7320,7 @@ function scrRoundsH(s,edit){
  const ok=!scr.rrErr&&scr.rrSid===s.id&&scr.rr;
  const body=scr.rrErr?`<p>${esc(scr.rrErr)}</p>`:!ok?'<p class="mu">Loading…</p>':edit?s.maps.map(m=>{const G=scrRg(s,m);return `<details class="rgmap" data-rg="${G.key}"${G.open!==false?' open':''}><summary><b>${esc(m)}</b><span class="mu" id="rgc-${G.key}">${plural(G.rows.length,'round')}</span></summary>${rgH(G)}</details>`}).join('')
   :(s.maps.map(m=>{const G=scrRg(s,m);return G.rows.length||G.sb?srView(G):''}).join('')||`<p class="mu">No rounds added.${can?' Click Edit to add them.':''}</p>`);
- return `<section class="cd" style="gap:${edit?8:12}px;margin-bottom:8px;${edit?'margin-top:12px;max-width:none':''}"><h2 style="font-size:15px;font-weight:600">Rounds and stats</h2>${edit?'<p class="mu" style="font-size:12.5px">Optional. Each round\'s side, result, site and operators, with the opening kill and death, and a scoreboard if you want one. Leave a round blank when you have no data for it (for example the first 3) and fill in the rest. Once every round has a result, the map\'s score, split and starting side follow the rounds.</p>':''}${body}</section>`;
+ return `<section class="cd" style="gap:${edit?8:12}px;margin-bottom:8px;${edit?'margin-top:12px;max-width:none':''}"><h2 style="font-size:15px;font-weight:600">Rounds and stats</h2>${edit?'<p class="mu" style="font-size:12.5px">Optional. Each round\'s side, result, site and operators, with the opening kill and death, and a scoreboard if you want one. Leave a round blank when you have no data for it (for example the first 3) and fill in the rest.</p>':''}${body}</section>`;
 }
 // GAME ROUNDS in the same grid, seen from the game's first team (a round saved from the other side stays that way)
 function gmRg(g){
