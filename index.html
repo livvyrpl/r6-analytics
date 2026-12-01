@@ -878,7 +878,7 @@ async function loadPlayer(){
  s.names=Object.fromEntries((p.data||[]).map(x=>[x.id,x.display_name||'Team member']));
  s.players=ids.filter(i=>allMem.some(m=>m.team_id===tid&&m.user_id===i&&plR(m.roles))).map(i=>({id:i,name:s.names[i]||'Player'})).sort((a,b)=>a.name.localeCompare(b.name));
  const bad=[g,n,r,e,sn,sc].find(x=>x.error);
- s.snotes=(sn.data||[]).map(x=>({...((sc.data||[]).find(c=>c.id===x.scrim_id)||{opponent:'Unknown',scrim_date:'2000-01-01'}),...x})).sort((a,b)=>b.scrim_date.localeCompare(a.scrim_date));
+ s.snotes=(sn.data||[]).map(x=>({...((sc.data||[]).find(c=>c.id===x.scrim_id)||{opponent:'Unknown',scrim_date:'2000-01-01'}),...x,nid:x.id||null})).sort((a,b)=>b.scrim_date.localeCompare(a.scrim_date));
  {const mine=(lk.data||[]).filter(x=>x.linked_user_id===uid).map(x=>x.id);s.vnotes=(vn.data||[]).filter(x=>(x.roster_ids||[]).some(id=>mine.includes(id))).sort((a,b)=>String(b.scrim_date||'').localeCompare(String(a.scrim_date||''))||a.at_seconds-b.at_seconds)}
  s.err=bad?pErr(bad.error):'';s.goals=g.data||[];s.notes=n.data||[];s.events=e.data||[];s.linked=(lk.data||[]).filter(x=>x.linked_user_id===uid).map(x=>x.name);{const nk=new Set(s.linked.map(norm));s.stats=(r.data||[]).filter(x=>x.user_id===uid||nk.has(norm(x.player_username)))}
 }
@@ -982,8 +982,8 @@ function rosterV(){
 }
 // a player ticks a scrim note as seen (only their own)
 async function pnSeen(box){
- const n=(pl.snotes||[]).find(x=>(x.id||x.scrim_id)===box.dataset.id);if(!n)return;box.disabled=true;
- const r=n.id?await sb.rpc('scrim_note_seen_id',{p_id:n.id,p_seen:box.checked}):await sb.rpc('scrim_note_seen',{p_scrim:n.scrim_id,p_seen:box.checked});box.disabled=false;
+ const n=(pl.snotes||[]).find(x=>(x.nid||x.scrim_id)===box.dataset.id);if(!n)return;box.disabled=true;
+ const r=n.nid?await sb.rpc('scrim_note_seen_id',{p_id:n.nid,p_seen:box.checked}):await sb.rpc('scrim_note_seen',{p_scrim:n.scrim_id,p_seen:box.checked});box.disabled=false;
  if(r.error){box.checked=!box.checked;return toast(/scrim_note_seen|schema cache|does not exist/i.test(r.error.message||'')?'Ticking notes as seen needs a database update. Paste stage54.sql into the Supabase SQL Editor and run it.':r.error.message)}
  n.seen_at=r.data||null;render();
 }
@@ -991,7 +991,7 @@ function notesB(){
  const rows=(pl.snotes||[]).filter(n=>n.notes.trim());
  const own=ownP(),seen=n=>n.seen_at?`<span style="color:#34c46a;font-size:12.5px;font-weight:600">✓ Seen ${esc(fmtD(String(n.seen_at).slice(0,10)))}</span>`:'<span class="mu" style="font-size:12.5px">Not seen yet</span>';
  return rows.length?`<div style="display:flex;flex-direction:column;gap:12px">${rows.map(n=>`<article class="tr"${!n.seen_at&&own?' style="border-color:var(--pk)"':''}><div class="row wrap" style="gap:8px"><button class="no" style="border:0;height:auto;padding:0;background:none;text-align:left;flex:1 1 180px;min-width:0" data-a="pnopen" data-id="${n.scrim_id}" title="Open this scrim"><b style="overflow-wrap:anywhere;text-decoration:underline;text-decoration-color:rgba(var(--pk-rgb),.5);text-underline-offset:3px">vs ${esc(n.opponent)}</b></button><span class="mu">${esc(fmtD(n.scrim_date))}${n.map?' · '+esc(n.map):''}</span></div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.notes)}</div>
-  <div class="row wrap" style="gap:8px;justify-content:space-between">${own?`<label class="row" style="gap:8px;margin:0;color:var(--tx);font-size:14px;cursor:pointer"><input type="checkbox" data-c="pnseen" data-id="${n.id||n.scrim_id}"${n.seen_at?' checked':''}>Seen</label>`:seen(n)}<button class="no" style="height:30px" data-a="pnopen" data-id="${n.scrim_id}">Open scrim</button></div></article>`).join('')}</div>`:'<div class="cd"><p class="mu">No scrim notes for this player yet.</p></div>';
+  <div class="row wrap" style="gap:8px;justify-content:space-between">${own?`<label class="row" style="gap:8px;margin:0;color:var(--tx);font-size:14px;cursor:pointer"><input type="checkbox" data-c="pnseen" data-id="${n.nid||n.scrim_id}"${n.seen_at?' checked':''}>Seen</label>`:seen(n)}<button class="no" style="height:30px" data-a="pnopen" data-id="${n.scrim_id}">Open scrim</button></div></article>`).join('')}</div>`:'<div class="cd"><p class="mu">No scrim notes for this player yet.</p></div>';
 }
 const ATK='#e0569f',DEF='#3f9ae8';
 let charts=[],chartLoad=null;
