@@ -4485,7 +4485,7 @@ const lpLinkOf=n=>n?'https://liquipedia.net/rainbowsix/'+encodeURI(n.replace(/ /
 function soForm(){
  const t=sco.form.id?sco.teams.find(x=>x.id===sco.form.id):null,half='flex:1;min-width:180px',regs=[...REG,OTHER_REGION];
  return `<form class="cd" data-s="sopp" data-dirty${t?' data-auto="sopp"':''} style="max-width:720px;margin-bottom:16px"><h2 style="font-size:17px;font-weight:600;overflow-wrap:anywhere">${t?'Settings for '+esc(t.name):'Add opponent'}</h2>
- ${t?'':`<div class="row wrap" style="gap:12px;align-items:flex-start"><div style="flex:2;min-width:200px"><label for="son">Name</label><input id="son" class="fi" required maxlength="120" value="${esc(sco.form.name||'')}"></div><div style="${half}"><label for="sos">Short name</label><input id="sos" class="fi" maxlength="20"></div></div>`}
+ ${t?`<div><label for="son">Name</label><input id="son" class="fi" required maxlength="120" value="${esc(t.name)}"><p class="mu" style="font-size:12.5px;margin-top:4px">Renaming keeps the old name as an alias, and this team's saved games and vetoes are shown under the new name.</p></div>`:`<div class="row wrap" style="gap:12px;align-items:flex-start"><div style="flex:2;min-width:200px"><label for="son">Name</label><input id="son" class="fi" required maxlength="120" value="${esc(sco.form.name||'')}"></div><div style="${half}"><label for="sos">Short name</label><input id="sos" class="fi" maxlength="20"></div></div>`}
  <div class="row wrap" style="gap:12px;align-items:flex-start"><div style="${half}"><label for="sor">Region</label><select id="sor" class="fi">${regs.map(r=>`<option${(t?.region||REG[0])===r?' selected':''}>${esc(r)}</option>`).join('')}</select></div><div style="${half}"><label for="sol">League</label><input id="sol" class="fi" maxlength="80" value="${esc(t?.league||'')}"></div></div>
  <div class="row wrap" style="gap:12px;align-items:flex-start"><div style="flex:2;min-width:200px"><label for="sou">Logo (PNG or SVG, up to 2 MB)</label><div class="row wrap"><span id="sop2">${tile(t||{color:'#e07cc0',name:sco.form.name||'?'},56)}</span><input id="sou" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" data-c="sou" style="min-width:0;max-width:100%"></div>${logoOk(t?.logo_url)?'<label class="row" style="gap:8px;margin-top:8px;color:var(--tx)"><input id="sod" type="checkbox">Remove the current logo</label>':''}</div><div style="${half}"><label for="soc">Color (hex code)</label><input id="soc" class="fi" maxlength="7" value="${esc(t?.color||'#e07cc0')}"></div></div>
  <div><label for="solp">Liquipedia link</label><input id="solp" class="fi" inputmode="url" value="${esc(lpLinkOf(t?.source_ids?.liquipedia||''))}" placeholder="https://liquipedia.net/rainbowsix/Cloud9"><p class="mu" style="font-size:12.5px;margin-top:4px">Used by Pull everything, so this team's name here doesn't have to match Liquipedia. If the team moved to a new org, paste the new link: the old name is kept as an alias and its games stay with this team.</p></div>
@@ -4507,6 +4507,10 @@ async function saveSo(form,qt){
  if(id)row.aliases=lpKeepOld(row.aliases,oldIds.liquipedia,lpName,sco.teams.find(x=>x.id===id)?.name,a=>sco.teams.some(o=>o.id!==id&&scKeys(o).has(norm(a))));
  if(id)row.players=$('#sop').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  else{row.name=$('#son').value.trim();row.short_name=$('#sos').value.trim();if(!row.name)return say(qt,'Enter a name');if(sco.teams.some(t=>norm(t.name)===norm(row.name)))return say(qt,'This opponent is already tracked');row.owner_team_id=sco.tid}
+ // renaming: the new name must be free, the old one is kept as an alias (replay files and other sources still use it)
+ let renamed=null;if(id){const old=sco.teams.find(x=>x.id===id),nm=$('#son')?.value.trim()||old.name;if(!nm)return say(qt,'Enter a name');
+  if(nm!==old.name){if(isOwnName(nm))return say(qt,'That is your own team');const o2=sco.teams.find(o=>o.id!==id&&scKeys(o).has(norm(nm)));if(o2)return say(qt,'"'+nm+'" is already used by '+o2.name);
+   row.name=nm;row.aliases=[...new Set([...row.aliases.filter(a=>norm(a)!==norm(nm)),old.name])];renamed={from:old.name,to:nm}}}
  btn.disabled=true;
  if(f){const path=crypto.randomUUID()+'.'+(f.name.split('.').pop()||'png').toLowerCase().replace(/[^a-z0-9]/g,''),up=await sb.storage.from('logos').upload(path,f,{contentType:f.type});if(up.error){btn.disabled=false;return say(qt,/row-level security/i.test(up.error.message)?'Only coaches and assistant coaches can upload logos. Nothing was saved.':up.error.message)}row.logo_url=sb.storage.from('logos').getPublicUrl(path).data.publicUrl}
  else if($('#sod')?.checked)row.logo_url='';
@@ -4514,6 +4518,11 @@ async function saveSo(form,qt){
  btn.disabled=false;
  if(r.error)return say(qt,scErr(r.error));
  sdirty=false;
+ // saved games, vetoes and rounds written under the old name are moved to the new one (a row that would clash with one
+ // already under the new name stays as it is: the old name is an alias, so it still counts for this team)
+ if(renamed){const cols={scout_matches:['team','opponent','picked_by'],scout_vetoes:['team','opponent'],scout_rounds:['team','opponent']};
+  for(const [tb,cs] of Object.entries(cols))for(const c of cs){const u=await sb.from(tb).update({[c]:renamed.to}).eq('owner_team_id',sco.tid).eq(c,renamed.from);if(u.error&&!/duplicate|unique/i.test(u.error.message))console.warn(tb,c,u.error.message)}
+  for(const m of sco.m||[])for(const c of ['team','opponent','picked_by'])if(m[c]===renamed.from)m[c]=renamed.to;for(const v of sco.v||[])for(const c of ['team','opponent'])if(v[c]===renamed.from)v[c]=renamed.to}
  const i=sco.teams.findIndex(t=>t.id===r.data.id);if(i>=0)sco.teams[i]=r.data;else sco.teams.push(r.data);
  sco.teams.sort((a,b)=>a.name.localeCompare(b.name));
  // the database copies this onto the team in Admin and its other Scouting copies, so the site's team list is refreshed
