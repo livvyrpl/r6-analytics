@@ -507,13 +507,32 @@ function scrimDetail(){
   <div class="row wrap mu" style="justify-content:center;gap:4px 14px;font-size:13px"><span>Split ${esc(o?.split||'—')}</span><span>Started on ${o?.started_on?esc(o.started_on):'—'}</span>${sd?`<span>Attack ${sd.aw}-${sd.al}</span><span>Defense ${sd.dw}-${sd.dl}</span>`:''}</div>
   <div class="o2"><div style="display:flex;flex-direction:column;gap:6px"><span class="lb" style="margin:0">Our bans</span>${ops(o?.our_atk_bans,'Attack')}${ops(o?.our_def_bans,'Defense')}</div><div style="display:flex;flex-direction:column;gap:6px"><span class="lb" style="margin:0">Their bans</span>${ops(o?.their_atk_bans,'Attack')}${ops(o?.their_def_bans,'Defense')}</div></div>
   ${vods.length?`<div class="row" style="gap:6px;justify-content:center">${vods.map(([v,i])=>`<a class="vod" href="${esc(v)}" target="_blank" rel="noopener noreferrer" data-sid="${s.id}" data-map="${esc(m)}" data-vi="${i}" data-t="${esc(m+' vs '+s.opponent+', '+fmtD(s.scrim_date)+(vods.length>1?' (VOD '+i+')':''))}">${vods.length>1?'VOD '+i:'VOD'}</a>`).join('')}</div>${vods.map(([,i])=>vnCardList(s,m,i)).join('')}`:''}</section>`};
- const pn=scr.people?scr.people.filter(p=>(scr.notes[p.id]||'').trim()):[];
+ const pnList=(scr.pn||[]).filter(x=>(x.notes||'').trim());
  return `<div class="row wrap" style="margin-bottom:12px;gap:12px">${t?tile(t,52):''}<div style="flex:1 1 240px;min-width:0"><h1 class="serif" style="font-size:24px;overflow-wrap:anywhere">vs ${esc(t?.name||s.opponent)}</h1><p class="mu">${esc(fmtD(s.scrim_date))}${s.maps.length?' · '+plural(s.maps.length,'map'):''}${s.score?' · '+esc(wsc(s.score)):''} ${scrFm(res)}</p></div><div class="row wrap" style="gap:8px"><button class="no" data-a="sback">Back to scrims</button>${can?'<button class="go" data-a="sedit">Edit</button><button class="no" data-a="sdel">Delete</button>':''}</div></div>
  <div id="sgaps">${scrGapBox(s)}</div>
  ${scr.mrErr?`<div class="cd"><p>${esc(scr.mrErr)}</p></div>`:s.maps.length?`<div class="omg" style="margin-bottom:8px">${s.maps.map(card).join('')}</div>`:`<div class="cd" style="margin-bottom:8px"><p class="mu">No maps yet.${can?' Click Edit to add them.':''}</p></div>`}
  ${s.our_bans.length||s.their_bans.length?`<div class="cd facts" style="display:grid;margin-bottom:8px">${s.our_bans.length?fact('Older bans (ours)',s.our_bans.join(', ')):''}${s.their_bans.length?fact('Older bans (theirs)',s.their_bans.join(', ')):''}</div>`:''}
  <section class="cd" style="gap:6px;margin-bottom:8px"><h2 style="font-size:15px;font-weight:600">General notes</h2>${s.notes.trim()?`<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(s.notes)}</p>`:'<p class="mu">No notes.</p>'}</section>
- <section class="cd" style="gap:8px"><h2 style="font-size:15px;font-weight:600">Player notes</h2>${scr.dErr?`<p>${esc(scr.dErr)}</p>`:!scr.people?'<p class="mu">Loading…</p>':pn.length?pn.map(p=>`<div class="row" style="gap:10px;align-items:flex-start"><span class="av">${esc(p.name[0].toUpperCase())}</span><div style="min-width:0"><b style="font-weight:600">${esc(p.name)}</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(scr.notes[p.id])}</p></div></div>`).join(''):'<p class="mu">No player notes.</p>'}</section>`;
+ <section class="cd" style="gap:8px"><h2 style="font-size:15px;font-weight:600">Player notes</h2>${scr.dErr?`<p>${esc(scr.dErr)}</p>`:!scr.pn?'<p class="mu">Loading…</p>':scrPnH(s,pnList,can)}</section>`;
+}
+// the name of a note's player: its roster name, or the account's name for older notes
+const scrPnWho=x=>(scr.roster||[]).find(r=>r.id===x.roster_id)?.name||(scr.people||[]).find(p=>p.id===x.user_id)?.name||(scr.roster||[]).find(r=>r.linked_user_id&&r.linked_user_id===x.user_id)?.name||'Player';
+function scrPnH(s,list,can){
+ const f=scr.pnf||{},ros=scr.roster||[],maps=s.maps||[];
+ const rows=list.slice().sort((a,b)=>scrPnWho(a).localeCompare(scrPnWho(b))||String(a.map).localeCompare(String(b.map))).map(x=>`<div class="row" style="gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--bd)"><span class="av">${esc(scrPnWho(x)[0].toUpperCase())}</span><div style="min-width:0;flex:1"><b style="font-weight:600">${esc(scrPnWho(x))}</b> <span class="mu" style="font-size:12.5px">${x.map?esc(x.map):'Whole scrim'}</span><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.notes)}</p></div>${can&&x.id?`<span class="row" style="gap:4px"><button class="no" style="height:28px;font-size:12px" data-a="pnedit" data-id="${x.id}">Edit</button><button class="no" style="height:28px;font-size:12px" data-a="pndel" data-id="${x.id}">Delete</button></span>`:''}</div>`).join('')||'<p class="mu">No player notes.</p>';
+ if(!can)return rows;
+ if(scr.pnNew===false)return rows+'<p class="mu" style="font-size:12.5px">Notes by player and map need a database update: paste stage58.sql into the Supabase SQL Editor and run it.</p>';
+ const box=`<div class="row wrap" style="gap:8px;align-items:flex-end;margin-top:6px"><div style="flex:1 1 180px"><label for="pnr">Player</label><select id="pnr" class="fi" data-c="pnf" data-k="roster"><option value="">Choose a player</option>${ros.map(r=>`<option value="${r.id}"${f.roster===r.id?' selected':''}>${esc(r.name)}</option>`).join('')}</select></div><div style="flex:1 1 160px"><label for="pnm">Map</label><select id="pnm" class="fi" data-c="pnf" data-k="map"><option value="">Whole scrim</option>${maps.map(m=>`<option${f.map===m?' selected':''}>${esc(m)}</option>`).join('')}</select></div></div>
+  <textarea id="pnt" class="fi ta" data-c="pnf" data-k="text" placeholder="Note for this player" aria-label="Note">${esc(f.text||'')}</textarea>
+  <div class="row" style="gap:6px;justify-content:flex-end">${f.edit?'<button class="no" data-a="pncancel">Cancel</button>':''}<button class="go" data-a="pnsave">${f.edit?'Save note':'Add note'}</button></div>${ros.length?'':'<p class="mu" style="font-size:12.5px">Add your players to the roster in Team Settings first.</p>'}`;
+ return rows+box;
+}
+async function scrPnSave(b){
+ const f=scr.pnf,s=curScrim();if(!f||!s)return;f.text=$('#pnt')?.value||'';if(!f.roster)return toast('Choose a player');if(!f.text.trim())return toast('Type the note');
+ const r0=(scr.roster||[]).find(r=>r.id===f.roster),row={scrim_id:s.id,team_id:scr.tid,roster_id:f.roster,user_id:r0?.linked_user_id||null,map:f.map||'',notes:f.text};
+ b.disabled=true;const q=f.edit?await sb.from('scrim_player_notes').update(row).eq('id',f.edit).select().single():await sb.from('scrim_player_notes').insert(row).select().single();b.disabled=false;
+ if(q.error)return toast(/roster_id|map|schema cache/i.test(q.error.message)?'Paste stage58.sql into the Supabase SQL Editor and run it first.':sErr(q.error));
+ scr.pn=[...(scr.pn||[]).filter(x=>x.id!==q.data.id),q.data];scr.pnf={sid:s.id,roster:f.roster,map:'',text:'',edit:null};render();toast('Note saved');
 }
 function scrOppSelect(cur0){
  const ts=(scr.teams||[]).filter(t=>!scOwn(t)).sort((a,b)=>a.name.localeCompare(b.name)),hit=cur0?ts.find(t=>scSame(t,cur0)):null,loose=cur0&&!hit;
@@ -528,7 +547,7 @@ function scrimForm(embed=false){
  <div class="row wrap" style="gap:12px;align-items:flex-start"><div style="flex:1;min-width:200px"><label for="sfd">Date</label><input id="sfd" class="fi" type="date" required value="${esc(s?.scrim_date||today())}"></div><div style="flex:2;min-width:200px">${scrOppSelect(s?.opponent||'')}</div></div>
  <div><span class="lb" style="font-size:15px;font-weight:600;color:var(--tx)">Maps</span><p class="mu">Bans are 3 per side for each team. Used for Stats and Scouting.</p>${opsLists()}<div id="fmaps">${maps.map(m=>mapBlock(m,(scr.mr||[]).find(x=>x.map===m),true)).join('')}</div><button type="button" class="no" data-a="fmapadd">Add map</button></div>
  <div><label for="sfn">General notes</label><textarea id="sfn" class="fi ta">${esc(s?.notes||'')}</textarea></div>
- ${s&&scr.people?`<div><span class="lb" style="font-size:15px;font-weight:600;color:var(--tx)">Player notes</span>${scr.people.length?scr.people.map(p=>`<div style="margin-top:8px"><label for="spn-${p.id}" class="row" style="gap:10px;color:var(--tx)"><span class="av">${esc(p.name[0].toUpperCase())}</span><span style="overflow-wrap:anywhere">${esc(p.name)}${p.former?' <span class="mu">(no longer a player on this team)</span>':''}</span></label><textarea id="spn-${p.id}" class="fi ta" data-p="${p.id}" aria-label="Notes for ${esc(p.name)}">${esc(scr.notes[p.id]||'')}</textarea></div>`).join(''):'<p class="mu">This team has no one with the Player role yet. Add players in Manage Users.</p>'}</div>`:''}
+ ${s?'<p class="mu" style="font-size:12.5px">Player notes are added on the scrim page: pick the player and map, type the note and save.</p>':''}
  <div class="row" style="justify-content:flex-end">${embed||s?'':'<button type="button" class="no" data-a="scancel">Cancel</button>'}<button class="go${s?' svb':''}">${s?'Done':'Add scrim'}</button></div></form>`;
 }
 async function fetchScrims(){
@@ -540,7 +559,7 @@ async function fetchScrims(){
  scr.err=r.error?sErr(r.error):'';scr.list=r.data||[];
 }
 async function loadDetail(id){
- const tid=scr.tid,n=await sb.from('scrim_player_notes').select('user_id,notes').eq('scrim_id',id);
+ const tid=scr.tid,n=await sb.from('scrim_player_notes').select('*').eq('scrim_id',id);
  if(scr?.id!==id)return;
  if(n.error){scr.dErr=sErr(n.error);return}
  const mr=await sb.from('scrim_map_results').select('*').eq('scrim_id',id);
@@ -551,7 +570,7 @@ async function loadDetail(id){
  const p=ids.length?await sb.from('profiles').select('id,email,display_name').in('id',ids):{data:[]};
  if(scr?.id!==id)return;
  if(p.error){scr.dErr=sErr(p.error);return}
- scr.notes=Object.fromEntries(n.data.map(x=>[x.user_id,x.notes]));
+ scr.notes=Object.fromEntries(n.data.map(x=>[x.user_id,x.notes]));scr.pn=n.data;scr.pnNew=n.data.length&&!('roster_id' in n.data[0])?false:true;if(!scr.pnf||scr.pnf.sid!==id)scr.pnf={sid:id,roster:'',map:'',text:'',edit:null};
  scr.people=ids.map(i=>{const x=p.data.find(q=>q.id===i);return{id:i,name:x?.display_name||'Former player',former:!pl.includes(i)}}).sort((a,b)=>a.former-b.former||a.name.localeCompare(b.name));
 }
 async function saveScrim(form,qt){
@@ -563,7 +582,7 @@ async function saveScrim(form,qt){
  const r=scr.id?await sb.from('scrims').update(row).eq('id',scr.id).select().single():await sb.from('scrims').insert({...row,team_id:scr.tid}).select().single();
  if(r.error){btn.disabled=false;return say(qt,sErr(r.error))}
  const me2=await saveMapRows(r.data.id,scr.tid,mb.rows,scr.id?(scr.mr||[]):[],r.data);
- let pnErr='';if(scr.id&&scr.people){const pr=[...form.querySelectorAll('[data-p]')].filter(x=>x.value!==(scr.notes[x.dataset.p]||'')).map(x=>({scrim_id:r.data.id,team_id:scr.tid,user_id:x.dataset.p,notes:x.value}));if(pr.length){const q=await sb.from('scrim_player_notes').upsert(pr);if(q.error)pnErr=sErr(q.error);else pr.forEach(x=>scr.notes[x.user_id]=x.notes)}}
+ let pnErr='';
  btn.disabled=false;
  if(qt){const i=(scr.list||[]).findIndex(x=>x.id===r.data.id);if(i>=0)scr.list[i]=r.data;return me2||pnErr?{err:me2||pnErr}:{}}
  sdirty=false;view='scrims';await fetchScrims();await A.sopen({id:r.data.id});toast(me2||pnErr||'Scrim saved');
@@ -963,16 +982,16 @@ function rosterV(){
 }
 // a player ticks a scrim note as seen (only their own)
 async function pnSeen(box){
- const n=(pl.snotes||[]).find(x=>x.scrim_id===box.dataset.id);if(!n)return;box.disabled=true;
- const r=await sb.rpc('scrim_note_seen',{p_scrim:n.scrim_id,p_seen:box.checked});box.disabled=false;
+ const n=(pl.snotes||[]).find(x=>(x.id||x.scrim_id)===box.dataset.id);if(!n)return;box.disabled=true;
+ const r=n.id?await sb.rpc('scrim_note_seen_id',{p_id:n.id,p_seen:box.checked}):await sb.rpc('scrim_note_seen',{p_scrim:n.scrim_id,p_seen:box.checked});box.disabled=false;
  if(r.error){box.checked=!box.checked;return toast(/scrim_note_seen|schema cache|does not exist/i.test(r.error.message||'')?'Ticking notes as seen needs a database update. Paste stage54.sql into the Supabase SQL Editor and run it.':r.error.message)}
  n.seen_at=r.data||null;render();
 }
 function notesB(){
  const rows=(pl.snotes||[]).filter(n=>n.notes.trim());
  const own=ownP(),seen=n=>n.seen_at?`<span style="color:#34c46a;font-size:12.5px;font-weight:600">✓ Seen ${esc(fmtD(String(n.seen_at).slice(0,10)))}</span>`:'<span class="mu" style="font-size:12.5px">Not seen yet</span>';
- return rows.length?`<div style="display:flex;flex-direction:column;gap:12px">${rows.map(n=>`<article class="tr"${!n.seen_at&&own?' style="border-color:var(--pk)"':''}><div class="row wrap" style="gap:8px"><button class="no" style="border:0;height:auto;padding:0;background:none;text-align:left;flex:1 1 180px;min-width:0" data-a="pnopen" data-id="${n.scrim_id}" title="Open this scrim"><b style="overflow-wrap:anywhere;text-decoration:underline;text-decoration-color:rgba(var(--pk-rgb),.5);text-underline-offset:3px">vs ${esc(n.opponent)}</b></button><span class="mu">${esc(fmtD(n.scrim_date))}</span></div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.notes)}</div>
-  <div class="row wrap" style="gap:8px;justify-content:space-between">${own?`<label class="row" style="gap:8px;margin:0;color:var(--tx);font-size:14px;cursor:pointer"><input type="checkbox" data-c="pnseen" data-id="${n.scrim_id}"${n.seen_at?' checked':''}>Seen</label>`:seen(n)}<button class="no" style="height:30px" data-a="pnopen" data-id="${n.scrim_id}">Open scrim</button></div></article>`).join('')}</div>`:'<div class="cd"><p class="mu">No scrim notes for this player yet.</p></div>';
+ return rows.length?`<div style="display:flex;flex-direction:column;gap:12px">${rows.map(n=>`<article class="tr"${!n.seen_at&&own?' style="border-color:var(--pk)"':''}><div class="row wrap" style="gap:8px"><button class="no" style="border:0;height:auto;padding:0;background:none;text-align:left;flex:1 1 180px;min-width:0" data-a="pnopen" data-id="${n.scrim_id}" title="Open this scrim"><b style="overflow-wrap:anywhere;text-decoration:underline;text-decoration-color:rgba(var(--pk-rgb),.5);text-underline-offset:3px">vs ${esc(n.opponent)}</b></button><span class="mu">${esc(fmtD(n.scrim_date))}${n.map?' · '+esc(n.map):''}</span></div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.notes)}</div>
+  <div class="row wrap" style="gap:8px;justify-content:space-between">${own?`<label class="row" style="gap:8px;margin:0;color:var(--tx);font-size:14px;cursor:pointer"><input type="checkbox" data-c="pnseen" data-id="${n.id||n.scrim_id}"${n.seen_at?' checked':''}>Seen</label>`:seen(n)}<button class="no" style="height:30px" data-a="pnopen" data-id="${n.scrim_id}">Open scrim</button></div></article>`).join('')}</div>`:'<div class="cd"><p class="mu">No scrim notes for this player yet.</p></div>';
 }
 const ATK='#e0569f',DEF='#3f9ae8';
 let charts=[],chartLoad=null;
@@ -6905,7 +6924,7 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},prepside:d=>{pre
  scoutopen:d=>{an.opp=d.k;render()},
  scoutback:()=>{an.opp=null;render()},
  aover:()=>openAnalyst('over'),astats:()=>openAnalyst('stats'),aimport:()=>openAnalyst('import'),aparse:()=>openAnalyst('parse'),aevents:async()=>{await openAnalyst('events');evLoad()},evfind:(d,b)=>evFind(b),evsave:(d,b)=>evSave(b),evcancel:()=>{an.ev.found=null;render()},evman:d=>evManOpen(d.id||''),evmt:d=>evManToggle(d.n),evmadd:()=>{const m=an.ev.man;evManKeep();m.add='pick';m.q='';render();$('#evmq')?.focus()},evmaddx:()=>{const m=an.ev.man;evManKeep();m.add='';m.err='';render()},evmnew:()=>{const m=an.ev.man;evManKeep();m.add='new';render();$('#evtn')?.focus()},evtsave:(d,b)=>evNewSave(b),evmsave:(d,b)=>evManSave(b),evmcancel:()=>{an.ev.man=null;render()},evdel:d=>evDel(d.id),evre:(d,b)=>evRefresh(d.id,b),scevent:d=>{sco.event=d.id||'';render()},
- pnopen:d=>A.asopen({id:d.id}),asopen:async d=>{await A.scrims();await A.sopen(d)},
+ pnopen:d=>A.asopen({id:d.id}),pnsave:(d,b)=>scrPnSave(b),pncancel:()=>{const s=curScrim();scr.pnf={sid:s?.id,roster:'',map:'',text:'',edit:null};render()},pnedit:d=>{const x=(scr.pn||[]).find(y=>y.id===d.id);if(!x)return;scr.pnf={sid:x.scrim_id,roster:x.roster_id||'',map:x.map||'',text:x.notes,edit:x.id};render();setTimeout(()=>$('#pnt')?.focus(),30)},pndel:async d=>{if(!confirm('Delete this note?'))return;const q=await sb.from('scrim_player_notes').delete().eq('id',d.id);if(q.error)return toast(sErr(q.error));scr.pn=(scr.pn||[]).filter(x=>x.id!==d.id);render()},asopen:async d=>{await A.scrims();await A.sopen(d)},
  amode:d=>{an.mode=d.m;render()},
  aclear:()=>{Object.assign(an,{from:'',to:'',map:''});render()},
  recpick:d=>$('#'+d.t).click(),
@@ -6994,7 +7013,7 @@ const LEAVE=new Set(['navback','go','open','out','savename','sdash','sback','sfo
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||!A[b.dataset.a])return;const a=b.dataset.a;if(boxOff(a)){toast('That is temporarily unavailable.');return}if(autoPending()&&!b.closest('[data-auto]'))await autoFlush();else if(LEAVE.has(a)&&sdirty&&document.querySelector('[data-auto]'))await autoFlush();if(LEAVE.has(a)&&!leaveOk())return;A[a](b.dataset,b);if(AUTO_AFTER.has(a))setTimeout(()=>{const f=document.querySelector('[data-auto]');if(f)autoQueue(f,250)},0)});
 window.addEventListener('beforeunload',e=>{if(sdirty||sco?.lp?.running||rxBusy()){e.preventDefault();e.returnValue=''}});
 document.addEventListener('input',e=>{if(e.target.closest('[data-dirty]'))sdirty=true;if(e.target.dataset.c==='tsx'){const v=normHex(e.target.value);document.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===v))}if(e.target.dataset.c==='scq'){sco.q=e.target.value;const l=$('#scl');if(l)l.innerHTML=homeCards()}if(e.target.dataset.c==='stq'){stra.q=e.target.value;const l=$('#stl');if(l)l.innerHTML=stratCards()}if(e.target.dataset.c==='hex'){const v=normHex(e.target.value);if(v){fm.color=v;document.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===v));$('#lp').innerHTML=tile({color:v,name:$('#tn').value||'?'},56)}}if(e.target.dataset.c==='filter'){const q=e.target.value.toLowerCase();document.querySelectorAll('[data-s]').forEach(x=>x.hidden=!x.dataset.s.includes(q))}});
-document.addEventListener('change',e=>{const c=e.target.dataset.c;if(c==='pnseen'&&pl){pnSeen(e.target);return}if(c==='gaplg'&&sco){sco.gapLg=e.target.value;render();return}if(c==='gapev'&&sco){sco.gapEv=e.target.value;render();return}if(c==='ved'&&sco?.ved){const i=+e.target.dataset.i,k=e.target.dataset.k,v=e.target.value;if(k==='format')sco.ved.format=v;else if(sco.ved.steps[i]){sco.ved.steps[i][k]=v;if(k==='type')vedPaint()}sco.ved.dirty=true;return}if(c==='dkout'){const o=sco.deck.out;if(e.target.checked)o.add(e.target.dataset.k);else o.delete(e.target.dataset.k);return dkSum()}if(c==='sw'){if(!leaveOk()){e.target.value=cur.id;return}cur=teams.find(t=>t.id===e.target.value);viewing=false;if(view==='scrims')return A.scrims();if(view==='schedule')return openSch(sch?.forUser===me.id?me.id:'',false);if(view==='player')return openPlayer(pl.page);if(view==='roster')return openRoster();if(view==='analyst')return openAnalyst(an.page);if(view==='strats')return openStrats();if(view==='cover')return openCover();if(view==='tset')return openTset();if(view==='sc')return openSc(['opp','match'].includes(sco.page)?'home':sco.page,sco.kind);render()}
+document.addEventListener('change',e=>{const c=e.target.dataset.c;if(c==='pnseen'&&pl){pnSeen(e.target);return}if(c==='pnf'&&scr?.pnf){scr.pnf[e.target.dataset.k]=e.target.value;if(e.target.dataset.k==='text')return;return}if(c==='gaplg'&&sco){sco.gapLg=e.target.value;render();return}if(c==='gapev'&&sco){sco.gapEv=e.target.value;render();return}if(c==='ved'&&sco?.ved){const i=+e.target.dataset.i,k=e.target.dataset.k,v=e.target.value;if(k==='format')sco.ved.format=v;else if(sco.ved.steps[i]){sco.ved.steps[i][k]=v;if(k==='type')vedPaint()}sco.ved.dirty=true;return}if(c==='dkout'){const o=sco.deck.out;if(e.target.checked)o.add(e.target.dataset.k);else o.delete(e.target.dataset.k);return dkSum()}if(c==='sw'){if(!leaveOk()){e.target.value=cur.id;return}cur=teams.find(t=>t.id===e.target.value);viewing=false;if(view==='scrims')return A.scrims();if(view==='schedule')return openSch(sch?.forUser===me.id?me.id:'',false);if(view==='player')return openPlayer(pl.page);if(view==='roster')return openRoster();if(view==='analyst')return openAnalyst(an.page);if(view==='strats')return openStrats();if(view==='cover')return openCover();if(view==='tset')return openTset();if(view==='sc')return openSc(['opp','match'].includes(sco.page)?'home':sco.page,sco.kind);render()}
  if(c==='mapsel'){const box=e.target.closest('.mapd');box.dataset.map=e.target.value;box.querySelector('.mph').innerHTML=mapPhoto(e.target.value)}
  if(c==='sou'&&e.target.files[0]){$('#sop2').innerHTML=`<span class="lt" style="--s:56px;border-color:var(--pk)"><img src="${URL.createObjectURL(e.target.files[0])}" alt=""></span>`}
  if(c==='tsf'&&e.target.files[0]){$('#tsp').innerHTML=`<span class="lt" style="--s:56px;border-color:var(--pk)"><img src="${URL.createObjectURL(e.target.files[0])}" alt=""></span>`}
