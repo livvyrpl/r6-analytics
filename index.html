@@ -3104,8 +3104,13 @@ async function rpOffFit(c,img,n,names,bpId){
  for(let k=0;k<n;k++){g.fillStyle='#000';g.fillRect(0,0,w,h);g.drawImage(img,k*cw,0,cw,H0,0,0,w,h);const d=g.getImageData(0,0,w,h).data,wl=new Uint8Array(N),yl=new Uint8Array(N);
   for(let i=0;i<N;i++){const r=d[i*4],gg=d[i*4+1],b=d[i*4+2];if(Math.min(r,gg,b)>215)wl[i]=1;else if(r>170&&gg>140&&b<90){wl[i]=1;yl[i]=1}}
   const th=new Uint8Array(N);for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(wl[y*w+x])for(let dy=-TH;dy<=TH;dy++)for(let dx=-TH;dx<=TH;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<w&&Y<h)th[Y*w+X]=1}
-  const out=new Uint8Array(N),q=[];for(let x=0;x<w;x++)q.push(x,(h-1)*w+x);for(let y=0;y<h;y++)q.push(y*w,y*w+w-1);
-  while(q.length){const i=q.pop();if(out[i]||th[i])continue;out[i]=1;const x=i%w;if(x>0)q.push(i-1);if(x<w-1)q.push(i+1);if(i>=w)q.push(i-w);if(i<N-w)q.push(i+w)}
+  // the outside: everything reached from the picture's edge without crossing a wall. Outer walls have gaps (windows,
+  // doors, open sides like Border's), so the walls are first made thick enough to close gaps of a few metres, the outside
+  // is found, and then it is grown back by the same amount so the building keeps its real size
+  const GR=Math.max(4,Math.round(Math.min(w,h)*0.025)),Dw=rpcDist(wl,w,h),thk=new Uint8Array(N);for(let i=0;i<N;i++)if(Dw[i]<=GR)thk[i]=1;
+  const out0=new Uint8Array(N),q=[];for(let x=0;x<w;x++)q.push(x,(h-1)*w+x);for(let y=0;y<h;y++)q.push(y*w,y*w+w-1);
+  while(q.length){const i=q.pop();if(out0[i]||thk[i])continue;out0[i]=1;const x=i%w;if(x>0)q.push(i-1);if(x<w-1)q.push(i+1);if(i>=w)q.push(i-w);if(i<N-w)q.push(i+w)}
+  const Do=rpcDist(out0,w,h),out=new Uint8Array(N);for(let i=0;i<N;i++)if(Do[i]<=GR)out[i]=1;
   const CS=Math.max(6,Math.round(15*SC)),CW=Math.ceil(w/CS),cell=new Uint8Array(CW*Math.ceil(h/CS));let nC=0;for(let i=0;i<N;i++)if(!out[i]&&!th[i]){const cc=((((i/w)|0)/CS)|0)*CW+(((i%w)/CS)|0);if(!cell[cc]){cell[cc]=1;nC++}}
   masks.push({out,cell,CS,CW,nC:Math.max(1,nC),D:rpcDist(yl,w,h),stamp:new Uint32Array(cell.length)});await nap(0)}
  // positions per floor (band i, low to high, is picture n-1-i, right to left)
@@ -3116,7 +3121,8 @@ async function rpOffFit(c,img,n,names,bpId){
  let tick=0;const score=(P,s,r,fx,tx,ty)=>{const a=r*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);let tot=0,nn=0;P.forEach((L,k)=>{if(L.length<30)return;const M=masks[k];let ins=0,seen=0;tick++;for(const [x0,y] of L){const X=fx?-x0:x0,u=Math.round(tx+s*(X*cs-y*sn)),v=Math.round(ty-s*(X*sn+y*cs));if(u<0||v<0||u>=w||v>=h)continue;const j=v*w+u;if(!M.out[j]){ins++;const cc=((v/M.CS)|0)*M.CW+((u/M.CS)|0);if(M.cell[cc]&&M.stamp[cc]!==tick){M.stamp[cc]=tick;seen++}}}tot+=(ins/L.length)*(seen/M.nC);nn++});return nn?tot/nn:0};
  const all=P1.flat(),mx=all.reduce((a,q)=>a+q[0],0)/all.length,my=all.reduce((a,q)=>a+q[1],0)/all.length,GS=Math.max(8,Math.round(w/28)),ob=[];
  // every turn (quarter turns, mirrored or not): the best size and spot by "inside the building and spread over it"
- for(const fx of [false,true])for(const r of [0,90,180,270]){let o={v:-1};for(let s=3*SC;s<=22*SC;s*=1.1){const a=r*Math.PI/180,X=fx?-mx:mx,cu=s*(X*Math.cos(a)-my*Math.sin(a)),cvv=-s*(X*Math.sin(a)+my*Math.cos(a));
+ // every map lines up straight and unmirrored on the official pictures (a mirrored or turned fit can score about the same)
+ for(const fx of [false])for(const r of [0]){let o={v:-1};for(let s=3*SC;s<=22*SC;s*=1.1){const a=r*Math.PI/180,X=fx?-mx:mx,cu=s*(X*Math.cos(a)-my*Math.sin(a)),cvv=-s*(X*Math.sin(a)+my*Math.cos(a));
    for(let gx=GS;gx<w;gx+=GS)for(let gy=GS;gy<h;gy+=GS){const v=score(P1,s,r,fx,gx-cu,gy-cvv);if(v>o.v)o={v,s,r,fx,tx:gx-cu,ty:gy-cvv}}}ob.push(o);await nap(0)}
  // reinforcements per floor, at floor height (older 2D files also hold door and window barricades, 2.2 to 2.9 m up,
  // which would pull it off): only breakable walls and hatches can be reinforced, and those are the yellow ones on the
