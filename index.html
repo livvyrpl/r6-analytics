@@ -2602,7 +2602,34 @@ function rpClock(R,t){
 }
 const rpFmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const rpImg=new Map();
-const rpImage=u=>{if(!u)return null;let i=rpImg.get(u);if(!i){i=new Image();i.crossOrigin='anonymous';i.src=u;i.onload=()=>{rpDraw();asShotDraw();if(view==='bprints')rpcDraw()};rpImg.set(u,i)}return i.complete&&i.naturalWidth?i:null};
+// The red and dark diagonal stripes on official pictures (line-of-sight floors) are taken off. They repeat at a fixed
+// spacing: a pixel is in a red band when it is clearly redder than the pixel half a spacing along (a dark band) and about
+// as red as the pixel a whole spacing along. Red bands are filled from the dark band beside them and the striped floor
+// is lightened back up. Plain red (carpets, signs) does not repeat like that and stays.
+function rpNoStripes(img){
+ const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0);
+ const id=g.getImageData(0,0,W,H),d=id.data,N=W*H,rd=new Int16Array(N);for(let i=0;i<N;i++)rd[i]=d[i*4]-Math.max(d[i*4+1],d[i*4+2]);
+ const D=45;let bp=0,bs=0;for(let P=8;P<=Math.min(90,W>>3);P++){const h=P>>1;let s=0;for(let y=0;y<H;y+=3)for(let x=0;x+P<W;x+=2){const i=y*W+x,a=rd[i];if(a>60&&a-rd[i+h]>D&&Math.abs(a-rd[i+P])<30)s++}if(s>bs){bs=s;bp=P}}
+ if(!bp||bs<200)return null;const P=bp,h=P>>1;
+ const band=new Uint8Array(N);for(let y=0;y<H;y++)for(let x=h;x<W-h;x++){const i=y*W+x,a=rd[i];if(a>60&&(a-rd[i+h]>D||a-rd[i-h]>D))band[i]=1;else if((rd[i+h]-a>D&&rd[i+h]>60)||(rd[i-h]-a>D&&rd[i-h]>60))band[i]=2}
+ // only where the pattern is dense
+ const I=new Uint32Array((W+1)*(H+1));for(let y=0;y<H;y++){let row=0;for(let x=0;x<W;x++){row+=band[y*W+x]?1:0;I[(y+1)*(W+1)+x+1]=I[y*(W+1)+x+1]+row}}
+ const dense=(x,y)=>{const x0=Math.max(0,x-P),x1=Math.min(W,x+P+1),y0=Math.max(0,y-P),y1=Math.min(H,y+P+1);return(I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0])/((x1-x0)*(y1-y0))};
+ const plain=i=>{const r=d[i*4],gg=d[i*4+1],b=d[i*4+2];return Math.min(r,gg,b)<175&&!(r>170&&gg>140&&b<90)};
+ const out=new Uint8ClampedArray(d);let n=0;
+ const ok=new Uint8Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!plain(i)||dense(x,y)<0.35)continue;ok[i]=1}
+ const mnr=new Int16Array(N).fill(999);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!ok[i])continue;let m=999;for(let k=-h;k<=h;k++){const xx=x+k;if(xx<0||xx>=W)continue;const j=i+k;if(plain(j)&&rd[j]<m)m=rd[j]}mnr[i]=m}
+ const dark=i=>ok[i]&&rd[i]<=mnr[i]+10;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!ok[i])continue;let col=[d[i*4],d[i*4+1],d[i*4+2]];
+  if(!dark(i)){const acc=[0,0,0];let wsum=0;for(const [sx,sy] of [[1,0],[0,1]]){let a=-1,b=-1,ka=0,kb=0;for(let k=1;k<=P;k++){const xx=x-sx*k,yy=y-sy*k;if(xx<0||yy<0)break;const j=yy*W+xx;if(!plain(j))break;if(dark(j)){a=j;ka=k;break}}for(let k=1;k<=P;k++){const xx=x+sx*k,yy=y+sy*k;if(xx>=W||yy>=H)break;const j=yy*W+xx;if(!plain(j))break;if(dark(j)){b=j;kb=k;break}}
+    if(a>=0&&b>=0){for(let c2=0;c2<3;c2++)acc[c2]+=(d[a*4+c2]*kb+d[b*4+c2]*ka)/(ka+kb);wsum++}else if(a>=0||b>=0){const j=a>=0?a:b;for(let c2=0;c2<3;c2++)acc[c2]+=d[j*4+c2]*0.5;wsum+=0.5}}
+   if(!wsum)continue;col=acc.map(v=>v/wsum)}
+  for(let j=0;j<3;j++)out[i*4+j]=Math.min(255,col[j]*1.3+4);n++}
+ if(n<1500)return null;id.data.set(out);g.putImageData(id,0,0);return c;
+}
+// a cleaned copy of an official picture, usable everywhere the picture is (same size, same address)
+function rpClean(im,u){try{const c=rpNoStripes(im);if(!c)return im;c.naturalWidth=im.naturalWidth;c.naturalHeight=im.naturalHeight;c.src=u;c.complete=true;return c}catch{return im}}
+const rpImage=u=>{if(!u)return null;let i=rpImg.get(u);if(!i){i=new Image();i.crossOrigin='anonymous';i.src=u;i.onload=()=>{if(rpIsOff(u))rpImg.set(u,rpClean(i,u));rpDraw();asShotDraw();if(view==='bprints')rpcDraw()};rpImg.set(u,i)}return i.complete&&i.naturalWidth?i:null};
 const rpOpUrl=n=>{const k=squash(opKey(n)==='snake'?'solid snake':opKey(n)),o=OPS.find(x=>squash(opKey(x[0]))===k);return o?UBI+o[2]+'?imwidth=64':''};
 // ---- the viewer. One at a time; its state lives here so the page can redraw around it.
 let rpv=null;
@@ -2664,6 +2691,10 @@ function rpYel(img){
   const g2=Math.max(2,Math.round(4*k)),Dy=rpcDist(Y,W,H),Cl=new Uint8Array(W*H);for(let i=0;i<W*H;i++)if(Dy[i]<=g2)Cl[i]=1;
   const Dn=rpcDist(Cl.map(v=>v?0:1),W,H),core=new Uint8Array(W*H),th=Math.max(4,7*k)+g2;for(let i=0;i<W*H;i++)if(Cl[i]&&Dn[i]>=th)core[i]=1;
   const Dc=rpcDist(core,W,H),T=new Uint8Array(W*H),tr=th+Math.max(3,4*k);for(let i=0;i<W*H;i++)if(Y[i])T[i]=Dc[i]<=tr?2:1;
+  // a breakable wall is a long stripe: small yellow spots (lamps, signs) that aren't part of one are left out
+  {const lab=new Int32Array(W*H).fill(-1),minL=Math.max(8,Math.round(16*k));for(let st=0;st<W*H;st++){if(!Cl[st]||lab[st]>=0)continue;const q=[st],mem=[];lab[st]=st;let x0=1e9,x1=-1,y0=1e9,y1=-1;
+   while(q.length){const i=q.pop();mem.push(i);const x=i%W,y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;for(const j of [i-1,i+1,i-W,i+W])if(j>=0&&j<W*H&&Cl[j]&&lab[j]<0&&Math.abs((j%W)-x)<=1){lab[j]=st;q.push(j)}}
+   if(Math.max(x1-x0,y1-y0)<minL)for(const i of mem)if(T[i]===1)T[i]=0}}
   o={W,H,k,T}}catch{o=null}rpYelM.set(img,o);return o;
 }
 // the nearest yellow of a kind to a picture spot (within R picture pixels, inside the floor's part), with the wall's direction
@@ -2685,12 +2716,14 @@ function rpHoleAt(ho,ms){
  if(!ho.shots?.length||!ms?.cal)return null;const zq=ho.z-1,fl=ms.floors,F=fl.find(e=>zq>=e.z0&&zq<e.z1)||(zq<fl[0].z0?fl[0]:fl[fl.length-1]),img=rpImage(F.url);if(!img||!rpIsOff(img.src))return null;
  const key=F.url+'|'+F.s+'|'+F.tx+'|'+F.ty;if(ho._sk===key)return ho._sp;const o=rpYel(img);if(!o)return null;
  const rad=(F.r||0)*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad),pr=(x,y)=>{const X=F.fx?-x:x;return[F.tx+F.s*(X*cs-y*sn),F.ty-F.s*(X*sn+y*cs)]},cr=F.crop||[0,0,o.W/o.k,o.H/o.k];
- let su=0,sv=0,n=0;
+ const hits=[];
  for(const q of ho.shots){const [u0,v0]=pr(q[0],q[1]),[u1,v1]=pr(q[0]+q[3]*q[6],q[1]+q[4]*q[6]),steps=Math.max(1,Math.ceil(Math.hypot(u1-u0,v1-v0)*o.k*2));
   const stepM=Math.hypot(u1-u0,v1-v0)/steps/F.s;for(let i=1;i<=steps;i++){const f=i/steps,u=u0+(u1-u0)*f,v=v0+(v1-v0)*f;if(u<cr[0]||u>=cr[2]||v<0||v>=o.H/o.k)break;const X=Math.round(u*o.k),Y=Math.round(v*o.k);if(o.T[Y*o.W+X]===1){let j=i;while(j<steps&&(j-i)*stepM<3){const f2=(j+1)/steps,u2=u0+(u1-u0)*f2,v2=v0+(v1-v0)*f2,X2=Math.round(u2*o.k),Y2=Math.round(v2*o.k);if(X2<0||Y2<0||X2>=o.W||Y2>=o.H||o.T[Y2*o.W+X2]!==1)break;j++}// a shot through a wall crosses its yellow in well under a metre; a longer stretch is the line running along a wall it
     // is standing beside, which is passed over
-    if((j-i+1)*stepM>0.8){i=j;continue}const fm=(i+j)/2/steps;su+=u0+(u1-u0)*fm;sv+=v0+(v1-v0)*fm;n++;break}}}
- ho._sk=key;ho._sp=n?[su/n,sv/n]:null;return ho._sp;
+    if((j-i+1)*stepM>0.8){i=j;continue}const fm=(i+j)/2/steps;hits.push([u0+(u1-u0)*fm,v0+(v1-v0)*fm]);break}}}
+ // the wall most shots went through (shots through another wall are left out, so a hole isn't put between two walls)
+ let bestC=null;for(const a of hits){const c=hits.filter(b=>Math.hypot(b[0]-a[0],b[1]-a[1])<F.s*1.2);if(!bestC||c.length>bestC.length)bestC=c}
+ ho._sk=key;ho._sp=bestC?[bestC.reduce((t,q)=>t+q[0],0)/bestC.length,bestC.reduce((t,q)=>t+q[1],0)/bestC.length]:null;return ho._sp;
 }
 // a reinforced hatch on an official picture: the nearest floor trap of its floor
 function rpOffTrap(f,ms){
@@ -3593,7 +3626,7 @@ async function rpcSpotsFit(c,M,panels,bands,paint,saved){
  return{f,fs,pairs:best.pairs,n:pin.length};
 }
 async function rppOpen(map){
- const bp=rpBps(map,adm.bp?.rows||[])[0];if(!bp)return;const img=await rpcImgReady(bp.image_url);if(!img)return toast('The picture could not be loaded.');const off=rpIsOff(bp.image_url);
+ const bp=rpBps(map,adm.bp?.rows||[])[0];if(!bp)return;let img=await rpcImgReady(bp.image_url);if(!img)return toast('The picture could not be loaded.');const off=rpIsOff(bp.image_url);if(off)img=rpClean(img,bp.image_url);
  const sc=Math.min(1,2400/Math.max(img.naturalWidth,img.naturalHeight)),W=Math.round(img.naturalWidth*sc),H=Math.round(img.naturalHeight*sc);
  const paint=document.createElement('canvas');paint.width=W;paint.height=H;const pg=paint.getContext('2d');
  const saved=siteSet?.replay_maps?.[map]?.paint;if(saved?.url&&saved.bp===bp.id){const pi=await rpcImgReady(saved.url);if(pi)pg.drawImage(pi,0,0,W,H)}
