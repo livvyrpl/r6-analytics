@@ -4051,8 +4051,12 @@ async function bpOffGo(){
   if(bx1<0)throw new Error('no building found on the pictures');
   // the street around the building stays in, so you can see where attackers come from
   const mg=Math.round(Math.max(bx1-bx0,by1-by0)*0.12);bx0=Math.max(0,bx0-mg);by0=Math.max(0,by0-mg);bx1=Math.min(W,bx1+mg);by1=Math.min(H,by1+mg);
-  const cw=bx1-bx0,ch=by1-by0,cv=document.createElement('canvas');cv.width=cw*ims.length;cv.height=ch;const g=cv.getContext('2d');
-  ims.forEach((im,k)=>{g.drawImage(im,bx0,by0,cw,ch,k*cw,0,cw,ch);{const lx0=Math.max(bx0,W*0.795),ly0=Math.max(by0,H*0.785),lx1=Math.min(bx1,W*0.98),ly1=Math.min(by1,H*0.97);if(lx1>lx0&&ly1>ly0){g.fillStyle='#1c1d20';g.fillRect(k*cw+lx0-bx0,ly0-by0,lx1-lx0,ly1-ly0)}}const t=use[k].floor==='Basement'?'B':use[k].floor;g.font='800 '+Math.round(ch/16)+'px Inter,system-ui,sans-serif';g.textBaseline='top';g.lineWidth=5;g.strokeStyle='rgba(0,0,0,.85)';g.strokeText(t,k*cw+12,10);g.fillStyle='#7fd7ff';g.fillText(t,k*cw+12,10)});
+  // a small building (zoomed-out pictures like Fortress) is made bigger, with high-quality scaling and a little
+  // sharpening, so its walls and yellow lines stay crisp when shown large
+  const U=Math.max(1,Math.min(4,900/(by1-by0))),sw=bx1-bx0,sh=by1-by0,cw=Math.round(sw*U),ch=Math.round(sh*U),cv=document.createElement('canvas');cv.width=cw*ims.length;cv.height=ch;const g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  ims.forEach((im,k)=>{g.drawImage(im,bx0,by0,sw,sh,k*cw,0,cw,ch)});
+  if(U>1.2){const bl=document.createElement('canvas');bl.width=cv.width;bl.height=ch;const bg=bl.getContext('2d',{willReadFrequently:true});bg.filter='blur('+(U*0.55).toFixed(2)+'px)';bg.drawImage(cv,0,0);const A=g.getImageData(0,0,cv.width,ch),B=bg.getImageData(0,0,cv.width,ch).data,d=A.data;for(let i=0;i<d.length;i+=4)for(let j=0;j<3;j++){const v=d[i+j]+0.9*(d[i+j]-B[i+j]);d[i+j]=v<0?0:v>255?255:v}g.putImageData(A,0,0)}
+  ims.forEach((im,k)=>{{const lx0=Math.max(bx0,W*0.795),ly0=Math.max(by0,H*0.785),lx1=Math.min(bx1,W*0.98),ly1=Math.min(by1,H*0.97);if(lx1>lx0&&ly1>ly0){g.fillStyle='#1c1d20';g.fillRect(k*cw+(lx0-bx0)*U,(ly0-by0)*U,(lx1-lx0)*U,(ly1-ly0)*U)}}const t=use[k].floor==='Basement'?'B':use[k].floor;g.font='800 '+Math.round(ch/16)+'px Inter,system-ui,sans-serif';g.textBaseline='top';g.lineWidth=5;g.strokeStyle='rgba(0,0,0,.85)';g.strokeText(t,k*cw+12,10);g.fillStyle='#7fd7ff';g.fillText(t,k*cw+12,10)});
   o.busy='Uploading…';render();
   const blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',0.9)),path=`${o.map.replace(/[^a-z0-9]+/gi,'-').toLowerCase()}/official-${crypto.randomUUID()}.jpg`;
   const up=await sb.storage.from('blueprints').upload(path,blob,{contentType:'image/jpeg'});if(up.error)throw new Error(up.error.message);
