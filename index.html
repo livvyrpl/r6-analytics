@@ -2946,7 +2946,7 @@ async function rpcLoadSample(map){
  c.loading=true;c.err='';c.Rs=[];render();
  const F=await rpcFiles(map),q={error:F.err?{message:F.err}:null};c.files=F.games;
  // a few rounds from different games, so the dots cover more of the building (downloaded together)
- c.Rs=(await Promise.all(F.games.slice(0,4).map(g=>rpLoad(cur.id,g.mid,g.ns[0])))).filter(R=>R?.tracks?.length);
+ c.Rs=rpOffBp(map,adm.bp?.rows)?(await rpOffRounds(map,8)):(await Promise.all(F.games.slice(0,4).map(g=>rpLoad(cur.id,g.mid,g.ns[0])))).filter(R=>R?.tracks?.length);
  c.loading=false;if(c.Rs.length){c.sites=null;rpcSiteData(c)}if(!c.Rs.length)c.err=q.error?.message||`No 2D replay of ${map} yet for ${cur.name}. Open a folder of ${map} replays on the Import page first: rounds read from now on keep where players were.`;
  if(adm.rpc===c)render();
 }
@@ -3077,8 +3077,18 @@ const rpcImgReady=u=>new Promise(ok=>{const i=rpImage(u);if(i)return ok(i);const
 // Lining up an official picture: one size, turn and spot for every floor (same camera). First the size and spot where
 // everyone's positions fall inside the building and spread over it; then fine-tuned so reinforced walls sit on the wall
 // lines (white, or yellow for breakable walls).
+// rounds of a map for lining up an official picture: from every team's imported games (newest first), with the ones that
+// carry reinforcements (2D files read since reinforcements were recorded) first
+async function rpOffRounds(map,max=60){
+ const q=await sb.from('scout_matches').select('owner_team_id,replay_match_id,map,match_date').order('match_date',{ascending:false}).limit(3000);
+ const seen=new Set(),games=[];for(const g of q.data||[]){if(!g.replay_match_id||mapCanon(g.map)!==map)continue;const k=g.owner_team_id+'/'+g.replay_match_id;if(seen.has(k))continue;seen.add(k);games.push([g.owner_team_id,g.replay_match_id])}
+ if(cur&&!games.length){const F=await rpcFiles(map);F.games.forEach(g=>games.push([cur.id,g.mid]))}
+ const lists=await Promise.all(games.slice(0,24).map(async([tid,mid])=>{const l=await rpList(tid,mid);const ns=[...new Set([...(l||[])].map(x=>+((/^R(\d+)/.exec(x)||[])[1]||0)).filter(Boolean))].sort((a,b)=>a-b);return ns.map(n=>[tid,mid,n])}));
+ const want=lists.flat().slice(0,max*2),out=[];for(let i=0;i<want.length&&out.filter(R=>R.reinforced?.length).length<max;i+=8)(await Promise.all(want.slice(i,i+8).map(([t,m,n])=>rpLoad(t,m,n)))).forEach(R=>{if(R?.tracks?.length)out.push(R)});
+ out.sort((a,b)=>(b.reinforced?.length?1:0)-(a.reinforced?.length?1:0));return out.slice(0,max);
+}
 async function rpOffFit(c,img,n,names,bpId){
- const F=await rpcFiles(c.map),Rs=[],want=F.games.slice(0,10).flatMap(g=>g.ns.slice(0,12).map(rn=>[g.mid,rn])).slice(0,60);for(let i=0;i<want.length;i+=6)(await Promise.all(want.slice(i,i+6).map(([mid,rn])=>rpLoad(cur.id,mid,rn)))).forEach(R=>{if(R?.tracks?.length)Rs.push(R)});
+ const Rs=await rpOffRounds(c.map,60);
  if(!Rs.length)return{err:'no 2D replay yet'};
  let bands=rpAutoFloors({tracks:Rs.flatMap(R=>R.tracks)},n);
  // more heights than floors on the picture (the roof left out): the quietest one joins its neighbour
@@ -3227,7 +3237,7 @@ async function rpcAutoAll0(b,only,box={}){
   const c={map,Rs:await rpcSamples(map)};if(!c.Rs.length){note.push(map+': no 2D replay yet');continue}
   const bp=rpBps(map,rows)[0],img=bp&&await rpcImgReady(bp.image_url);if(!img){note.push(map+': its picture could not be read');continue}
   if(rpIsOff(bp.image_url)){const off=all[map]?.official,n=off?.names?.length||1;actSet(job,{detail:map+': lining up the official picture'});
-   const R3=await rpOffFit(c,img,n,off?.names||[],bp.id);if(R3.err){note.push(map+': '+R3.err);continue}
+   const R3=await rpOffFit(c,img,n,off?.names||[],bp.id);if(R3.err){note.push(map+': '+R3.err);continue}if(R3.walls==null)note.push(map+': none of its 2D replays have reinforcements yet (Import them again), so it is only roughly placed');
    const mm={...(all[map]||{})};let moved='';try{moved=await rpOffMove(map,mm,mm.floors,R3.floors,img,bp.id)}catch(e){console.error(e)}
    mm.floors=R3.floors;all[map]=mm;done++;note.push(`${map}: ${n} floors on the official picture${R3.walls!=null?`, ${R3.walls}% of reinforcements on a breakable wall or hatch`:''}${moved?' ('+moved+')':''}`);continue}
   const pt=all[map]?.paint,pimg=pt?.url&&pt.bp===bp.id?await rpcImgReady(pt.url):null;
