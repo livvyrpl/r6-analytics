@@ -4058,6 +4058,8 @@ async function bpOffGo(){
   const up=await sb.storage.from('blueprints').upload(path,blob,{contentType:'image/jpeg'});if(up.error)throw new Error(up.error.message);
   const sort=Math.min(0,...bpFloors(o.map,adm.bp.rows).map(b=>b.sort))-1;
   const r=await sb.from('map_blueprints').insert({map:o.map,floor:'Official: '+use.map(x=>x.floor).join(' | '),sort,image_url:sb.storage.from('blueprints').getPublicUrl(path).data.publicUrl}).select().single();if(r.error)throw new Error(prepErr(r.error));
+  // a new set of official pictures replaces the old official picture
+  const prevOff=rpOffBp(o.map,adm.bp.rows),pm=siteSet?.replay_maps?.[mapCanon(o.map)]||{},prevUsed=prevOff&&(pm.rooms?.bp===prevOff.id||Object.values(pm.floors||{}).some(f=>f.bp===prevOff.id));if(prevOff&&!prevUsed){await sb.from('map_blueprints').delete().eq('id',prevOff.id);const pp=decodeURIComponent((prevOff.image_url.split('/blueprints/')[1]||'').split('?')[0]);if(pp)sb.storage.from('blueprints').remove([pp]);adm.bp.rows=adm.bp.rows.filter(b=>b.id!==prevOff.id)}
   adm.bp.rows=[...adm.bp.rows,r.data];if(prep)prep.bp=adm.bp.rows;
   const key=mapCanon(o.map),all={...(siteSet.replay_maps||{})},m={...(all[key]||{})};m.official={bp:r.data.id,names:use.map(x=>x.floor),w:cw,h:ch,box:[bx0,by0,bx1,by1]};all[key]=m;
   const s2=await sb.from('site_settings').update({replay_maps:all,updated_at:new Date().toISOString()}).eq('id',true).select().single();if(s2.error)throw new Error(s2.error.message);siteSet=s2.data;
