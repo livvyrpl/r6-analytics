@@ -4017,7 +4017,10 @@ async function bpOffPick(map,files){
  catch(e){return toast('Could not read that file: '+(e.message||e))}
  if(!items.length)return toast('No pictures found in that.');
  items.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
- const guess={1:'1F',2:'2F',3:'Basement'};
+ // which picture is which floor in each map's zip from ubisoft.com (checked by looking at every one; the rest are the roof
+ // or empty)
+ const ORD={bank:['1F','2F','Basement'],border:['1F','2F'],chalet:['Basement','1F','2F'],clubhouse:['Basement','1F','2F'],fortress:['1F','2F'],kafedostoyevsky:['1F','2F','3F'],kafe:['1F','2F','3F'],lair:['Basement','1F','2F'],nighthavenlabs:['Basement','1F','2F'],villa:['Basement','skip','1F','2F']};
+ const og=ORD[norm(map).replace(/[^a-z0-9]/g,'')],guess=og?Object.fromEntries(og.map((f,i)=>[i+1,f])):{1:'1F',2:'2F',3:'Basement'};
  items.forEach((it,i)=>{const n=+((it.name.match(/(\d+)\.\w+$/)||[])[1])||i+1;it.floor=/roof/i.test(it.name)?'skip':guess[n]||'skip';it.url=URL.createObjectURL(it.blob)});
  adm.bpOff={map,items};render();
 }
