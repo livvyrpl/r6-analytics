@@ -2496,7 +2496,7 @@ function asPlayerV(rows){
 function asPvDraw(){
  const pv=prep?.pv;if(!pv)return;
  for(const b of prep.pvBoxes||[]){const cv=document.getElementById(b.id);if(!cv||!b.part.length)continue;const R0=b.part[0].s.R,keep=rpv;
-  try{rpv={key:'pv',R:R0,title:'',ms:rpMapSetup(R0),t:0,team:99,playing:false,speed:1,floor:0,follow:'',trail:false,names:false,shown:new Set(),cards:false,others:true,zoom:1,panX:0,panY:0,size:'M',ui:true,fov:'off',drones:'off',sheet:true};
+  try{rpv={key:'pv',R:R0,title:'',ms:rpMapSetup(R0),t:0,team:99,playing:false,speed:1,floor:0,follow:'',trail:false,names:false,shown:new Set(),cards:false,others:true,zoom:1,panX:0,panY:0,size:'M',ui:true,fov:'off',drones:'off',util:false,sheet:true};
    const f=rpv.ms.floors[0],im=rpv.ms.cal&&f?.url?rpImage(f.url):null;if(im)cv.style.aspectRatio=im.naturalWidth+' / '+im.naturalHeight;
    rpDraw(cv);const g=cv.getContext('2d'),P=rpProj(cv);
    b.part.forEach((o,j)=>{const R=o.s.R,c=R.clock||{},pre=c.actionStart||c.prepSeconds||45,ti=asRpTeam(o.x),win=pv.win==='auto'?(o.x.side==='defense'?[0,pre+20]:[pre,pre+45]):pv.win==='prep'?[0,pre]:pv.win==='early'?[pre,pre+45]:[0,1e9],deaths=c.deaths||{};
@@ -2740,7 +2740,7 @@ const RP_B='replays';
 // the version goes in the file name: rounds stored by an older reader (no facing or drones) are read and stored again
 // v3: reinforcements, gadgets, holes and how the round was won; v4: when gadgets and reinforcements leave, drone facing
 // (older files still open until the game is read again)
-const RP_V=10,rpPrev=(tid,mid,n,v=RP_V-1)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}-v${v}.json.gz`,rpName=n=>`R${String(n).padStart(2,'0')}-v${RP_V}.json.gz`,rpPath=(tid,mid,n)=>`${tid}/${mid}/${rpName(n)}`,rpOld=(tid,mid,n)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}.json.gz`;
+const RP_V=11,rpPrev=(tid,mid,n,v=RP_V-1)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}-v${v}.json.gz`,rpName=n=>`R${String(n).padStart(2,'0')}-v${RP_V}.json.gz`,rpPath=(tid,mid,n)=>`${tid}/${mid}/${rpName(n)}`,rpOld=(tid,mid,n)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}.json.gz`;
 // which rounds of a replay already have their 2D file, read once per visit to the Import page
 const rpListed=new Map(),rpListedSet=new Map();
 const rpListedNow=(tid,mid)=>rpListedSet.get(tid+'/'+mid)||null;
@@ -2749,7 +2749,7 @@ const rpGz=async o=>new Response(new Blob([JSON.stringify(o)]).stream().pipeThro
 const rpUngz=async b=>JSON.parse(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text());
 let rpNoBucket=false;const rpHave=new Map(),rpQ=[];let rpBusy=0;
 // the round as the viewer needs it, without the scoreboard numbers
-const rpSlim=r=>({v:1,matchId:r.matchId,roundNumber:r.roundNumber,map:r.map,timestamp:r.timestamp||'',site:r.site||'',winningTeam:r.winningTeam??null,winCondition:r.winCondition||'',teams:(r.teams||[]).map(t=>({name:t.name,role:t.role})),players:(r.players||[]).map(p=>({username:p.username,teamIndex:p.teamIndex,operator:p.operator,role:p.role})),kills:(r.kills||[]).map(k=>({killer:k.killer,target:k.target,time:k.timeSeconds,headshot:!!k.headshot})),clock:r.clock||null,tracks:r.tracks||[],drones:r.drones||[],reinforced:r.reinforced||[],gadgets:r.gadgets||[],breaches:r.breaches||[],loadouts:r.loadouts||[]});
+const rpSlim=r=>({v:1,matchId:r.matchId,roundNumber:r.roundNumber,map:r.map,timestamp:r.timestamp||'',site:r.site||'',winningTeam:r.winningTeam??null,winCondition:r.winCondition||'',teams:(r.teams||[]).map(t=>({name:t.name,role:t.role})),players:(r.players||[]).map(p=>({username:p.username,teamIndex:p.teamIndex,operator:p.operator,role:p.role})),kills:(r.kills||[]).map(k=>({killer:k.killer,target:k.target,time:k.timeSeconds,headshot:!!k.headshot})),clock:r.clock||null,tracks:r.tracks||[],drones:r.drones||[],reinforced:r.reinforced||[],gadgets:r.gadgets||[],breaches:r.breaches||[],utility:r.utility||[],openings:r.openings||[],loadouts:r.loadouts||[]});
 function rpQueue(tid,res){
  if(rpNoBucket||!tid||!res?.matchId||!res.roundNumber||!(res.tracks||[]).length)return;
  rpQ.push([tid,rpSlim(res)]);rpPump();
@@ -2874,7 +2874,7 @@ function rpOpen(key,R,title){
  if(rpv&&rpv.key===key){rpv.R=R;if(!rpv.ms.cal){const ms=rpMapSetup(R);if(ms.cal){rpv.ms=ms;rpv.floor=0;rpv.box=null}}return}
  rpStop();
  const ms=rpMapSetup(R),c=R.clock||{};
- rpv={key,R,title,ms,t:c.prepSeconds?Math.max(0,c.prepSeconds-5):0,playing:false,speed:1,floor:0,follow:'',trail:true,names:false,shown:new Set(),cards:true,others:true,zoom:1,panX:0,panY:0,size:'M',ui:true,fov:'cone',drones:'all',sheet:true};
+ rpv={key,R,title,ms,t:c.prepSeconds?Math.max(0,c.prepSeconds-5):0,playing:false,speed:1,floor:0,follow:'',util:true,trail:true,names:false,shown:new Set(),cards:true,others:true,zoom:1,panX:0,panY:0,size:'M',ui:true,fov:'cone',drones:'all',sheet:true};
  // start on the floor where most players are
  const cnt=ms.floors.map(()=>0);R.tracks.forEach(tr=>{const p=rpAt(tr,rpv.t+20);if(p){const i=rpFloorOf(p.z);if(i>=0)cnt[i]++}});rpv.floor=cnt.indexOf(Math.max(...cnt));if(rpv.floor<0)rpv.floor=0;
 }
@@ -2907,7 +2907,7 @@ function rpGadOwner(gd,R){
 // and the marks sit on the wall's face); furniture in the middle of a room is further than that
 // openings in soft walls and hatches, from the replay's hits with the damage rate of melee and shotguns (rifle bullets
 // are left out): three hits or more on one spot are a rotate, one or two a head or foot hole
-const RP_SHOW_HOLES=true,rpSgHoles=R=>(R.breaches||[]);
+const RP_SHOW_HOLES=true,rpSgHoles=R=>R._bh||(R._bh=(R.breaches||[]).filter(b=>!b.noWall));
 // the marked hatch nearest to a reinforced hatch (within 4 m), in picture pixels
 function rpHatchSnap(f,ms,map){
  const hs=siteSet?.replay_maps?.[map]?.hatches;if(!hs?.list?.length||!ms?.cal)return null;const fl=ms.floors,F=fl.find(e=>f.z+0.3>=e.z0&&f.z+0.3<e.z1)||fl[fl.length-1];if(F.id!==hs.bp&&!fl.some(e=>e.id===hs.bp))return null;
@@ -2997,6 +2997,57 @@ function rpOpsFromLoadouts(res){(res?.loadouts||[]).forEach(lo=>{const n=RP_ITEM
 const rpItemName=h=>{const n=RP_ITEMS[String(h||'').toUpperCase().replace(/^0+/,'')];if(!n)return '';const b=n.replace(/ \([^)]*\)$/,'');return RP_ITEM_FIX[n]||RP_ITEM_FIX[b]||b.toLowerCase().replace(/(^|[ -])([a-z])/g,(m,a,c)=>a+c.toUpperCase())};
 const rpGadName=(g,R)=>{const n=rpItemName(g.item)||RP_GAD[g.code+'/'+g.code2]||RP_GAD[g.code];if(n)return n;if(g.kind===150)return 'Deployable Shield';const def=R&&R.teams?.[g.teamIndex]?.role==='Defense';
  if(def&&g.code2==='00003780')return g.code.endsWith('9A')?'Barbed Wire':g.code.endsWith('16')?'Nitro Cell':'';return ''};
+// utility used and walls opened (read from the replay, v11 files)
+// whose it is (shown with their icon), how long an area lasts and how wide it is in metres
+const RP_USE={'Fire Bolt':['Capitao'],'Smoke Bolt':['Capitao'],'Incendiary Shot':['Tachanka'],'Fire':['',12.9,2.4,'255,110,20'],'Gas':['Smoke',10,3.2,'190,215,40'],'Volcán Fire':['Goyo',10,3.2,'255,110,20'],'Kawan Hive':['Grim'],'Kawan Swarm':['Grim',10,3.2,'90,200,255'],'X-KAIROS Pellets':['Hibana'],'X-KAIROS':['Hibana'],'Airjab':['Nomad'],'LV Lance':['Kali'],'Impact Launcher':['Zofia'],'Concussion Launcher':['Zofia'],'Breaching Round':['Ash'],'GONNE-6':[''],'Candela':['Ying'],'Cluster Grenades':['Fuze'],'Cluster Charge':['Fuze'],'Trax Stingers':['Gridlock'],'R.O.U. Screen':['Sens'],'Exothermic Charge':['Thermite'],'S.E.L.M.A.':['Ace'],'Breaching Torch':['Maverick'],'BU-GI Autobreacher':['Ram'],'RCE-Ratero Charge':['Flores'],'Volcán Canister':['Goyo'],'Razorbloom Shell':['Thorn']};
+const RP_CLOUD=[10,2.8,'200,200,210'];
+// thrown things are over a moment after they land (the replay doesn't always say when they went off)
+const RP_THROWN={'Frag Grenade':4.5,'Stun Grenade':4,'Smoke Grenade':4,'Impact Grenade':1.5,'EMP Grenade':1.5,'Gas Grenade':2.5};
+// the same list for the viewer, the feed and the overview: what happened, when, who, where
+function rpEvents(R){
+ if(R._ev)return R._ev;const l=[];
+ for(const o of R.openings||[])l.push({t:o.t,team:o.teamIndex,who:o.owner||'',what:o.what,txt:o.hatch?'opened a hatch':o.hard?'opened a reinforced wall':['Frag Grenade','Nitro Cell','Impact Grenade','Razorbloom Shell','Volcán Canister'].includes(o.what)?'broke a wall or floor':'opened a wall or floor',open:true,hard:!!o.hard,x:o.x,y:o.y,z:o.z+0.3});
+ for(const u of R.utility||[]){if(u.what==='Trax Stingers'||u.what==='R.O.U. Screen'||u.what==='Kawan Swarm'||(u.what==='Fire'&&u.owner))continue;l.push({t:u.area?u.t0:u.t,team:u.teamIndex,who:u.owner||'',what:u.what,txt:'',x:u.x,y:u.y,z:u.z})}
+ return R._ev=l.sort((a,b)=>a.t-b.t);
+}
+// fires, gas, smoke, bolts, pellets and charges, and the walls they opened
+function rpDrawUtil(g,P,o){
+ const {v,R,t,one,offP,offS,sz}=o;if(v.util===false)return;const mpp=(x,y,fl)=>{const [a,b]=P.p(x,y,fl),[c,d]=P.p(x+1,y,fl);return Math.max(2,Math.hypot(c-a,d-b))},end=rpEnd();
+ const L=[],lab=(x,y,txt)=>L.push([x,y,txt]),labs=()=>{g.globalAlpha=1;g.font='600 10px Inter,system-ui,sans-serif';const B=[];for(let [x,y,txt] of L){const w=g.measureText(txt).width+8;for(let k=0;k<8&&B.some(b=>Math.abs(b[0]-x)<(b[2]+w)/2&&Math.abs(b[1]-y)<15);k++)y+=15;B.push([x,y,w]);g.fillStyle='rgba(0,0,0,.78)';g.fillRect(x-w/2,y,w,14);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,x,y+7.5)}};
+ const area=(x,y,fl,r,rgb,a)=>{const [cx,cy]=P.p(x,y,fl),q=r*mpp(x,y,fl),gr=g.createRadialGradient(cx,cy,0,cx,cy,q);gr.addColorStop(0,`rgba(${rgb},${0.6*a})`);gr.addColorStop(0.75,`rgba(${rgb},${0.38*a})`);gr.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=gr;g.beginPath();g.arc(cx,cy,q,0,7);g.fill();g.strokeStyle=`rgba(${rgb},${0.8*a})`;g.lineWidth=1.2;g.beginPath();g.arc(cx,cy,q*0.92,0,7);g.stroke();return[cx,cy,q]};
+ const burst=(x,y,k,rgb)=>{const r=6+k*14;g.strokeStyle=`rgba(${rgb},${1-k})`;g.lineWidth=3;g.beginPath();g.arc(x,y,r,0,7);g.stroke()};
+ const mark=(x,y,opn,col,r)=>{g.fillStyle='#111';g.beginPath();g.arc(x,y,r+1.5,0,7);g.fill();g.strokeStyle=col;g.lineWidth=2;g.stroke();const im=opn?rpImage(rpOpUrl(opn)):null;if(im)g.drawImage(im,x-r,y-r,r*2,r*2);else{g.fillStyle=col;g.beginPath();g.arc(x,y,r*0.5,0,7);g.fill()}};
+ const r0=offP?Math.max(6,offS*0.5):Math.max(5,sz*0.62),has=(f,x,y,k,r)=>{v.hits.push({x,y,r:r+4,k});return v.names||v.shown?.has(k)};
+ const tm=u=>one>=0&&u.teamIndex>=0&&u.teamIndex!==one;
+ // smoke grenades that went off
+ for(const gd of R.gadgets||[]){if(tm(gd)||rpGadName(gd,R)!=='Smoke Grenade')continue;const t0=gd.end||gd.t+1.5;if(t<t0||t>t0+RP_CLOUD[0])continue;const fl=rpFloorOf(gd.z+0.3),here=P.sheet||fl===v.floor;if(here||v.others)area(gd.x,gd.y,fl,RP_CLOUD[1],RP_CLOUD[2],here?1:0.3)}
+ (R.utility||[]).forEach((u,i)=>{
+  if(t<u.t0||tm(u))return;const d=RP_USE[u.what]||[''],fl=rpFloorOf(u.z+0.3),here=P.sheet||fl===v.floor;if(!here&&!v.others)return;const a=here?1:0.3,col=u.teamIndex>=0?rpTeamCol(u.teamIndex):'#ffb020';g.globalAlpha=a;
+  const [x,y]=P.p(u.x,u.y,fl);
+  if(d[1]){const e=Math.min(u.end||1e9,u.t0+d[1]);if(t<=e){const [cx,cy,cq]=area(u.x,u.y,fl,d[2],d[3],a);if(has(0,cx,cy,'u'+i,10)||t<u.t0+3)lab(cx,cy-cq-12,u.what+(u.owner?' · '+u.owner:''))}}
+  else if(u.what==='Trax Stingers'){if(!u.end||t<=u.end){g.fillStyle=col;const q=Math.max(1.5,0.22*mpp(u.x,u.y,fl));g.beginPath();g.moveTo(x,y-q);g.lineTo(x+q,y);g.lineTo(x,y+q);g.lineTo(x-q,y);g.closePath();g.fill()}}
+  else if(u.what==='R.O.U. Screen'){if(t<=(u.end||u.t0+40)){g.fillStyle='rgba(70,160,255,.75)';const q=Math.max(2,0.4*mpp(u.x,u.y,fl));g.fillRect(x-q,y-q,q*2,q*2)}}
+  else if(t<u.t){const k=Math.max(0,(t-u.t0)/Math.max(0.01,u.t-u.t0)),px=u.sx+(u.x-u.sx)*k,py=u.sy+(u.y-u.sy)*k,[x0,y0]=P.p(u.sx,u.sy,fl),[x1,y1]=P.p(px,py,fl);g.strokeStyle=col;g.lineWidth=2;g.setLineDash([4,3]);g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.setLineDash([]);mark(x1,y1,d[0],col,r0*0.8)}
+  else{
+   // landed: pellets, airjabs and hives sit there until they go off; the rest go off as they land
+   const stays={'X-KAIROS Pellets':8,'Airjab':999,'Candela':4,'Kawan Hive':4,'Concussion Launcher':2,'LV Lance':2,'Cluster Grenades':2}[u.what]||0.3,e=u.end||Math.min(end,u.t+stays);
+   if(u.what==='Smoke Bolt'&&t>=e&&t<=e+RP_CLOUD[0])area(u.x,u.y,fl,RP_CLOUD[1],RP_CLOUD[2],a);
+   if(t<=e){mark(x,y,d[0],col,r0);if(u.n>1){g.fillStyle='#ff3b30';for(let j=0;j<Math.min(6,u.n);j++){g.beginPath();g.arc(x-r0+j*(r0*2/Math.max(1,Math.min(6,u.n)-1)),y+r0+3,2,0,7);g.fill()}}}
+   else if(t<e+1.2&&u.what!=='Smoke Bolt')burst(x,y,(t-e)/1.2,'255,170,40');
+   if((t<=e&&has(0,x,y,'u'+i,r0))||t<u.t+3)lab(x,y+r0+5,u.what+(u.owner?' · '+u.owner:''));
+  }
+  g.globalAlpha=1});
+ // walls, hatches and floors opened: from when they opened to the end of the round
+ (R.openings||[]).forEach((u,i)=>{
+  if(t<u.t||tm(u))return;const fl=rpFloorOf(u.z+0.3),here=P.sheet||fl===v.floor;if(!here&&!v.others)return;g.globalAlpha=here?1:0.3;
+  let [x,y]=P.p(u.x,u.y,fl);const d=RP_USE[u.what]||[''],col=u.teamIndex>=0?rpTeamCol(u.teamIndex):'#ffb020',big=u.hard?1:['Frag Grenade','Nitro Cell','Impact Grenade'].includes(u.what)?0.6:0.8,r=r0*1.25*big;
+  g.fillStyle=u.hard?'#ffb300':'#ff7043';g.strokeStyle='#111';g.lineWidth=1.5;g.beginPath();for(let j=0;j<16;j++){const an=j*Math.PI/8,q=j%2?r*0.62:r*1.25;g.lineTo(x+Math.cos(an)*q,y+Math.sin(an)*q)}g.closePath();g.fill();g.stroke();
+  const im=d[0]?rpImage(rpOpUrl(d[0])):null;if(im)g.drawImage(im,x-r*0.72,y-r*0.72,r*1.44,r*1.44);
+  if(t<u.t+1.2)burst(x,y,(t-u.t)/1.2,'255,170,40');
+  if(has(0,x,y,'o'+i,r)||t<u.t+5){g.globalAlpha=1;lab(x,y+r*1.3+2,(u.hatch?'Hatch opened: ':u.hard?'Wall opened: ':'')+u.what+(u.owner?' · '+u.owner:''))}
+  g.globalAlpha=1});
+ labs();
+}
 // world position to canvas position
 function rpProj(cv){
  const v=rpv,f=v.ms.floors[v.floor],W=cv.clientWidth,H=cv.clientHeight;
@@ -3086,14 +3137,15 @@ function rpDraw(cvIn){
   if(!f.hatch&&!rpWallSnap(f,v.ms,f.z+0.3,2)){g.globalAlpha=1;continue}
   {const offR=!!(P.img&&rpIsOff(P.img.src)),hsnap=f.hatch&&P.k&&!offR?rpHatchSnap(f,v.ms,mapCanon(R.map)):null;const [cx,cy]=hsnap?[P.ox+hsnap[0]*P.k,P.oy+hsnap[1]*P.k]:!offR&&!f.hatch&&f._u!=null&&P.k?[P.ox+f._u*P.k,P.oy+f._v*P.k]:P.p(f.x,f.y,f.hatch&&!offR?rpFloorOf(f.z-0.5):ffl),ang=f.hatch?0:!offR&&f._u!=null&&f._ang!=null?f._ang:Math.atan2(y2-y1,x2-x1),L=offR?Math.max(13,Math.hypot(x2-x1,y2-y1)):Math.max(14,Math.min(22,Math.hypot(x2-x1,y2-y1))),h=offR?Math.max(5,L*0.34):L*0.58,e=h/2,own=rpRfOwner(f,R);
    g.save();g.translate(cx,cy);g.rotate(ang);g.beginPath();g.moveTo(-L/2,0);g.lineTo(-L/2+e,-h/2);g.lineTo(L/2-e,-h/2);g.lineTo(L/2,0);g.lineTo(L/2-e,h/2);g.lineTo(-L/2+e,h/2);g.closePath();
-   g.fillStyle=rpTeamCol(defI);g.fill();g.strokeStyle='rgba(0,0,0,.75)';g.lineWidth=1;g.stroke();g.beginPath();g.moveTo(-L/2+3,0);g.lineTo(L/2-3,0);g.lineWidth=1.5;g.stroke();g.restore()}
+   if(f.open&&t>=f.open&&v.util!==false){g.fillStyle='rgba(255,255,255,.75)';g.fill();g.setLineDash([3,3]);g.strokeStyle=rpTeamCol(defI);g.lineWidth=2;g.stroke();g.setLineDash([]);g.restore()}else{g.fillStyle=rpTeamCol(defI);g.fill();g.strokeStyle='rgba(0,0,0,.75)';g.lineWidth=1;g.stroke();g.beginPath();g.moveTo(-L/2+3,0);g.lineTo(L/2-3,0);g.lineWidth=1.5;g.stroke();g.restore()}}
   g.globalAlpha=1}
  // gadgets put down or thrown, from when they came to rest: a box (pink for an operator's own gadget, orange for the rest)
- for(const gd of R.gadgets||[]){if(t<gd.t||(gd.end&&t>gd.end)||(one>=0&&gd.teamIndex!==one))continue;const gfl=rpFloorOf(gd.z+0.3),here=P.sheet||gfl===v.floor;if(!here&&!v.others)continue;
+ for(const gd of R.gadgets||[]){if(t<gd.t||(gd.end&&t>gd.end)||(one>=0&&gd.teamIndex!==one))continue;{const th=RP_THROWN[rpGadName(gd,R)];if(th&&t>gd.t+th)continue}const gfl=rpFloorOf(gd.z+0.3),here=P.sheet||gfl===v.floor;if(!here&&!v.others)continue;
   const [x,y]=P.p(gd.x,gd.y,gfl),h=offP?Math.max(7,offS*0.85):Math.max(5,sz*0.75),nm=rpGadName(gd,R),own=rpGadOwner(gd,R),gc=own?rpPlCol(R,own):rpTeamCol(gd.teamIndex);g.globalAlpha=here?1:0.3;
   const gimk=nm&&rpGadImg(nm),gim=gimk?rpImage('gadgets/'+gimk+'.png'):null;g.save();g.shadowColor=gc;g.shadowBlur=Math.max(4,h*0.7);if(gim){g.drawImage(gim,x-h,y-h,h*2,h*2);g.shadowBlur=Math.max(2,h*0.3);g.drawImage(gim,x-h,y-h,h*2,h*2)}else{g.fillStyle='#111';if(gd.kind===150){g.fillRect(x-h*0.55,y-h*0.6,h*1.1,h*1.2)}else{g.beginPath();g.arc(x,y,h*0.45,0,7);g.fill()}}g.restore();
   if(v.names&&here&&nm){g.font='600 9px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='top';g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=3;g.strokeText(nm,x,y+h+2);g.fillStyle='#000';g.fillText(nm,x,y+h+2)}
   g.globalAlpha=1}
+ rpDrawUtil(g,P,{v,R,t,one,offP,offS,sz});
  // drones: a small diamond in the thrower's colour while it is out
  if(v.drones!=='off')for(const [di0,d] of (R.drones||[]).entries()){if(one>=0&&d.teamIndex!==one)continue;const P0=d.points;if(!P0.length||t<P0[0][0]||t>P0[P0.length-1][0])continue;const q=rpAt(d,t);if(!q)continue;const dfl=rpFloorOf(q.z),here=P.sheet||dfl===v.floor;if(!here&&v.drones==='floor')continue;
   const [x,y]=P.p(q.x,q.y,dfl),s=here?sz*0.6:sz*0.45;g.globalAlpha=here?1:0.35;if(here)v.hits.push({x,y,r:s*2,k:'d'+di0});
@@ -3127,7 +3179,7 @@ function rpBar(){
  const pb=document.getElementById('rppl');if(pb)pb.textContent=v.playing?'Pause':'Play';
  const deaths=R.clock?.deaths||{};
  const cd=document.getElementById('rpcards');if(cd){const h=[0,1].map(ti=>`<div class="rpct"><b style="color:${rpTeamCol(ti)}">${esc(R.teams[ti]?.name||'Team '+(ti+1))}</b><span class="mu">${esc(R.teams[ti]?.role||'')}</span></div>`+R.players.filter(p=>p.teamIndex===ti).map(p=>{const d=deaths[p.username]!=null&&t>=deaths[p.username],k=(R.kills||[]).filter(x=>x.killer===p.username&&rpKillT(R,x)<=t).length;return `<button class="rpc${d?' dead':''}${v.follow===p.username?' on':''}" style="border-left:3px solid ${rpPlCol(R,p.username)}" data-a="rpfollow" data-k="${esc(p.username)}">${opIcon(p.operator)}<span>${esc(p.username)}</span><span class="mu">${k?k+'K':''}</span></button>`}).join('')).join('');if(cd.dataset.h!==h){cd.innerHTML=h;cd.dataset.h=h}}
- const kf=document.getElementById('rpkf');if(kf){const l=(R.kills||[]).filter(k=>rpKillT(R,k)<=t).slice(-6).map(k=>`<div><span style="color:${rpTeamCol(R.players.find(p=>p.username===k.killer)?.teamIndex)}">${esc(k.killer)}</span> <span class="mu">${k.headshot?'⌖':'›'}</span> <span style="color:${rpTeamCol(R.players.find(p=>p.username===k.target)?.teamIndex)}">${esc(k.target)}</span></div>`).join('');if(kf.dataset.h!==l){kf.innerHTML=l;kf.dataset.h=l}}
+ const kf=document.getElementById('rpkf');if(kf){const ev=v.util===false?[]:rpEvents(R).filter(e=>e.t<=t&&e.t>t-12&&(v.team==null||v.team<0||e.team<0||e.team===v.team)).slice(-5).map(e=>`<div><span style="color:${e.team>=0?rpTeamCol(e.team):'#ffb020'}">${esc(e.who||e.what)}</span> <span${e.open?' style="color:#ffb300"':' class="mu"'}>${esc(e.open?e.txt+' ('+e.what+')':e.who?e.what:'')}</span></div>`).join('');const l=ev+(R.kills||[]).filter(k=>rpKillT(R,k)<=t).slice(-6).map(k=>`<div><span style="color:${rpTeamCol(R.players.find(p=>p.username===k.killer)?.teamIndex)}">${esc(k.killer)}</span> <span class="mu">${k.headshot?'⌖':'›'}</span> <span style="color:${rpTeamCol(R.players.find(p=>p.username===k.target)?.teamIndex)}">${esc(k.target)}</span></div>`).join('');if(kf.dataset.h!==l){kf.innerHTML=l;kf.dataset.h=l}}
 }
 // kill time on the round's own clock: the death time the parser worked out, or the timer the kill feed shows
 const rpKillT=(R,k)=>{const d=R.clock?.deaths?.[k.target];if(d!=null)return d;const c=R.clock||{};return (c.actionStart||0)+((c.actionSeconds||180)-(k.time||0))};
@@ -3150,9 +3202,9 @@ function rpBoxH(){
  <div class="rpt"><b style="min-width:0;overflow-wrap:anywhere">${esc(v.title)}</b><span class="sp"></span><div id="rpfl" class="row wrap" style="gap:4px">${rpFloorH()}</div></div>
  <div class="rpm"><canvas id="rpcv" class="rpcv" aria-label="Map with the players"></canvas>${v.cards?`<div id="rpcards" class="rpcards"></div>`:''}<div id="rpkf" class="rpkf" aria-live="off"></div></div>
  <div class="rpb"><button class="go" id="rppl" data-a="rpplay" style="height:32px;min-width:70px">Play</button><span id="rptm" class="rptm"></span>
- <div class="rpsw"><input id="rpsk" type="range" min="0" step="0.05" aria-label="Seek through the round"><div class="rpkm">${(v.R.kills||[]).map(k=>{const e=rpEnd()||1,x=Math.min(100,rpKillT(v.R,k)/e*100);return `<i style="left:${x.toFixed(2)}%;background:${rpTeamCol(v.R.players.find(p=>p.username===k.target)?.teamIndex)}" title="${esc(k.killer+' killed '+k.target)}"></i>`}).join('')}${v.R.clock?.prepSeconds?`<i class="rpph" style="left:${(v.R.clock.prepSeconds/(rpEnd()||1)*100).toFixed(2)}%" title="Action phase starts"></i>`:''}</div></div>
- <select id="rpsp" class="fi" style="width:auto;height:32px" aria-label="Speed">${[0.25,0.5,1,2,4,8].map(s=>`<option value="${s}"${s===v.speed?' selected':''}>${s}×</option>`).join('')}</select>
- <button class="ch" data-a="rpfov" title="Which way players face: cone, pointer or off (V)">View: ${v.fov}</button>${(v.R.drones||[]).length?`<button class="ch" data-a="rpdrones" title="Drones: all, this floor only, or off">Drones: ${v.drones==="floor"?"this floor":v.drones}</button>`:""}<button class="ch" data-a="rptog" data-k="trail" aria-pressed="${v.trail}">Trail</button><button class="ch" data-a="rptog" data-k="names" aria-pressed="${v.names}">Names</button><button class="ch" data-a="rptog" data-k="others" aria-pressed="${v.others}">Other floors</button><button class="ch" data-a="rptog" data-k="cards" aria-pressed="${v.cards}">Cards</button>
+ <div class="rpsw"><input id="rpsk" type="range" min="0" step="0.05" aria-label="Seek through the round"><div class="rpkm">${(v.R.kills||[]).map(k=>{const e=rpEnd()||1,x=Math.min(100,rpKillT(v.R,k)/e*100);return `<i style="left:${x.toFixed(2)}%;background:${rpTeamCol(v.R.players.find(p=>p.username===k.target)?.teamIndex)}" title="${esc(k.killer+' killed '+k.target)}"></i>`}).join('')}${(v.R.openings||[]).filter(o=>o.hard).map(o=>`<i style="left:${Math.min(100,o.t/(rpEnd()||1)*100).toFixed(2)}%;background:#fff176" title="${esc((o.owner?o.owner+': ':'')+o.what+' opened a '+(o.hatch?'hatch':'reinforced wall'))}"></i>`).join('')}${v.R.clock?.prepSeconds?`<i class="rpph" style="left:${(v.R.clock.prepSeconds/(rpEnd()||1)*100).toFixed(2)}%" title="Action phase starts"></i>`:''}</div></div>
+ <select id="rpsp" data-plain class="fi" style="width:auto;height:32px" aria-label="Speed">${[0.25,0.5,1,2,4,8].map(s=>`<option value="${s}"${s===v.speed?' selected':''}>${s}×</option>`).join('')}</select>
+ <button class="ch" data-a="rpfov" title="Which way players face: cone, pointer or off (V)">View: ${v.fov}</button>${(v.R.drones||[]).length?`<button class="ch" data-a="rpdrones" title="Drones: all, this floor only, or off">Drones: ${v.drones==="floor"?"this floor":v.drones}</button>`:""}${(v.R.utility||[]).length||(v.R.openings||[]).length?`<button class="ch" data-a="rptog" data-k="util" aria-pressed="${v.util!==false}" title="Fires, gas, smoke, bolts, charges and the walls they opened">Utility</button>`:''}<button class="ch" data-a="rptog" data-k="trail" aria-pressed="${v.trail}">Trail</button><button class="ch" data-a="rptog" data-k="names" aria-pressed="${v.names}">Names</button><button class="ch" data-a="rptog" data-k="others" aria-pressed="${v.others}">Other floors</button><button class="ch" data-a="rptog" data-k="cards" aria-pressed="${v.cards}">Cards</button>
  <span class="row" style="gap:2px" role="group" aria-label="Icon size">${['S','M','L'].map(s=>`<button class="ch" data-a="rpsize" data-k="${s}" aria-pressed="${v.size===s}">${s}</button>`).join('')}</span>
  <button class="ch" data-a="rpfit">Fit</button><button class="ch" data-a="rpfull">Fullscreen</button><button class="ch" data-a="rphelp" title="Keyboard shortcuts">?</button></div></div>`;
 }
@@ -4124,7 +4176,10 @@ function rpOverviewH(R,mine){
  const items=[];
  (R.gadgets||[]).forEach(g=>{if(g===plant)return;items.push({t:g.t,team:g.teamIndex,what:rpGadName(g,R)||'Gadget',who:g.owner||'',x:g.x,y:g.y,z:g.z})});
  (R.reinforced||[]).forEach(f=>items.push({t:f.t,team:defI,what:f.hatch?'Reinforced hatch':'Reinforced wall',who:'',x:f.x,y:f.y,z:f.z+0.3}));
- (RP_SHOW_HOLES?rpSgHoles(R):[]).forEach(h=>items.push({t:h.t,team:h.teamIndex,what:h.kind==='rotate'?'Rotate':h.kind==='foot'?'Foot hole':'Head hole',who:'',x:h.x,y:h.y,z:h.z-1}));
+ (RP_SHOW_HOLES?rpSgHoles(R):[]).forEach(h=>items.push({t:h.t,team:h.teamIndex,what:(h.kind==='rotate'?'Rotate':h.kind==='foot'?'Foot hole':'Head hole')+(h.by&&h.by!=='Melee'?' ('+h.by.toLowerCase()+')':''),who:h.owner||'',x:h.x,y:h.y,z:h.z-1}));
+ rpEvents(R).filter(e=>!e.open).forEach(e=>items.push({t:e.t,team:e.team,what:e.what,who:e.who,x:e.x,y:e.y,z:e.z}));
+ const opn2=rpEvents(R).filter(e=>e.open),hardN=opn2.filter(e=>e.hard).length;
+ const opB=opn2.length?box('walls','Walls opened',`<b>${hardN?plural(hardN,'reinforcement')+' opened':'No reinforcement opened'}</b><span class="mu">${opn2.length-hardN?plural(opn2.length-hardN,'other opening'):''}</span>`,opn2.map(e=>go(e.t,`<span class="rpov-tm">${at(e.t)}</span><span><b style="color:${e.team>=0?tc(e.team):'inherit'}">${esc(e.who||e.what)}</b> ${esc(e.txt)}${e.who?' <span class="mu">· '+esc(e.what)+'</span>':''}</span><span class="mu">${esc(rpWhere(R,ms,e.x,e.y,e.z))}</span>`)).join(''),'#ffb300'):'';
  (R.drones||[]).forEach(d=>{const q=d.points?.[0];if(q)items.push({t:q[0],team:d.teamIndex,what:'Drone',who:d.owner||'',x:q[1],y:q[2],z:q[3]})});
  items.sort((a,b)=>a.t-b.t);
  const cnt=i=>{const m={};items.filter(o=>o.team===i).forEach(o=>m[o.what]=(m[o.what]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1])};
@@ -4135,7 +4190,7 @@ function rpOverviewH(R,mine){
  const trade=kills.filter((k,i)=>kills.slice(0,i).some(j=>j.killer===k.target&&k.t-j.t<=5&&pl(j.target)?.teamIndex===pl(k.killer)?.teamIndex)).length;
  const dur=(c.end||0)-(c.actionStart||pre);
  const moreB=`<section class="rpov"><div class="rpov-h" style="cursor:default"><span class="rpov-t">More</span><span class="rpov-kv"><span><b>${kills.length?Math.round(hs/kills.length*100)+'%':'—'}</b><small>headshot kills</small></span><span><b>${trade}</b><small>trades (5 s)</small></span><span><b><span style="color:${tc(0)}">${alive[0]}</span> v <span style="color:${tc(1)}">${alive[1]}</span></b><small>left alive</small></span><span><b>${dur>0?rpFmt(dur):'—'}</b><small>action phase</small></span></span></div></section>`;
- return `<div class="rpovs">${resB}${box('kills','Kills',kSum,kDet,'rgba(var(--pk-rgb),.8)')}${fbB}${plB}${box('util','Utility',uSum,uDet,'#22c7b8')}${moreB}</div>`;
+ return `<div class="rpovs">${resB}${box('kills','Kills',kSum,kDet,'rgba(var(--pk-rgb),.8)')}${fbB}${plB}${opB}${box('util','Utility',uSum,uDet,'#22c7b8')}${moreB}</div>`;
 }
 function asReplayH(rows,sel){
  const x=rows.find(o=>o.r.id===sel)||rows[0];if(!x)return '';

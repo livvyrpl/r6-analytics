@@ -501,6 +501,7 @@ func (r *Reader) buildTracks() {
 	}
 	// Each team's bodies go to its players: the death times decide first, the order in the replay second.
 	tracks := make([]PlayerTrack, 0, 10)
+	bodyIDs := map[string]uint32{}
 	var end float32
 	for ti, team := range r.Header.Teams {
 		group := def
@@ -570,6 +571,7 @@ func (r *Reader) buildTracks() {
 			}
 			o := group[best[k]]
 			p := r.Header.Players[pl[k]]
+			bodyIDs[p.Username] = o.id
 			tracks = append(tracks, PlayerTrack{Username: p.Username, TeamIndex: ti, Points: o.points})
 			if e := float32(lastT(o)); e > end {
 				end = e
@@ -577,6 +579,10 @@ func (r *Reader) buildTracks() {
 		}
 	}
 	r.Tracks = tracks
+	bodyOf := map[uint32]string{}
+	for u, id := range bodyIDs {
+		bodyOf[id] = u
+	}
 	// Drones that went somewhere (moved 15 m or more over 2 seconds or more), each given to the nearest player when it
 	// first moved: where that player was then, or where they spawn if their body is not there yet (attackers in prep).
 	posAt := func(tr PlayerTrack, t float32) (TrackPoint, bool) {
@@ -732,6 +738,48 @@ func (r *Reader) buildTracks() {
 	// Kind 130 is a reinforcement or a barricade; its second code tells them apart (checked on Bank and Clubhouse):
 	// 70 .. .. 35 is a reinforced wall (at floor height), 09 10 5A 35 a reinforced hatch, and the other 09 10 .. 35
 	// (6A, 6B, 69, 6C) are barricades on doors and windows (2.2 to 2.9 m up), which are left out
+	bound := map[uint32]bool{}
+	for id := range onPanel {
+		bound[id] = true
+	}
+	// (some replays don't have the record that ties it to its panel, so the kind and codes decide: 1CA56E9A is one that is up,
+	// 133B51F7 one still carried)
+	for id, kd := range kinds {
+		if kd.n == 130 && kd.a == 0x1CA56E9A && (kd.b>>24 == 0x70 || kd.b>>8 == 0x09105A) {
+			onPanel[id] = true
+		}
+	}
+	// in some replays its place is only in its first state record (flags E0 1F: x, y, z, then its turn)
+	for fi, fr := range frames {
+		if runOf[fi] != posRun {
+			continue
+		}
+		for i := fr.start + 8; i < fr.end; {
+			k := bytes.Index(b[i:fr.end], positionMarker)
+			if k < 0 {
+				break
+			}
+			m := i + k
+			i = m + 4
+			if m-12 < 0 || m+34 > len(b) || b[m+4] != 0xE0 || b[m+5] != 0x1F {
+				continue
+			}
+			id, _ := u32(b, m-12)
+			if _, ok := placed[id]; ok || !onPanel[id] {
+				continue
+			}
+			x, y, z := f32at(b, m+6), f32at(b, m+10), f32at(b, m+14)
+			if x != x || y != y || z != z || z < -90 || math.Abs(float64(x)) > 500 || math.Abs(float64(y)) > 500 || z > 100 || (math.Abs(float64(x)) < 0.05 && math.Abs(float64(y)) < 0.05) {
+				continue
+			}
+			p := Fixture{T: elapsed(fr.num), X: x, Y: y, Z: z}
+			qx, qy, qz, qw := float64(f32at(b, m+18)), float64(f32at(b, m+22)), float64(f32at(b, m+26)), float64(f32at(b, m+30))
+			if n := math.Sqrt(qx*qx + qy*qy + qz*qz + qw*qw); math.Abs(n-1) < 0.02 {
+				p.Angle = float32(math.Round(math.Atan2(2*(qx*qy+qz*qw), 1-2*(qy*qy+qz*qz)) * 180 / math.Pi))
+			}
+			placed[id] = p
+		}
+	}
 	for id := range onPanel {
 		if p, ok := placed[id]; ok && kinds[id].n == 130 {
 			code := kinds[id].b
@@ -746,10 +794,31 @@ func (r *Reader) buildTracks() {
 			if e, ok := gone[id]; ok && e > p.T {
 				p.End = e
 			}
+			p.loose = !bound[id]
 			r.Reinforced = append(r.Reinforced, p)
 		}
 	}
 	sort.Slice(r.Reinforced, func(i, j int) bool { return r.Reinforced[i].T < r.Reinforced[j].T })
+	// one panel can come up twice: the first is kept
+	once := r.Reinforced[:0]
+	for _, f := range r.Reinforced {
+		dup := false
+		for _, o := range once {
+			if o.Hatch == f.Hatch && math.Hypot(float64(o.X-f.X), float64(o.Y-f.Y)) < 0.3 && math.Abs(float64(o.Z-f.Z)) < 1 {
+				dup = true
+			}
+		}
+		if !dup {
+			once = append(once, f)
+		}
+	}
+	// a team has 10: above that, ones never tied to a panel were not finished
+	for i := len(once) - 1; i >= 0 && len(once) > 10; i-- {
+		if once[i].loose {
+			once = append(once[:i], once[i+1:]...)
+		}
+	}
+	r.Reinforced = once
 	// gadgets: where each one came to rest on the map (thrown ones fly first), when, and the player nearest to it then
 	type gp struct{ t, x, y, z float32 }
 	gpts := map[uint32][]gp{}
@@ -856,6 +925,7 @@ func (r *Reader) buildTracks() {
 	sort.Slice(r.Gadgets, func(i, j int) bool { return r.Gadgets[i].T < r.Gadgets[j].T })
 	r.buildHoles(b, frames[len(frames)-1].end, elapsed, tracks, prepLen)
 	r.buildBreaches(b, frames, runOf, posRun, elapsed, tracks, prepLen)
+	r.buildUtility(b, frames, runOf, posRun, elapsed, kinds, gone, placed, onPanel, bodyOf)
 }
 
 // buildHoles reads the marks bullets and melee leave on walls (a list after the frames: groups of 82-byte records, each
@@ -1144,6 +1214,10 @@ type Breach struct {
 	TeamIndex int     `json:"teamIndex"`
 	// the shots that made it: x, y, z (shooter's eye), direction x, y, z and how far it went
 	Shots [][7]float32 `json:"shots,omitempty"`
+	By    string       `json:"by,omitempty"` // melee, hammer, shotgun or skeleton key
+	Owner string       `json:"owner,omitempty"`
+	// no soft wall took a hit then (a swing at a person, a barricade or a reinforcement)
+	NoWall bool `json:"noWall,omitempty"`
 }
 
 var createMarker = []byte{0x61, 0x73, 0x85, 0xFE}
@@ -1180,6 +1254,10 @@ type Fixture struct {
 	Angle float32 `json:"a"`
 	End   float32 `json:"end,omitempty"` // when it was breached, if it was
 	Hatch bool    `json:"hatch,omitempty"`
+	// when it was opened with a hard breach, and with what
+	Open   float32 `json:"open,omitempty"`
+	OpenBy string  `json:"openBy,omitempty"`
+	loose  bool
 }
 
 // added to a drone quaternion turn to get the way its camera faces (checked against driving direction)

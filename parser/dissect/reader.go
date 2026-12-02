@@ -63,6 +63,8 @@ type Reader struct {
 	elapsedFn                func(uint32) float32
 	Holes                    []Hole              `json:"holes,omitempty"`
 	Breaches                 []Breach            `json:"breaches,omitempty"`
+	Utility                  []Util              `json:"utility,omitempty"`
+	Openings                 []Opening           `json:"openings,omitempty"`
 	LocationEvents           []LocationEvent     `json:"locationEvents,omitempty"`
 	Scoreboard               Scoreboard
 	SkippedRecords           int  `json:"-"`
