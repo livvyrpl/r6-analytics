@@ -957,7 +957,7 @@ function playerV(){
  if(!cur||!pl||pl.tid!==cur.id)return `<div class="cd"><p>Open the Player Deck from a team's dashboard.</p><div>${backDash}</div></div>`;
  if(!canViewPl()&&!isPl())return `<div class="cd"><p>The Player Deck is for this team's players.</p><div>${backDash}</div></div>`;
  const own=ownP(),nm=pl.names[pl.uid]||'Player',T={over:'Overview',journal:'Journal',stats:own?'My Stats':'Stats',notes:'Scrim notes'}[pl.page];
- const pick=canViewPl()?`<div style="flex:1 1 170px;max-width:260px"><select class="fi" style="height:34px;padding:0 10px" data-c="plfor" aria-label="Choose a player">${pl.players.map(p=>`<option value="${p.id}"${p.id===pl.uid?' selected':''}>${esc(p.name)}${p.id===me.id?' (you)':p.acc?'':' (no account)'}</option>`).join('')}${(pl.archive||[]).length?`<optgroup label="Ex-players (archive)">${pl.archive.map(p=>`<option value="${p.id}"${p.id===pl.uid?' selected':''}>${esc(p.name)} (ex-player)</option>`).join('')}</optgroup>`:''}</select></div>`:'';
+ const pick=canViewPl()?`<div style="flex:1 1 170px;max-width:260px"><select class="fi" style="height:34px;padding:0 10px" data-c="plfor" aria-label="Choose a player">${pl.players.map(p=>`<option value="${p.id}"${p.id===pl.uid?' selected':''}>${esc(p.name)}${p.id===me.id?' (you)':p.acc?'':' (no account)'}</option>`).join('')}${false&&(pl.archive||[]).length?`<optgroup label="Ex-players (archive)">${pl.archive.map(p=>`<option value="${p.id}"${p.id===pl.uid?' selected':''}>${esc(p.name)} (ex-player)</option>`).join('')}</optgroup>`:''}</select></div>`:'';
  const tabs=`<div class="row wrap" style="gap:8px" role="group" aria-label="Player pages">${[['pover','Overview','over'],['pmysch',own?'My Schedule':'Schedule',''],['pjournal','Journal','journal'],['pstats',own?'My Stats':'Stats','stats'],...(canViewPl()||own?[['pnotes',own&&pl.snotes?.some(n=>n.notes.trim()&&!n.seen_at)?`Scrim notes · ${pl.snotes.filter(n=>n.notes.trim()&&!n.seen_at).length} new`:'Scrim notes','notes']]:[])].map(x=>`<button class="ch" data-a="${x[0]}" aria-pressed="${x[2]===pl.page}">${x[1]}</button>`).join('')}</div>`;
  const head=`<div class="row wrap" style="margin-bottom:16px">${tile(cur,48)}<div style="flex:1 1 200px;min-width:0"><h1 class="serif" style="font-size:24px">${T}</h1><p class="mu" style="overflow-wrap:anywhere">${own?esc(cur.name):`Viewing ${esc(nm)}${pl.page==='over'?'':pl.page==='journal'&&canPick()?'. You can add goals for this player here.':'. Read only.'}`}</p></div>${pl.fromRoster?'<button class="no" data-a="phub">Back to Player Hub</button>':backDash}</div><div class="row wrap" style="margin-bottom:20px;justify-content:space-between">${tabs}${pick}</div>`;
  const body=!pl.uid?'<div class="cd"><p class="mu">No players yet. Add your players\' names to the roster in Team Settings.</p></div>':!pl.goals?'<p class="mu">Loading…</p>':pl.err?`<div class="cd"><p>${esc(pl.err)}</p></div>`:pl.page==='journal'?journalB(own):pl.page==='stats'?statsB():pl.page==='notes'?notesB():overB();
@@ -1315,9 +1315,10 @@ function aOverB(){
 function aSpH(){
  if(an.mode!=='our')return '';const mf2=norm(an.map),inR=(d,m)=>(!an.from||d>=an.from)&&(!an.to||d<=an.to)&&(!mf2||norm(m)===mf2),scr2=an.src==='all';
  const cn=an.canon||(n=>n),M=new Map(),key=n=>norm(plBare(cn(n)));
- if(scr2)for(const x of scrPlCalc((an.sp||[]).filter(r=>inR(r._d,r.map)),an.canon).values())if(x.rounds)M.set(key(x.name),{...x});
+ const exK=an.exK||new Set();
+ if(scr2)for(const x of scrPlCalc((an.sp||[]).filter(r=>inR(r._d,r.map)),an.canon).values())if(x.rounds&&!exK.has(key(x.name)))M.set(key(x.name),{...x});
  const gb=new Map();for(const x of (an.gp||[]).filter(r=>inR(r.match_date,r.map))){const k=key(x.player_username);(gb.get(k)||gb.set(k,{n:plBare(cn(x.player_username)),l:[]}).get(k)).l.push(x)}
- for(const [k,g] of gb){const v=spGames(g.l);if(!v)continue;const o=M.get(k);M.set(k,o?{...spSum(o,v),name:o.name}:{...v,name:g.n})}
+ for(const [k,g] of gb){if(exK.has(k))continue;const v=spGames(g.l);if(!v)continue;const o=M.get(k);M.set(k,o?{...spSum(o,v),name:o.name}:{...v,name:g.n})}
  const P=[...M.values()].filter(x=>x.rounds).sort((a,b)=>b.rounds-a.rounds||a.name.localeCompare(b.name));
  return `<section class="cd" style="gap:10px;margin-top:16px"><div class="row wrap" style="justify-content:space-between;gap:8px;align-items:baseline"><h2 style="font-size:15px;font-weight:600">Openings and trades by player <span class="mu" style="font-weight:400;font-size:12.5px">from game replays${scr2?' and scrim rounds':''} · OPK in green, OPD in red</span></h2>${canAn()?'<button class="no" style="height:28px;font-size:12px" data-a="rsfill" title="Work out openings and trades for replays imported before this was added">Fill in from older replays</button>':''}</div>${an.gpErr?'<p class="mu" style="font-size:12.5px">Openings and trades from game replays need a database update: paste stage65.sql into the Supabase SQL Editor and run it.</p>':''}${P.length?`<div class="spg">${P.map(spCard).join('')}</div>`:`<p class="mu">Nothing in this range yet. Game replays add these when imported (press Fill in from older replays for ones imported before)${scr2?', and scrims from their rounds':''}.</p>`}</section>`;
 }
@@ -4691,7 +4692,9 @@ async function rsBackfill0(tid,job){
  if(view==='analyst'&&an){an.gp=null;rsLoadAn()}
 }
 // the analyst page's game replay rows (our team)
-function rsLoadAn(){const s=an,tid=s?.tid;if(!tid)return;sb.from('team_roster').select('*').eq('team_id',tid).then(q=>{if(an!==s)return;s.canon=rosCanonOf(q.data||[]);if(view==='analyst'&&s.page==='stats')render()});allRows(()=>sb.from('player_round_stats').select('player_username,match_date,map,deaths,tok,tod,rok,rod,traded,trade_kills').eq('owner_team_id',tid).eq('is_our_team',true).order('id')).then(q=>{if(an!==s)return;s.gp=q.error?[]:tdrRows(tid,q.data||[],'match_date');s.gpErr=q.error&&rsNoCols(q.error);if(view==='analyst'&&s.page==='stats')render()})}
+function rsLoadAn(){const s=an,tid=s?.tid;if(!tid)return;const rload=()=>sb.from('team_roster').select('*').eq('team_id',tid).then(q=>{if(an!==s)return;s.ros=q.data||[];s.canon=rosCanonOf(s.ros);s.exK=new Set(s.ros.filter(r=>r.kind==='ex').flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))])));if(view==='analyst'&&s.page==='stats')render()});rload();allRows(()=>sb.from('player_round_stats').select('player_username,match_date,map,deaths,tok,tod,rok,rod,traded,trade_kills').eq('owner_team_id',tid).eq('is_our_team',true).order('id')).then(q=>{if(an!==s)return;s.gp=q.error?[]:tdrRows(tid,q.data||[],'match_date');s.gpErr=q.error&&rsNoCols(q.error);if(view==='analyst'&&s.page==='stats')render();
+  // a name in our replays must be on the roster: any that isn't is added as a player
+  if(canEditSch()&&!q.error)(async()=>{for(let i=0;i<20&&!s.ros;i++)await nap(250);if(an!==s||!s.ros)return;const known=new Set(s.ros.flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))]))),add=[...new Map((q.data||[]).map(x=>plBare(x.player_username)).filter(n=>n&&!known.has(norm(n))).map(n=>[norm(n),n])).values()];if(!add.length)return;const done=[];for(const n of add){const w=await sb.from('team_roster').insert({team_id:tid,name:n.slice(0,60)}).select().single();if(!w.error)done.push(n)}if(done.length){toast('Added to the roster: '+done.join(', '));rload()}})()})}
 // SCRIM PLAYER STATS, from scrim rounds: Team OPK / OPD (our first kill and death), Round OPK / OPD (the round's
 // first kill and death, when it was one of ours), the deaths marked, how many were traded, and trades made.
 // Players are matched by name: a map's five columns, so a roster name counts with or without an account.
@@ -5403,7 +5406,7 @@ function rostInner(){
  const unkH=`<details class="rosarc" data-c="rosunk"${rost.unkOpen?' open':''}><summary>Names in our replays that aren't on the roster${unk?': '+unk.length:''}</summary><p class="mu" style="font-size:12.5px;margin:6px 0">Add one as another name of a roster player, or add it to the roster, so its stats count.</p>${!unk?'<p class="mu">Loading…</p>':!unk.length?'<p class="mu">Every name in our replays matches the roster.</p>':unk.map(u=>`<div class="rosu"><b>${esc(u.n)}</b><span class="mu" style="font-size:12px">${plural(u.c,'round')}</span><select class="fi" data-plain data-c="runk" data-n="${esc(u.n)}" aria-label="Add ${esc(u.n)} as another name of"><option value="">Add as other name of…</option>${act.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select><button type="button" class="no" style="height:32px" data-a="rosunkadd" data-n="${esc(u.n)}">Add to roster</button></div>`).join('')}</details>`;
  return head+`<div>${act.length?act.map(rowH).join(''):'<p class="mu">No names on the roster yet.</p>'}</div>
  <form data-s="rost" class="row" style="gap:8px"><input id="rosn" class="fi" style="flex:1;min-width:0" maxlength="60" aria-label="In-game name" placeholder="In-game name">${rosKind('rosk','player')}<button class="go" style="flex:none">Add</button></form>
- ${unkH}${ex.length?`<details class="rosarc"><summary>Ex-players (archive): ${ex.length}</summary><p class="mu" style="font-size:12.5px;margin:6px 0">No longer on the team, so they don't show in the schedule, notes, rounds or anywhere else. Nothing is deleted: their goals, notes and stats stay, under Ex-players in the Player Hub. Set one back to Player to bring them back.</p>${ex.map(rowH).join('')}</details>`:''}`;
+ ${unk&&unk.length?unkH:''}${ex.length?`<details class="rosarc"><summary>Ex-players (archive): ${ex.length}</summary><p class="mu" style="font-size:12.5px;margin:6px 0">No longer on the team, so they don't show in the schedule, notes, rounds or anywhere else. Nothing is deleted: their goals, notes and stats stay saved. Set one back to Player to bring them back.</p>${ex.map(rowH).join('')}</details>`:''}`;
 }
 // names our replays use that no roster name (or other name) matches, with how many rounds each
 async function rosUnkLoad(){
@@ -5434,12 +5437,27 @@ const rosKind=(c,v,id,name)=>`<select class="fi" style="flex:0 1 120px;width:aut
 async function openTset(){
  view='tset';rost={tid:cur.id,list:null,players:[],err:''};render();
  if(!canEditSch())return;
- const s=rost,tid=s.tid,ids=[...new Set(allMem.filter(m=>m.team_id===tid&&plR(m.roles)).map(m=>m.user_id))],[r,p,iv]=await Promise.all([sb.from('team_roster').select('*').eq('team_id',tid),ids.length?sb.from('profiles').select('id,email,display_name').in('id',ids):{data:[]},sb.rpc('roster_invited',{p_team:tid})]);s.invited=iv?.error?[]:(iv?.data||[]);
+ const s=rost,tid=s.tid,mems=allMem.filter(m=>m.team_id===tid),ids=[...new Set(mems.map(m=>m.user_id))],[r,p,iv]=await Promise.all([sb.from('team_roster').select('*').eq('team_id',tid),ids.length?sb.from('profiles').select('id,email,display_name').in('id',ids):{data:[]},sb.rpc('roster_invited',{p_team:tid})]);s.invited=iv?.error?[]:(iv?.data||[]);
  if(rost!==s)return;
  s.err=r.error?(/schema cache|does not exist/i.test(r.error.message)?'The roster table is not set up yet. Paste stage9.sql into the Supabase SQL Editor and run it.':r.error.message):'';
  s.list=(r.data||[]).sort((a,b)=>a.name.localeCompare(b.name));
  s.players=(p.data||[]).map(x=>({id:x.id,name:x.display_name||'Team member'})).sort((a,b)=>a.name.localeCompare(b.name));
  const c=$('#rosc');if(view==='tset'&&c)c.innerHTML=rostInner();
+ if(!r.error)rosSync(s,mems,p.data||[]);
+}
+// everyone on the team (Manage Users) gets a roster name, linked to their account: Player accounts as players, the rest as staff.
+// A roster name with the same name is linked instead. Then every name in our replays that isn't on the roster is added as a player.
+async function rosSync(s,mems,profs){
+ const added=[];
+ for(const m of mems){if(s.list.some(x=>x.linked_user_id===m.user_id))continue;let nm=String(profs.find(x=>x.id===m.user_id)?.display_name||'').trim().slice(0,60);if(!nm){let i=1;nm='Team member';while(s.list.some(x=>norm(x.name)===norm(nm)))nm='Team member '+(++i)}
+  const same=s.list.find(x=>!x.linked_user_id&&rosNames(x).some(n=>norm(n)===norm(nm)));
+  if(same){const q=await sb.from('team_roster').update({linked_user_id:m.user_id}).eq('id',same.id).select().single();if(!q.error)Object.assign(same,q.data);continue}
+  if(s.list.some(x=>norm(x.name)===norm(nm)))continue;
+  const kind=plR(m.roles)?'player':'staff',q=await sb.from('team_roster').insert({team_id:s.tid,name:nm,linked_user_id:m.user_id,...(kind!=='player'?{kind}:{})}).select().single();if(!q.error){s.list.push(q.data);added.push(nm)}}
+ if(rost!==s)return;
+ await rosUnkLoad();if(rost!==s)return;
+ for(const u of s.unk||[]){if(s.list.some(r=>rosNames(r).some(x=>norm(x)===norm(u.n))))continue;const q=await sb.from('team_roster').insert({team_id:s.tid,name:u.n.slice(0,60)}).select().single();if(!q.error){s.list.push(q.data);added.push(u.n)}}
+ s.unk=[];if(added.length){toast('Added to the roster: '+added.join(', '));const c=$('#rosc');if(view==='tset'&&c)c.innerHTML=rostInner()}
 }
 async function addRoster(form){
  const inp=form.querySelector('#rosn'),name=inp.value.trim();
