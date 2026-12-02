@@ -541,7 +541,7 @@ function scrimDetail(){
  <section class="cd mvc" style="gap:8px"><h2 style="font-size:15px;font-weight:600">Player notes</h2>${scr.dErr?`<p>${esc(scr.dErr)}</p>`:!scr.pn?'<p class="mu">Loading…</p>':scrPnH(s,pnList,can)}</section></div></div>`;
 }
 // the name of a note's player: its roster name, or the account's name for older notes
-const scrPnWho=x=>(scr.roster||[]).find(r=>r.id===x.roster_id)?.name||(scr.people||[]).find(p=>p.id===x.user_id)?.name||(scr.roster||[]).find(r=>r.linked_user_id&&r.linked_user_id===x.user_id)?.name||'Player';
+const scrPnWho=x=>(scr.roster||[]).find(r=>r.id===x.roster_id)?.name||(scr.roster||[]).find(r=>r.linked_user_id&&r.linked_user_id===x.user_id)?.name||(scr.people||[]).find(p=>p.id===x.user_id)?.name||'Player';
 function scrPnH(s,list,can){
  const f=scr.pnf||{},ros=(scr.roster||[]).filter(rosActive),maps=s.maps||[];
  const rows=list.slice().sort((a,b)=>scrPnWho(a).localeCompare(scrPnWho(b))||String(a.map).localeCompare(String(b.map))).map(x=>`<div class="row" style="gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--bd)"><span class="av">${esc(scrPnWho(x)[0].toUpperCase())}</span><div style="min-width:0;flex:1"><b style="font-weight:600">${esc(scrPnWho(x))}</b> <span class="mu" style="font-size:12.5px">${x.map?esc(x.map):'Whole scrim'}</span><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.notes)}</p></div>${can&&x.id?`<span class="row" style="gap:4px"><button class="no" style="height:28px;font-size:12px" data-a="pnedit" data-id="${x.id}">Edit</button><button class="no" style="height:28px;font-size:12px" data-a="pndel" data-id="${x.id}">Delete</button></span>`:''}</div>`).join('')||'<p class="mu">No player notes.</p>';
@@ -883,7 +883,7 @@ async function fetchSch(){
  sch.roster.forEach(x=>{if(x.linked_user_id)sch.names[x.linked_user_id]=x.name;sch.names['r:'+x.id]=x.name});
  sch.members=mids.filter(i=>sch.names[i]).map(i=>({id:i,name:sch.names[i]})).sort((a,b)=>a.name.localeCompare(b.name));
  sch.rosterOnly=sch.roster.filter(x=>!x.linked_user_id&&rosActive(x)).map(x=>({id:'r:'+x.id,name:x.name,noacc:true})).sort((a,b)=>a.name.localeCompare(b.name));
- sch.players=[...sch.members.filter(p=>!sch.ex.has(p.id)&&allMem.some(m=>m.team_id===tid&&m.user_id===p.id&&plR(m.roles))),...sch.rosterOnly];
+ sch.players=[...sch.roster.filter(rosActive).sort(rosOrd).map(x=>({id:x.linked_user_id||'r:'+x.id,name:x.name,noacc:!x.linked_user_id})),...sch.members.filter(p=>!sch.ex.has(p.id)&&!sch.roster.some(x=>x.linked_user_id===p.id)&&allMem.some(m=>m.team_id===tid&&m.user_id===p.id&&plR(m.roles)))];
  const mg=isPl()?await sb.from('journal_goals').select('id,title,deadline,status').eq('team_id',tid).eq('user_id',me.id):{data:[]};
  if(sch?.tid!==tid)return;
  sch.goals=(mg.data||[]).filter(g=>g.deadline&&g.status!=='done').map(goalEvent);
@@ -917,7 +917,7 @@ const goalSort=(a,b)=>(a.status==='done')-(b.status==='done')||(a.deadline||'999
 async function openPlayer(page){
  if(view==='dash'&&pl)pl.fromRoster=false;
  view='player';
- if(!pl||pl.tid!==cur.id)pl={tid:cur.id,uid:isPl()?me.id:(allMem.find(m=>m.team_id===cur.id&&plR(m.roles))?.user_id||''),names:{},players:[]};
+ if(!pl||pl.tid!==cur.id)pl={tid:cur.id,uid:isPl()?me.id:'',names:{},players:[]};
  if(!pl.uid&&canViewPl()){const ro=await sb.from('team_roster').select('*').eq('team_id',cur.id);const f=(ro.data||[]).filter(rosActive).sort((a,b)=>a.name.localeCompare(b.name))[0];if(f)pl.uid=f.linked_user_id||'r:'+f.id}
  if(!canViewPl()&&isPl())pl.uid=me.id;
  Object.assign(pl,{page,goals:null,notes:[],events:[],stats:[],err:'',form:null,noteFor:null});
@@ -4528,16 +4528,18 @@ async function openCover(){
  if(!canEditSch())return;
  const s=cov,tid=s.tid,ids=[...new Set(allMem.filter(m=>m.team_id===tid&&plR(m.roles)).map(m=>m.user_id))],none={data:[]};
  const[e,c,g,t,o,p]=await Promise.all([sb.from('schedule_entries').select('*').eq('team_id',tid).then(q=>tdrQ(tid,q,'entry_date')),sb.from('scrims').select('*').eq('team_id',tid).then(q=>tdrQ(tid,q,'scrim_date')),sb.from('journal_goals').select('*').eq('team_id',tid),sb.from('strats').select('*').eq('team_id',tid),sb.from('strat_opens').select('*').eq('team_id',tid).eq('user_id',me.id),ids.length?sb.from('profiles').select('id,email,display_name').in('id',ids):none]);
+ const rq=await sb.from('team_roster').select('*').eq('team_id',tid);
  if(cov!==s)return;
  const nm=Object.fromEntries((p.data||[]).map(x=>[x.id,x.display_name||'Team member'])),td=today(),end=addD(td,6),ev=e.data||[];
+ const ro=rq.data||[],rex=rosEx(ro),people=[...ro.filter(rosActive).sort(rosOrd).map(x=>({id:x.linked_user_id||'r:'+x.id,rid:x.id,uid:x.linked_user_id||null,name:x.name})),...ids.filter(i=>!rex.has(i)&&!ro.some(x=>x.linked_user_id===i)).map(i=>({id:i,rid:null,uid:i,name:nm[i]||'Player'}))],whose=x=>people.find(pp=>(pp.uid&&x.user_id===pp.uid)||(pp.rid&&x.roster_id===pp.rid));
  Object.assign(s,{ready:true,evErr:e.error?schE(e.error):'',scErr:c.error?sErr(c.error):'',gErr:g.error?pErr(g.error):'',stErr:t.error||o.error?stErr(t.error||o.error):''});
  s.next=ev.filter(x=>{const d=schLocal(x).d;return d>=td&&d<=end}).sort((a,b)=>schKey(a).localeCompare(schKey(b)));
- s.off=ev.filter(x=>x.kind==='off_day'&&schLocal(x).d>=td).sort((a,b)=>schKey(a).localeCompare(schKey(b))).slice(0,8).map(x=>({d:schLocal(x).d,title:x.title,who:x.user_id?nm[x.user_id]||'Team member':'Whole team'}));
+ s.off=ev.filter(x=>x.kind==='off_day'&&schLocal(x).d>=td&&!rex.has(schWho(x))).sort((a,b)=>schKey(a).localeCompare(schKey(b))).slice(0,8).map(x=>({d:schLocal(x).d,title:x.title,who:whose(x)?.name||(x.user_id||x.roster_id?'Team member':'Whole team')}));
  {const [gm,gt]=await Promise.all([sb.from('scout_matches').select('*').eq('owner_team_id',tid).order('match_date',{ascending:false}).limit(300),sb.from('scout_teams').select('name,aliases,site_team_id').eq('owner_team_id',tid)]);if(cov!==s)return;
   const k=new Set([cur.name,...(cur.aliases||[]),cur.liquipedia].filter(Boolean).map(norm));(gt.data||[]).filter(t=>t.site_team_id===tid).forEach(t=>[t.name,...(t.aliases||[])].forEach(x=>x&&k.add(norm(x))));
   s.games=tdrRows(tid,gm.error?[]:gm.data||[],'match_date').map(g=>{const us=k.has(norm(g.team)),them=k.has(norm(g.opponent));if(us===them)return null;const sc=parseScore(g.round_score);return{id:g.id,date:g.match_date,opp:us?g.opponent:g.team,map:g.map,league:g.league||'',score:sc?(us?sc.a+'-'+sc.b:sc.b+'-'+sc.a):''}}).filter(Boolean).slice(0,5)}
  s.scr=(c.data||[]).filter(x=>x.scrim_date<=td).sort((a,b)=>b.scrim_date.localeCompare(a.scrim_date)||String(b.created_at).localeCompare(String(a.created_at))).slice(0,5);
- s.pl=ids.map(i=>{const gs=(g.data||[]).filter(x=>x.user_id===i&&x.status!=='done');return{id:i,name:nm[i]||'Player',n:gs.length,late:gs.filter(x=>x.deadline&&daysTo(x.deadline)<0).length}}).sort((a,b)=>a.name.localeCompare(b.name));
+ s.pl=people.map(pp=>{const gs=(g.data||[]).filter(x=>whose(x)===pp&&x.status!=='done');return{id:pp.id,name:pp.name,n:gs.length,late:gs.filter(x=>x.deadline&&daysTo(x.deadline)<0).length}});
  s.rec=(o.data||[]).sort((a,b)=>String(b.opened_at).localeCompare(String(a.opened_at))).map(x=>(t.data||[]).find(y=>y.id===x.strat_id)).filter(Boolean).slice(0,5);
  if(view==='cover')render();
 }
