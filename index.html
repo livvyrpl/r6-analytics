@@ -4666,15 +4666,23 @@ function spGames(rows){
 const spSum=(a,b)=>{if(!a)return b||null;if(!b)return a;const o={...a};for(const k of ['rounds','tok','tod','rok','rod','tokN','todN','rokN','rodN','dm','tr','tm'])o[k]=(a[k]||0)+(b[k]||0);return o};
 // older replays: work the openings and trades out from each round's saved replay
 async function rsBackfill(tid,b){
- const q=await allRows(()=>sb.from('player_round_stats').select('id,owner_team_id,match_id,round_number,player_username').eq('owner_team_id',tid).is('rok',null).order('id'));
- if(q.error)return toast(rsNoCols(q.error)?'Openings and trades from replays need a database update. Paste stage65.sql into the Supabase SQL Editor and run it.':q.error.message);
- const groups=new Map();for(const x of q.data||[]){const k=x.match_id+'|'+x.round_number;(groups.get(k)||groups.set(k,[]).get(k)).push(x)}
- if(!groups.size)return toast('Every replay round already has its openings and trades.');
- if(b)b.disabled=true;const job=actStart(`Openings and trades from ${plural(groups.size,'replay round')}`);let done=0,miss=0;
- for(const [k,rows] of groups){const[mid,rn]=[k.slice(0,k.lastIndexOf('|')),+k.slice(k.lastIndexOf('|')+1)];let R=null;try{R=await rpLoad(tid,mid,rn)}catch{}
-  if(!R?.kills||!R.players){miss++;continue}const o=rsOpen(R),up=rows.map(x=>{const v=o[x.player_username]||Object.entries(o).find(([n])=>norm(n)===norm(x.player_username))?.[1]||{tok:false,tod:false,rok:false,rod:false,traded:false,trade_kills:0};return{id:x.id,owner_team_id:x.owner_team_id,match_id:x.match_id,round_number:x.round_number,player_username:x.player_username,...v}});
-  const w=await sb.from('player_round_stats').upsert(up,{onConflict:'id'});if(w.error){miss++;continue}done++;if(done%10===0)actSet(job,{detail:done+' of '+groups.size,pct:Math.round(done/groups.size*100)})}
- actEnd(job,'ok',`${plural(done,'round')} filled in${miss?` · ${miss} without a saved replay`:''}`);if(b)b.disabled=false;
+ if(rsBackfill.on)return toast('Already filling in openings and trades: see Activity.');rsBackfill.on=true;if(b)b.disabled=true;const job=actStart('Openings and trades: finding replay rounds…');
+ try{await rsBackfill0(tid,job)}catch(e){actEnd(job,'warn','Stopped: '+(e.message||e))}finally{rsBackfill.on=false;if(b&&b.isConnected)b.disabled=false}
+}
+async function rsBackfill0(tid,job){
+ const q=await allRows(()=>{const x=sb.from('player_round_stats').select('id,owner_team_id,match_id,round_number,player_username,rok').eq('owner_team_id',tid);return (typeof x.is==='function'?x.is('rok',null):x).order('id')});
+ if(q.error)return actEnd(job,'warn',rsNoCols(q.error)?'It needs a database update first: paste stage65.sql into the Supabase SQL Editor and run it.':q.error.message);
+ const groups=new Map();for(const x of (q.data||[]).filter(x=>x.rok==null)){const k=x.match_id+'|'+x.round_number;(groups.get(k)||groups.set(k,[]).get(k)).push(x)}
+ if(!groups.size)return actEnd(job,'ok','Every replay round already has its openings and trades.');
+ actSet(job,{title:`Openings and trades from ${plural(groups.size,'replay round')}`,detail:'0 of '+groups.size,pct:0});let done=0,miss=0;
+ // four rounds at a time
+ const todo=[...groups],one=async([k,rows])=>{const[mid,rn]=[k.slice(0,k.lastIndexOf('|')),+k.slice(k.lastIndexOf('|')+1)];let R=null;try{R=await rpLoad(tid,mid,rn)}catch{}
+  if(!R?.kills||!R.players){miss++;return}const o=rsOpen(R),up=rows.map(x=>{const v=o[x.player_username]||Object.entries(o).find(([n])=>norm(n)===norm(x.player_username))?.[1]||{tok:false,tod:false,rok:false,rod:false,traded:false,trade_kills:0};return{id:x.id,v}});
+  // players with the same numbers are saved together
+  const by=new Map();up.forEach(x=>{const k=JSON.stringify(x.v);(by.get(k)||by.set(k,{v:x.v,ids:[]}).get(k)).ids.push(x.id)});
+  for(const g of by.values()){const w=await sb.from('player_round_stats').update(g.v).in('id',g.ids);if(w.error){miss++;return}}done++};
+ await Promise.all([0,1,2,3].map(async()=>{while(todo.length){await one(todo.shift());actSet(job,{detail:(done+miss)+' of '+groups.size,pct:Math.round((done+miss)/groups.size*100)})}}));
+ actEnd(job,'ok',`${plural(done,'round')} filled in${miss?` · ${miss} without a saved replay`:''}`);
  if(view==='analyst'&&an){an.gp=null;rsLoadAn()}
 }
 // the analyst page's game replay rows (our team)
