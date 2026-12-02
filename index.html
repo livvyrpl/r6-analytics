@@ -998,9 +998,9 @@ function statsB(){
  const r=pl.stats,n=r.length,sl=statLine(r);
  const fmt=(v,p)=>p?Math.round(v*100)+'%':v.toFixed(2),st=(l,v)=>`<div class="stat"><span class="mu">${l}</span><b>${v}</b></div>`;
  const ops=Object.values(r.reduce((m,x)=>{const o=m[x.operator]||(m[x.operator]={op:x.operator,n:0,k:0,d:0,q:0});o.n++;o.k+=x.kills;o.d+=+x.died;o.q+=+x.kost_point;return m},{})).sort((a,b)=>b.n-a.n||a.op.localeCompare(b.op));
- const sp=pl.sp;
+ const sp=spSum(pl.sp,spGames(pl.stats));
  return `<div class="tiles">${st('KOST',sl.kost)}${st('K/D',sl.kd)}${st('Headshot %',sl.hs)}</div>
- ${spHas(sp)?`<div class="cd" style="margin-top:16px;gap:10px"><h2 style="font-size:15px;font-weight:600">Openings and trades <span class="mu" style="font-weight:400;font-size:12.5px">from scrim rounds</span></h2><div class="tiles">${st('Team OPK-OPD',spRec(sp,'tok','tod'))}${st('Team OPK %',spPct(sp.tok,sp.tokN))}${st('Team OPD %',spPct(sp.tod,sp.todN))}</div><div class="tiles">${st('Round OPK-OPD',spRec(sp,'rok','rod'))}${st('Round OPK %',spPct(sp.rok,sp.rokN))}${st('Round OPD %',spPct(sp.rod,sp.rodN))}</div><div class="tiles">${st('Traded %',spPct(sp.tr,sp.dm))}${st('Trades made',sp.tm)}</div><p class="mu" style="font-size:12.5px">Percentages count the rounds this player played where that box was filled in.</p></div>`:''}
+ ${spHas(sp)?`<div class="cd" style="margin-top:16px;gap:10px"><h2 style="font-size:15px;font-weight:600">Openings and trades <span class="mu" style="font-weight:400;font-size:12.5px">from game replays and scrim rounds</span></h2><div class="tiles">${st('Team OPK-OPD',spRec(sp,'tok','tod'))}${st('Team OPK %',spPct(sp.tok,sp.tokN))}${st('Team OPD %',spPct(sp.tod,sp.todN))}</div><div class="tiles">${st('Round OPK-OPD',spRec(sp,'rok','rod'))}${st('Round OPK %',spPct(sp.rok,sp.rokN))}${st('Round OPD %',spPct(sp.rod,sp.rodN))}</div><div class="tiles">${st('Traded %',spPct(sp.tr,sp.dm))}${st('Trades made',sp.tm)}</div><p class="mu" style="font-size:12.5px">Percentages count the rounds this player played where that box was filled in.</p></div>`:''}
  ${n?'':`<div class="cd" style="margin-top:16px"><p>No replays imported yet. Stats appear here once your analyst imports matches.</p>${(pl.linked||[]).length?'':`<p class="mu">${ownP()?'Your coach also needs to link your in-game name to your account in Team Settings.':'This player has no in-game name linked yet. Link one in Team Settings.'}</p>`}</div>`}
  <div class="cd" style="margin-top:16px;gap:10px"><h2 style="font-size:15px;font-weight:600">Operators played</h2><div style="overflow-x:auto"><table class="tbl"><thead><tr><th scope="col">Operator</th><th scope="col" class="num">Rounds</th><th scope="col" class="num">Kills</th><th scope="col" class="num">Deaths</th><th scope="col" class="num">K/D</th><th scope="col" class="num">KOST</th></tr></thead><tbody>${ops.length?ops.map(o=>`<tr><td><span class="opr">${opIcon(o.op)}${esc(o.op)}</span></td><td class="num">${o.n}</td><td class="num">${o.k}</td><td class="num">${o.d}</td><td class="num">${fmt(o.d?o.k/o.d:o.k)}</td><td class="num">${fmt(o.q/o.n,1)}</td></tr>`).join(''):'<tr><td colspan="6" class="mu">No operators yet.</td></tr>'}</tbody></table></div></div>`;
 }
@@ -1039,7 +1039,7 @@ async function openRoster(){
  const people=[...act.map(x=>({id:x.linked_user_id||'r:'+x.id,rid:x.id,uid:x.linked_user_id||null,name:x.name})),...acc.map(i=>({id:i,rid:null,uid:i,name:nm[i]||'Player'}))];
  const whose=x=>people.find(pp=>(pp.uid&&x.user_id===pp.uid)||(pp.rid&&x.roster_id===pp.rid));
  const off=(e.data||[]).filter(x=>x.kind==='off_day'&&schLocal(x).d>=t&&!ex.has(schWho(x))).sort((a,b)=>schKey(a).localeCompare(schKey(b)));
- s.rows=people.map(pp=>{const mine=x=>(pp.uid&&x.user_id===pp.uid)||(pp.rid&&x.roster_id===pp.rid),gs=g.data.filter(x=>mine(x)&&x.status!=='done');return{id:pp.id,name:pp.name,stat:statLine(r.data.filter(x=>(pp.uid&&x.user_id===pp.uid)||norm(x.player_username)===norm(pp.name))),sp:spm.get(norm(pp.name)),active:gs.length,late:gs.filter(x=>x.deadline&&daysTo(x.deadline)<0).length,off:off.find(mine)}});
+ s.rows=people.map(pp=>{const mine=x=>(pp.uid&&x.user_id===pp.uid)||(pp.rid&&x.roster_id===pp.rid),gs=g.data.filter(x=>mine(x)&&x.status!=='done');return{id:pp.id,name:pp.name,stat:statLine(r.data.filter(x=>(pp.uid&&x.user_id===pp.uid)||norm(x.player_username)===norm(pp.name))),sp:spSum(spm.get(norm(pp.name)),spGames(r.data.filter(x=>(pp.uid&&x.user_id===pp.uid)||norm(x.player_username)===norm(pp.name)))),active:gs.length,late:gs.filter(x=>x.deadline&&daysTo(x.deadline)<0).length,off:off.find(mine)}});
  s.off=off.slice(0,8).map(x=>({d:schLocal(x).d,title:x.title,who:whose(x)?.name||(x.user_id||x.roster_id?'Team member':'Whole team')}));
  s.late=g.data.filter(x=>x.status!=='done'&&x.deadline&&daysTo(x.deadline)<0&&whose(x)).sort((a,b)=>a.deadline.localeCompare(b.deadline)).map(x=>({...x,who:whose(x).name,pid:whose(x).id}));
  if(view==='roster')render();
@@ -1116,7 +1116,7 @@ async function openAnalyst(page){
  if(page==='import')scr={tid:cur.id,st:'form',list:[],err:'',id:null,people:null,notes:{},dErr:''};
  render();
  if(!canAnView()||!canAn()&&!['over','stats'].includes(page))return;
- scrPlLoad(an.tid).then(x=>{if(an&&an.tid===cur?.id){an.sp=x;if(view==='analyst'&&an.page==='stats')render()}}).catch(()=>{});
+ rsLoadAn();scrPlLoad(an.tid).then(x=>{if(an&&an.tid===cur?.id){an.sp=x;if(view==='analyst'&&an.page==='stats')render()}}).catch(()=>{});
  const s=an,tid=s.tid;let[r,m,gm,gt]=await Promise.all([sb.from('scrims').select('*').eq('team_id',tid),sb.from('scrim_map_results').select('*').eq('team_id',tid),allRows(()=>sb.from('scout_matches').select('*').eq('owner_team_id',tid).order('id')),sb.from('scout_teams').select('name,aliases,site_team_id').eq('owner_team_id',tid)]);
  {const k=new Set([cur.name,...(cur.aliases||[]),cur.liquipedia].filter(Boolean).map(norm));(gt.data||[]).filter(t=>t.site_team_id===tid).forEach(t=>[t.name,...(t.aliases||[])].forEach(x=>x&&k.add(norm(x))));
   const rows=tdrRows(tid,gm.error?[]:gm.data||[],'match_date');s.games=rows.map(g=>{const us=k.has(norm(g.team)),them=k.has(norm(g.opponent));if(us===them)return null;const sc=parseScore(g.round_score),sw=!us;const bans=[g.our_atk_ban,g.our_def_ban,g.opp_atk_ban,g.opp_def_ban].map(x=>String(x||'').trim()).filter(Boolean);
@@ -1310,8 +1310,13 @@ function aOverB(){
 }
 // openings and trades by player, from scrim rounds, with the page's dates and map
 function aSpH(){
- if(an.mode!=='our')return '';const mf2=norm(an.map),rr=(an.sp||[]).filter(r=>(!an.from||r._d>=an.from)&&(!an.to||r._d<=an.to)&&(!mf2||norm(r.map)===mf2)),P=[...scrPlCalc(rr).values()].filter(x=>x.rounds).sort((a,b)=>b.rounds-a.rounds||a.name.localeCompare(b.name));
- return `<section class="cd" style="gap:10px;margin-top:16px"><h2 style="font-size:15px;font-weight:600">Openings and trades by player <span class="mu" style="font-weight:400;font-size:12.5px">from scrim rounds · OPK in green, OPD in red · percentages count the rounds where that box was filled in</span></h2>${P.length?`<div class="spg">${P.map(spCard).join('')}</div>`:'<p class="mu">No scrim rounds in this range yet. Add them on a scrim\'s Edit page.</p>'}</section>`;
+ if(an.mode!=='our')return '';const mf2=norm(an.map),inR=(d,m)=>(!an.from||d>=an.from)&&(!an.to||d<=an.to)&&(!mf2||norm(m)===mf2),scr2=an.src==='all';
+ const M=new Map(),key=n=>norm(plBare(n));
+ if(scr2)for(const x of scrPlCalc((an.sp||[]).filter(r=>inR(r._d,r.map))).values())if(x.rounds)M.set(key(x.name),{...x});
+ const gb=new Map();for(const x of (an.gp||[]).filter(r=>inR(r.match_date,r.map))){const k=key(x.player_username);(gb.get(k)||gb.set(k,{n:plBare(x.player_username),l:[]}).get(k)).l.push(x)}
+ for(const [k,g] of gb){const v=spGames(g.l);if(!v)continue;const o=M.get(k);M.set(k,o?{...spSum(o,v),name:o.name}:{...v,name:g.n})}
+ const P=[...M.values()].filter(x=>x.rounds).sort((a,b)=>b.rounds-a.rounds||a.name.localeCompare(b.name));
+ return `<section class="cd" style="gap:10px;margin-top:16px"><div class="row wrap" style="justify-content:space-between;gap:8px;align-items:baseline"><h2 style="font-size:15px;font-weight:600">Openings and trades by player <span class="mu" style="font-weight:400;font-size:12.5px">from game replays${scr2?' and scrim rounds':''} · OPK in green, OPD in red</span></h2>${canAn()?'<button class="no" style="height:28px;font-size:12px" data-a="rsfill" title="Work out openings and trades for replays imported before this was added">Fill in from older replays</button>':''}</div>${an.gpErr?'<p class="mu" style="font-size:12.5px">Openings and trades from game replays need a database update: paste stage65.sql into the Supabase SQL Editor and run it.</p>':''}${P.length?`<div class="spg">${P.map(spCard).join('')}</div>`:`<p class="mu">Nothing in this range yet. Game replays add these when imported (press Fill in from older replays for ones imported before)${scr2?', and scrims from their rounds':''}.</p>`}</section>`;
 }
 function aStatsB(){return aStatsB0()+aSpH()}
 function spCard(x){
@@ -1375,7 +1380,7 @@ function drawCharts(){
  const catAxis=(o={})=>({ticks:{color:mu,font,autoSkip:true,maxRotation:0},grid:{display:false},border:{color:grid},...o});
  const{pts,pct}=an.d,el=id=>document.getElementById(id),maps=[...an.d.maps].sort((a,b)=>b.W/b.g-a.W/a.g||b.g-a.g||a.name.localeCompare(b.name)),sideAll=e=>{const w=e.aw+e.dw,n=w+e.al+e.dl;return n?w/n:-1},sides=[...an.d.sides].sort((a,b)=>sideAll(b)-sideAll(a)||a.name.localeCompare(b.name));
  if(el('acTime')&&pts.length)charts.push(new Chart(el('acTime'),{type:'line',data:{labels:pts.map(p=>dLabel(p.date,{month:'short',day:'numeric'})),datasets:[{label:'Win rate so far',data:pts.map(p=>p.rate),borderColor:pk,backgroundColor:pk,borderWidth:2,pointRadius:4,pointHoverRadius:6,pointHitRadius:14,tension:0}]},options:base({interaction:{mode:'nearest',intersect:false},scales:{x:catAxis(),y:pctAxis()},plugins:{legend:{display:false},tooltip:{...tip,callbacks:{title:i=>`vs ${pts[i[0].dataIndex].opp}`,label:i=>{const p=pts[i.dataIndex];return[`${p.score||'No score'} · ${resWord[p.r]}`,`Win rate so far: ${p.rate}%`]}}}}})}));
- if(el('acWin')&&maps.length)charts.push(new Chart(el('acWin'),{type:'bar',data:{labels:maps.map(e=>e.name),datasets:[{label:'Win rate',data:maps.map(e=>Math.round(e.W/e.g*100)),backgroundColor:pk,borderRadius:4,borderSkipped:'start',barThickness:14,minBarLength:3}]},options:base({indexAxis:'y',scales:{x:pctAxis(),y:catAxis({ticks:{color:mu,font,autoSkip:false}})},plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:i=>{const e=maps[i.dataIndex];return `${i.raw}% win rate · ${e.W}-${e.L}${e.D?'-'+e.D:''} in ${plural(e.g,'game')}`}}}}})}));
+ if(el('acWin')&&maps.length)charts.push(new Chart(el('acWin'),{type:'bar',plugins:[{id:'wl',afterDatasetsDraw(c){const g=c.ctx,m=c.getDatasetMeta(0),R=c.chartArea.right;g.save();g.font='600 12px Inter,system-ui,sans-serif';g.textBaseline='middle';m.data.forEach((b,i)=>{const e=maps[i],t=e.W+'-'+e.L+(e.D?'-'+e.D:'')+'  ·  '+Math.round(e.W/e.g*100)+'%',w=g.measureText(t).width,inside=b.x+8+w>R;g.fillStyle=inside?'#0b0b10':'#ece8f0';g.textAlign=inside?'right':'left';g.fillText(t,inside?b.x-8:b.x+8,b.y)});g.restore()}}],data:{labels:maps.map(e=>e.name),datasets:[{label:'Win rate',data:maps.map(e=>Math.round(e.W/e.g*100)),backgroundColor:pk,borderRadius:4,borderSkipped:'start',barThickness:14,minBarLength:3}]},options:base({indexAxis:'y',scales:{x:pctAxis(),y:catAxis({ticks:{color:mu,font,autoSkip:false}})},plugins:{legend:{display:false},tooltip:{...tip,callbacks:{label:i=>{const e=maps[i.dataIndex];return `${i.raw}% win rate · ${e.W}-${e.L}${e.D?'-'+e.D:''} in ${plural(e.g,'game')}`}}}}})}));
  if(el('acSide')&&sides.length)charts.push(new Chart(el('acSide'),{type:'bar',data:{labels:sides.map(e=>e.name),datasets:[{label:'Attack',data:sides.map(e=>pct(e.aw,e.al)),backgroundColor:ATK,borderRadius:4,borderSkipped:'start',barThickness:12,minBarLength:3},{label:'Defense',data:sides.map(e=>pct(e.dw,e.dl)),backgroundColor:DEF,borderRadius:4,borderSkipped:'start',barThickness:12,minBarLength:3}]},options:base({indexAxis:'y',scales:{x:pctAxis(),y:catAxis({ticks:{color:mu,font,autoSkip:false}})},plugins:{legend:{position:'top',align:'start',labels:{color:mu,font,usePointStyle:true,pointStyle:'circle',boxWidth:8,boxHeight:8}},tooltip:{...tip,displayColors:true,callbacks:{label:i=>{const e=sides[i.dataIndex],a=i.datasetIndex===0;return `${a?'Attack':'Defense'}: ${i.raw===null?'no rounds':i.raw+'%'} (${a?e.aw+'-'+e.al:e.dw+'-'+e.dl} rounds)`}}}}})}));
 }
 const fmtSize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
@@ -1794,10 +1799,11 @@ async function recSave(key,b,quiet,auto){
   const side=v=>v==='Attack'?'attack':v==='Defense'?'defense':'';
   const rounds=fresh.map(r=>{const ops=i=>r.players.filter(p=>p.teamIndex===i).map(p=>recOp(c,r,p)),mine=ops(t1),row={owner_team_id:tid,match_id:mid,round_date:game.match_date,map:game.map,round_number:r.roundNumber,team:game.team,opponent:game.opponent,side:r.teams[t1]?.role||'',site:r.site||'',result:r.winningTeam===null?'':r.winningTeam===t1?'W':'L',opponent_operators:ops(t2).join(' ')};[0,1,2,3,4].forEach(i=>row['operator_'+(i+1)]=mine[i]||'');return row});
   const stats=fresh.flatMap(r=>r.players.filter(p=>p.username).map(p=>({owner_team_id:tid,scout_match_id:game.id,match_id:rid,round_number:r.roundNumber,match_date:game.match_date,map:game.map,player_username:p.username,team_name:p.teamIndex===t1?game.team:game.opponent,is_our_team:our!==null&&our!==undefined&&p.teamIndex===our,user_id:our!==null&&our!==undefined&&p.teamIndex===our?(a.rlinks||[]).find(l=>plKeys(l.name).some(k=>plKeys(p.username).includes(k)))?.linked_user_id||null:null,operator:recOp(c,r,p),operator_id:recOp(c,r,p)===repOp(p.operator)?p.operatorId||'':'',side:side(p.role),kills:i32(p.kills),deaths:i32(p.deaths),assists:i32(p.assists),headshots:Math.min(i32(p.headshots),i32(p.kills)),match_score:i32(p.score),kost_point:repKost(r,p)})));
+  {const rso=new Map(fresh.map(r=>[r.roundNumber,rsOpen(r)]));stats.forEach(x=>Object.assign(x,rso.get(x.round_number)?.[x.player_username]||{}))}
   const bad0=a.bad?.[s.id]||new Set(),bad=new Set([...bad0,...[...(s.replayed||[])].filter(n=>!a.replOk?.[s.id]?.has(n))]),isBad=x=>bad.has(x.round_number);
   for(const [rows,over] of [[rounds.filter(x=>!isBad(x)),false],[rounds.filter(isBad),true]])if(rows.length){const w1=await sb.from('scout_rounds').upsert(rows,{onConflict:'owner_team_id,round_number,dedupe_key',ignoreDuplicates:!over});if(w1.error)throw w1.error}
   {const gid=game.replay_match_id,moves=fresh.filter(r=>gid&&r.matchId&&(r.matchId!==gid||(r.rpRound&&r.rpRound!==r.roundNumber)));if(moves.length)(async()=>{for(let i=0;i<60&&(rpQ.length||rpBusy);i++)await nap(1000);for(const r of moves)await rpCopy(tid,r.matchId,r.rpRound||r.roundNumber,gid,r.roundNumber)})()}
-  for(const [rows,over] of [[stats.filter(x=>!isBad(x)),false],[stats.filter(isBad),true]])if(rows.length){const w2=await sb.from('player_round_stats').upsert(rows,{onConflict:'owner_team_id,match_id,round_number,player_key',ignoreDuplicates:!over});if(w2.error)throw w2.error}
+  for(const [rows,over] of [[stats.filter(x=>!isBad(x)),false],[stats.filter(isBad),true]])if(rows.length){let w2=await sb.from('player_round_stats').upsert(rows,{onConflict:'owner_team_id,match_id,round_number,player_key',ignoreDuplicates:!over});if(w2.error&&rsNoCols(w2.error)){rows.forEach(x=>RS_KEYS.forEach(k=>delete x[k]));w2=await sb.from('player_round_stats').upsert(rows,{onConflict:'owner_team_id,match_id,round_number,player_key',ignoreDuplicates:!over})}if(w2.error)throw w2.error}
   if(s.replayed?.size)(a.replOk||(a.replOk={}))[rid]=new Set([...(a.replOk[rid]||[]),...s.replayed]);
   if((s.cands||[]).length>1)await recJoinClean(a,s,game);
   if(bad0.size){const unk=r=>r.players.some(p=>/unknown/i.test(recOp(c,r,p)||''));const again=fresh.filter(r=>bad0.has(r.roundNumber));a.asGood=a.asGood||{};a.asGood[s.id]=new Set([...(a.asGood[s.id]||[]),...again.filter(unk).map(r=>r.roundNumber)]);recGoodAdd(s.id,again.filter(unk).map(r=>r.roundNumber));a.fixedN=(a.fixedN||0)+again.filter(r=>!unk(r)).length}
@@ -4638,6 +4644,41 @@ async function allRowsRaw(q){
  const out=[...first.data];
  for(let i=1000;;i+=6000){const rs=await Promise.all([0,1,2,3,4,5].map(k=>q().range(i+k*1000,i+k*1000+999)));for(const r of rs){if(r.error)return r;out.push(...r.data);if(r.data.length<1000)return{data:out}}}
 }
+// OPENINGS AND TRADES FROM A REPLAY ROUND'S KILL FEED, for each player: their team's first kill or death (tok / tod),
+// the round's first kill or death (rok / rod), a death traded by a teammate within 10 seconds, and trade kills made
+function rsOpen(r){
+ const team=n=>(r.players||[]).find(p=>p.username===n)?.teamIndex,out={},o=n=>out[n]||(out[n]={tok:false,tod:false,rok:false,rod:false,traded:false,trade_kills:0});
+ (r.players||[]).forEach(p=>{if(p.username)o(p.username)});
+ const K=(r.kills||[]).filter(k=>k.killer&&k.target&&team(k.target)!=null),T=k=>+(k.timeSeconds??k.time)||0;
+ if(K[0]&&team(K[0].killer)!=null){o(K[0].killer).rok=true;o(K[0].target).rod=true}
+ for(const ti of [0,1]){const k=K.find(x=>team(x.killer)===ti&&team(x.target)!==ti);if(k)o(k.killer).tok=true;const d=K.find(x=>team(x.target)===ti);if(d)o(d.target).tod=true}
+ K.forEach((d,i)=>{const ti=team(d.target),tk=team(d.killer);if(tk==null||tk===ti)return;const tr=K.slice(i+1).find(x=>x.target===d.killer&&team(x.killer)===ti&&Math.abs(T(d)-T(x))<=10);if(tr){o(d.target).traded=true;o(tr.killer).trade_kills++}});
+ return out;
+}
+const RS_KEYS=['tok','tod','rok','rod','traded','trade_kills'];
+const rsNoCols=e=>/\b(tok|tod|rok|rod|traded|trade_kills)\b/i.test(e?.message||'');
+// a player's numbers from game replay rows, in the same shape as the scrim numbers (every replay round has an answer)
+function spGames(rows){
+ const p={rounds:0,tok:0,tod:0,rok:0,rod:0,tokN:0,todN:0,rokN:0,rodN:0,dm:0,tr:0,tm:0};
+ for(const x of rows||[]){if(x.rok==null&&x.tok==null)continue;p.rounds++;p.tokN++;p.todN++;p.rokN++;p.rodN++;if(x.tok)p.tok++;if(x.tod)p.tod++;if(x.rok)p.rok++;if(x.rod)p.rod++;if(x.deaths>0){p.dm++;if(x.traded)p.tr++}p.tm+=x.trade_kills||0}
+ return p.rounds?p:null;
+}
+const spSum=(a,b)=>{if(!a)return b||null;if(!b)return a;const o={...a};for(const k of ['rounds','tok','tod','rok','rod','tokN','todN','rokN','rodN','dm','tr','tm'])o[k]=(a[k]||0)+(b[k]||0);return o};
+// older replays: work the openings and trades out from each round's saved replay
+async function rsBackfill(tid,b){
+ const q=await allRows(()=>sb.from('player_round_stats').select('id,owner_team_id,match_id,round_number,player_username').eq('owner_team_id',tid).is('rok',null).order('id'));
+ if(q.error)return toast(rsNoCols(q.error)?'Openings and trades from replays need a database update. Paste stage65.sql into the Supabase SQL Editor and run it.':q.error.message);
+ const groups=new Map();for(const x of q.data||[]){const k=x.match_id+'|'+x.round_number;(groups.get(k)||groups.set(k,[]).get(k)).push(x)}
+ if(!groups.size)return toast('Every replay round already has its openings and trades.');
+ if(b)b.disabled=true;const job=actStart(`Openings and trades from ${plural(groups.size,'replay round')}`);let done=0,miss=0;
+ for(const [k,rows] of groups){const[mid,rn]=[k.slice(0,k.lastIndexOf('|')),+k.slice(k.lastIndexOf('|')+1)];let R=null;try{R=await rpLoad(tid,mid,rn)}catch{}
+  if(!R?.kills||!R.players){miss++;continue}const o=rsOpen(R),up=rows.map(x=>{const v=o[x.player_username]||Object.entries(o).find(([n])=>norm(n)===norm(x.player_username))?.[1]||{tok:false,tod:false,rok:false,rod:false,traded:false,trade_kills:0};return{id:x.id,owner_team_id:x.owner_team_id,match_id:x.match_id,round_number:x.round_number,player_username:x.player_username,...v}});
+  const w=await sb.from('player_round_stats').upsert(up,{onConflict:'id'});if(w.error){miss++;continue}done++;if(done%10===0)actSet(job,{detail:done+' of '+groups.size,pct:Math.round(done/groups.size*100)})}
+ actEnd(job,'ok',`${plural(done,'round')} filled in${miss?` · ${miss} without a saved replay`:''}`);if(b)b.disabled=false;
+ if(view==='analyst'&&an){an.gp=null;rsLoadAn()}
+}
+// the analyst page's game replay rows (our team)
+function rsLoadAn(){const s=an,tid=s?.tid;if(!tid)return;allRows(()=>sb.from('player_round_stats').select('player_username,match_date,map,deaths,tok,tod,rok,rod,traded,trade_kills').eq('owner_team_id',tid).eq('is_our_team',true).order('id')).then(q=>{if(an!==s)return;s.gp=q.error?[]:tdrRows(tid,q.data||[],'match_date');s.gpErr=q.error&&rsNoCols(q.error);if(view==='analyst'&&s.page==='stats')render()})}
 // SCRIM PLAYER STATS, from scrim rounds: Team OPK / OPD (our first kill and death), Round OPK / OPD (the round's
 // first kill and death, when it was one of ours), the deaths marked, how many were traded, and trades made.
 // Players are matched by name: a map's five columns, so a roster name counts with or without an account.
@@ -7388,6 +7429,7 @@ const RG_A={
   rgPaint(G);toast(`Round ${r.n} deleted`)},
  scrmap:d=>{scr.mapSel={sid:scr.id,m:d.k};render()},
  srrd:d=>{const on=document.querySelector(`[data-a=srrd][data-k="${d.k}"][data-n="${d.n}"]`)?.getAttribute('aria-pressed')!=='true';document.querySelectorAll(`[data-a=srrd][data-k="${d.k}"]`).forEach(b=>b.setAttribute('aria-pressed',on&&b.dataset.n===d.n?'true':'false'));document.querySelectorAll(`[id^="srr-${d.k}-"]`).forEach(x=>x.classList.remove('mvsel'));const row=on&&document.getElementById('srr-'+d.k+'-'+d.n);if(row){row.classList.add('mvsel');row.scrollIntoView({block:'nearest',behavior:'smooth'})}},
+ rsfill:(d,b)=>rsBackfill(an.tid,b),
  rgsb:d=>{const G=RG.get(d.rg);if(!G)return;G.sb=[];rgPaint(G);asSoon('rgsb:'+G.key,()=>G.saveSb(G),300)},
  rgsbx:d=>{const G=RG.get(d.rg);if(!G||!confirm('Remove this map\'s scoreboard?'))return;G.sb=null;rgPaint(G);asSoon('rgsb:'+G.key,()=>G.saveSb(G),100)}
 };
