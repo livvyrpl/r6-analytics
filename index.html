@@ -920,7 +920,7 @@ async function openPlayer(page){
  if(!pl||pl.tid!==cur.id)pl={tid:cur.id,uid:isPl()?me.id:'',names:{},players:[]};
  if(!pl.uid&&canViewPl()){const ro=await sb.from('team_roster').select('*').eq('team_id',cur.id);const f=(ro.data||[]).filter(rosActive).sort((a,b)=>a.name.localeCompare(b.name))[0];if(f)pl.uid=f.linked_user_id||'r:'+f.id}
  if(!canViewPl()&&isPl())pl.uid=me.id;
- Object.assign(pl,{page,goals:null,notes:[],events:[],stats:[],err:'',form:null,noteFor:null});
+ Object.assign(pl,{page,form:null,noteFor:null},pl.got===pl.uid&&!pl.err?{}:{goals:null,notes:[],events:[],stats:[],err:'',spRaw:null,sp:null});
  render();
  if(!canViewPl()&&!isPl())return;
  await loadPlayer();
@@ -951,7 +951,7 @@ async function loadPlayer(){
  const bad=[g,n,r,e,sn,sc].find(x=>x.error);
  s.snotes=(sn.data||[]).map(x=>({...((sc.data||[]).find(c=>c.id===x.scrim_id)||{opponent:'Unknown',scrim_date:'2000-01-01'}),...x,nid:x.id||null})).sort((a,b)=>b.scrim_date.localeCompare(a.scrim_date));
  {const mine=rmine?[rmine]:[];s.vnotes=(vn.data||[]).filter(x=>(x.roster_ids||[]).some(id=>mine.includes(id))).sort((a,b)=>String(b.scrim_date||'').localeCompare(String(a.scrim_date||''))||a.at_seconds-b.at_seconds)}
- s.err=bad?pErr(bad.error):'';s.goals=g.data||[];s.notes=n.data||[];s.events=e.data||[];s.linked=(lk.data||[]).filter(x=>(uid&&x.linked_user_id===uid)||x.id===rid0).flatMap(rosNames);{const nk=s.linked.map(norm),cn=rosCanonOf(lk.data);scrPlLoad(tid).then(rr=>{if(pl!==s)return;s.spRaw=rr||[];s.spCn=cn;s.spK=nk;const m=scrPlCalc(rr||[],cn);s.sp=nk.map(k=>m.get(k)).find(Boolean)||null;if(view==='player'&&s.page==='stats')render()}).catch(()=>{})}{const nk=new Set(s.linked.map(norm));s.stats=(r.data||[]).filter(x=>(uid&&x.user_id===uid)||nk.has(norm(x.player_username))||nk.has(norm(plBare(x.player_username))))}
+ s.got=key;s.err=bad?pErr(bad.error):'';s.goals=g.data||[];s.notes=n.data||[];s.events=e.data||[];s.linked=(lk.data||[]).filter(x=>(uid&&x.linked_user_id===uid)||x.id===rid0).flatMap(rosNames);{const nk=s.linked.map(norm),cn=rosCanonOf(lk.data);scrPlLoad(tid).then(rr=>{if(pl!==s)return;s.spRaw=rr||[];s.spCn=cn;s.spK=nk;const m=scrPlCalc(rr||[],cn);s.sp=nk.map(k=>m.get(k)).find(Boolean)||null;if(view==='player'&&s.page==='stats'&&s.scr)render()}).catch(()=>{})}{const nk=new Set(s.linked.map(norm));s.stats=(r.data||[]).filter(x=>(uid&&x.user_id===uid)||nk.has(norm(x.player_username))||nk.has(norm(plBare(x.player_username))))}
 }
 function playerV(){
  if(!cur||!pl||pl.tid!==cur.id)return `<div class="cd"><p>Open the Player Deck from a team's dashboard.</p><div>${backDash}</div></div>`;
@@ -1033,7 +1033,7 @@ async function saveNote(form){
 function askDel(title,msg,act,id){const d=$('#dlg');d.innerHTML=`<h2 class="serif" style="font-size:26px;margin-bottom:10px">${esc(title)}</h2><p class="mu" style="overflow-wrap:anywhere">${esc(msg)}</p><div class="row" style="margin-top:16px"><button class="go" data-a="${act}" data-id="${id}">Delete</button><button class="no" data-a="close">Cancel</button></div>`;d.showModal()}
 function statLine(r){const n=r.length,sum=f=>r.reduce((a,x)=>a+(+x[f]||0),0),k=sum('kills'),d=sum('died');return{kost:n?Math.round(sum('kost_point')/n*100)+'%':'—',kd:n?(d?k/d:k).toFixed(2):'—',hs:k?Math.round(sum('headshots')/k*100)+'%':'—'}}
 async function openRoster(){
- view='roster';ros={tid:cur.id,rows:null,err:'',off:[],late:[]};render();
+ view='roster';ros=ros?.tid===cur.id&&ros.rows&&!ros.err?{...ros}:{tid:cur.id,rows:null,err:'',off:[],late:[]};render();
  if(!canViewPl())return;
  const s=ros,tid=s.tid,t=today(),none={data:[]},lk=await sb.from('team_roster').select('*').eq('team_id',tid);if(ros!==s)return;
  // the active players on the roster, plus anyone with the Player role who has no roster name yet (never ex-players)
@@ -1121,12 +1121,12 @@ const resWord={W:'Win',L:'Loss',D:'Draw'};
 async function openAnalyst(page){
  view='analyst';
  if(!an||an.tid!==cur.id)an={tid:cur.id,list:null,res:[],err:'',mode:'our',from:'',to:'',map:'',recs:[],skipped:0,rc:{},rex:{},rpick:{},rp:null,rerr:'',rteams:null,rroster:[]};
- Object.assign(an,{page,list:null,err:'',allList:false,lp:0});
+ Object.assign(an,{page,err:'',allList:false,lp:0});if(!an.games)an.list=null;
  if(page==='import')scr={tid:cur.id,st:'form',list:[],err:'',id:null,people:null,notes:{},dErr:''};
  render();
  if(!canAnView()||!canAn()&&!['over','stats'].includes(page))return;
- rsLoadAn();scrPlLoad(an.tid).then(x=>{if(an&&an.tid===cur?.id){an.sp=x;if(view==='analyst'&&an.page==='stats')render()}}).catch(()=>{});
- const s=an,tid=s.tid;let[r,m,gm,gt]=await Promise.all([sb.from('scrims').select('*').eq('team_id',tid),sb.from('scrim_map_results').select('*').eq('team_id',tid),allRows(()=>sb.from('scout_matches').select('*').eq('owner_team_id',tid).order('id')),sb.from('scout_teams').select('name,aliases,site_team_id').eq('owner_team_id',tid)]);
+ rsLoadAn();{const s0=an;scrPlLoad(s0.tid).catch(()=>s0.sp||null).then(x=>{s0.sp=x;if(an===s0)aSpPaint()})}
+ const s=an,tid=s.tid,sig=()=>JSON.stringify([s.err,s.list,s.res,s.games]),was=s.list?sig():'';let[r,m,gm,gt]=await Promise.all([sb.from('scrims').select('*').eq('team_id',tid),sb.from('scrim_map_results').select('*').eq('team_id',tid),allRows(()=>sb.from('scout_matches').select('*').eq('owner_team_id',tid).order('id')),sb.from('scout_teams').select('name,aliases,site_team_id').eq('owner_team_id',tid)]);
  {const k=new Set([cur.name,...(cur.aliases||[]),cur.liquipedia].filter(Boolean).map(norm));(gt.data||[]).filter(t=>t.site_team_id===tid).forEach(t=>[t.name,...(t.aliases||[])].forEach(x=>x&&k.add(norm(x))));
   const rows=tdrRows(tid,gm.error?[]:gm.data||[],'match_date');s.games=rows.map(g=>{const us=k.has(norm(g.team)),them=k.has(norm(g.opponent));if(us===them)return null;const sc=parseScore(g.round_score),sw=!us;const bans=[g.our_atk_ban,g.our_def_ban,g.opp_atk_ban,g.opp_def_ban].map(x=>String(x||'').trim()).filter(Boolean);
    const n0=v=>v==null||v===''?null:+v,T=k=>n0(g[(sw?'t2_':'t1_')+k]),O=k=>n0(g[(sw?'t1_':'t2_')+k]);let sides=null;
@@ -1137,7 +1137,7 @@ async function openAnalyst(page){
  if(an!==s)return;
  const bad=r.error||m.error;
  s.err=bad?aErr(bad):'';s.list=r.data||[];s.res=m.data||[];
- if(view==='analyst'&&!(page==='import'&&sdirty))render();
+ if(view==='analyst'&&!(page==='import'&&sdirty)&&sig()!==was)render();
 }
 // EVENTS: a Liquipedia event link gives the teams playing in it, so Scouting can show only those teams
 const evSq=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -1326,9 +1326,12 @@ function aSpH(){
  const gb=new Map();for(const x of (an.gp||[]).filter(r=>inR(r.match_date,r.map))){const k=key(x.player_username);(gb.get(k)||gb.set(k,{n:plBare(cn(x.player_username)),l:[]}).get(k)).l.push(x)}
  for(const [k,g] of gb){if(exK.has(k))continue;const v=spGames(g.l);if(!v)continue;const o=M.get(k);M.set(k,o?{...spSum(o,v),name:o.name}:{...v,name:g.n})}
  const P=[...M.values()].filter(x=>x.rounds||x.gr).sort((a,b)=>b.rounds-a.rounds||a.name.localeCompare(b.name));
- return `<section class="cd" style="gap:10px;margin-top:16px"><div class="row wrap" style="justify-content:space-between;gap:8px;align-items:baseline"><h2 style="font-size:15px;font-weight:600">Openings, trades and plants by player <span class="mu" style="font-weight:400;font-size:12.5px">from game replays${scr2?' and scrim rounds':''} · OPK in green, OPD in red</span></h2>${canAn()?'<button class="no" style="height:28px;font-size:12px" data-a="rsfill" title="Work out openings, trades and plants for replays imported before this was added">Fill in from older replays</button>':''}</div>${an.gpErr?'<p class="mu" style="font-size:12.5px">Openings and trades from game replays need a database update: paste stage65.sql into the Supabase SQL Editor and run it.</p>':''}${P.length?`<div class="spg">${P.map(x=>spCard(x)).join('')}</div>`:`<p class="mu">Nothing in this range yet. Game replays add these when imported (press Fill in from older replays for ones imported before)${scr2?', and scrims from their rounds':''}.</p>`}</section>`;
+ const wait=!an.gp||!an.ros||(scr2&&an.sp===undefined);
+ return `<section class="cd" style="gap:10px;margin-top:16px"><div class="row wrap" style="justify-content:space-between;gap:8px;align-items:baseline"><h2 style="font-size:15px;font-weight:600">Openings, trades and plants by player <span class="mu" style="font-weight:400;font-size:12.5px">from game replays${scr2?' and scrim rounds':''} · OPK in green, OPD in red</span></h2>${canAn()?'<button class="no" style="height:28px;font-size:12px" data-a="rsfill" title="Work out openings, trades and plants for replays imported before this was added">Fill in from older replays</button>':''}</div>${an.gpErr?'<p class="mu" style="font-size:12.5px">Openings and trades from game replays need a database update: paste stage65.sql into the Supabase SQL Editor and run it.</p>':''}${wait?'<p class="mu" role="status">Loading player stats…</p>':P.length?`<div class="spg">${P.map(x=>spCard(x)).join('')}</div>`:`<p class="mu">Nothing in this range yet. Game replays add these when imported (press Fill in from older replays for ones imported before)${scr2?', and scrims from their rounds':''}.</p>`}</section>`;
 }
-function aStatsB(){return aStatsB0()+aSpH()}
+function aStatsB(){return aStatsB0()+`<div id="aspw">${aSpH()}</div>`}
+// only this part is redrawn when its numbers arrive, so the rest of the page stays still
+function aSpPaint(){if(view!=='analyst'||an?.page!=='stats')return;const el=document.getElementById('aspw');if(!el)return;const h=aSpH();if(aSpPaint.el===el&&aSpPaint.h===h)return;aSpPaint.el=el;aSpPaint.h=h;el.innerHTML=h}
 function spCard(x,head=true){
  const pc=(a,b)=>b?Math.round(a/b*100):null,bar=(l,v,c)=>`<div class="spb"><span>${l}</span><div class="spt"><i style="width:${v??0}%;background:${c}"></i></div><b>${v==null?'—':v+'%'}</b></div>`;
  const grp=(l,k,d,kn,dn)=>`<div class="spx"><small>${l}</small><div class="spr"><span style="color:#4ade80">${k}</span><i>–</i><span style="color:#ff6b6b">${d}</span></div>${bar('OPK',pc(k,kn),'#4ade80')}${bar('OPD',pc(d,dn),'#ff6b6b')}</div>`;
@@ -4855,10 +4858,10 @@ async function rsBackfill0(tid,job){
   for(const g of by.values()){const w=await sb.from('player_round_stats').update(g.v).in('id',g.ids);if(w.error){miss++;return}}done++};
  await Promise.all([0,1,2,3].map(async()=>{while(todo.length){await one(todo.shift());if((done+miss)%100===0&&view==='analyst'&&an)rsLoadAn();actSet(job,{detail:(done+miss)+' of '+groups.size,pct:Math.round((done+miss)/groups.size*100)})}}));
  actEnd(job,'ok',`${plural(done,'round')} filled in${miss?` · ${miss} without a saved replay`:''}`);
- if(view==='analyst'&&an){an.gp=null;rsLoadAn()}
+ if(view==='analyst'&&an)rsLoadAn()
 }
 // the analyst page's game replay rows (our team)
-function rsLoadAn(){const s=an,tid=s?.tid;if(!tid)return;const rload=()=>sb.from('team_roster').select('*').eq('team_id',tid).then(q=>{if(an!==s)return;s.ros=q.data||[];s.canon=rosCanonOf(s.ros);s.exK=new Set(s.ros.filter(r=>r.kind==='ex').flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))])));if(view==='analyst'&&s.page==='stats')render()});rload();{const get=c=>allRows(()=>sb.from('player_round_stats').select('player_username,match_date,map,kills,deaths,headshots,kost_point,tok,tod,rok,rod,traded,trade_kills'+c).eq('owner_team_id',tid).eq('is_our_team',true).order('id'));get(',plants').then(q=>q.error&&rsNoPl(q.error)?get(''):q).then(q=>{if(an!==s)return;s.gp=q.error?[]:tdrRows(tid,q.data||[],'match_date');s.gpErr=q.error&&rsNoCols(q.error);if(view==='analyst'&&s.page==='stats')render();
+function rsLoadAn(){const s=an,tid=s?.tid;if(!tid)return;const rload=()=>sb.from('team_roster').select('*').eq('team_id',tid).then(q=>{if(an!==s)return;s.ros=q.data||[];s.canon=rosCanonOf(s.ros);s.exK=new Set(s.ros.filter(r=>r.kind==='ex').flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))])));aSpPaint()});rload();{const get=c=>allRows(()=>sb.from('player_round_stats').select('player_username,match_date,map,kills,deaths,headshots,kost_point,tok,tod,rok,rod,traded,trade_kills'+c).eq('owner_team_id',tid).eq('is_our_team',true).order('id'));get(',plants').then(q=>q.error&&rsNoPl(q.error)?get(''):q).then(q=>{if(an!==s)return;s.gp=q.error?[]:tdrRows(tid,q.data||[],'match_date');s.gpErr=q.error&&rsNoCols(q.error);aSpPaint();
   // a name in our replays must be on the roster: any that isn't is added as a player
   if(canEditSch()&&!q.error)(async()=>{for(let i=0;i<20&&!s.ros;i++)await nap(250);if(an!==s||!s.ros)return;const known=new Set(s.ros.flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))]))),add=[...new Map((q.data||[]).map(x=>plBare(x.player_username)).filter(n=>n&&!known.has(norm(n))).map(n=>[norm(n),n])).values()];if(!add.length)return;const done=[];for(const n of add){const w=await sb.from('team_roster').insert({team_id:tid,name:n.slice(0,60)}).select().single();if(!w.error)done.push(n)}if(done.length){toast('Added to the roster: '+done.join(', '));rload()}})()})}}
 // SCRIM PLAYER STATS, from scrim rounds: Team OPK / OPD (our first kill and death), Round OPK / OPD (the round's
@@ -7510,7 +7513,7 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},prepside:d=>{pre
  recsaveall:()=>recSaveAll(),
  recname:d=>{delete recRc(d.k).names[d.i];recPaint()},
  recteam:d=>{if(d.v)rx.rpick[d.n]=d.v;else delete rx.rpick[d.n];recPaint();recAutoAll()},
- phopen:d=>{pl={tid:cur.id,uid:d.id,names:{},players:[],fromRoster:true};if(d.p==='sch')return A.pmysch();openPlayer(d.p)},
+ phopen:d=>{if(pl?.tid===cur.id&&pl.uid===d.id)pl.fromRoster=true;else pl={tid:cur.id,uid:d.id,names:{},players:[],fromRoster:true};if(d.p==='sch')return A.pmysch();openPlayer(d.p)},
  pmine:()=>{pl={tid:cur.id,uid:me.id,names:{},players:[]};openPlayer('journal')},
  gform:()=>{pl.form='new';render()},
  gedit:d=>{pl.form=d.id;render()},
