@@ -240,6 +240,7 @@ function svPaint(){let e=document.getElementById('savest');if(!e){e=document.cre
  if(!busy&&!sv.bad)sv.t=setTimeout(()=>e.classList.remove('on'),2500)}
 const svWrite=(u,o)=>{const m=/\/rest\/v1\/(?!rpc\/(?:scout_fill|map_key|logo_shows|site_team_usage))/.exec(String(u)),how=String(o?.method||'GET').toUpperCase();return !!m&&!['GET','HEAD'].includes(how)&&!/[?&]select=[^&]*&.*limit=0/.test(String(u))};
 function noteWrite(u,o,r){
+ if(noteWrite.mute)return;
  const m=/\/rest\/v1\/([a-z_]+)/.exec(String(u)),how=String(o?.method||'GET').toUpperCase();
  if(!m||!r.ok||how==='GET'||how==='HEAD'||!WRITE_WORDS[m[1]])return;
  if(m[1]==='scout_teams'&&how==='POST'){clearTimeout(noteWrite.rt);noteWrite.rt=setTimeout(refreshTeams,800)}
@@ -4667,21 +4668,21 @@ const spSum=(a,b)=>{if(!a)return b||null;if(!b)return a;const o={...a};for(const
 // older replays: work the openings and trades out from each round's saved replay
 async function rsBackfill(tid,b){
  if(rsBackfill.on)return toast('Already filling in openings and trades: see Activity.');rsBackfill.on=true;if(b)b.disabled=true;const job=actStart('Openings and trades: finding replay rounds…');
- try{await rsBackfill0(tid,job)}catch(e){actEnd(job,'warn','Stopped: '+(e.message||e))}finally{rsBackfill.on=false;if(b&&b.isConnected)b.disabled=false}
+ noteWrite.mute=true;try{await rsBackfill0(tid,job)}catch(e){actEnd(job,'warn','Stopped: '+(e.message||e))}finally{noteWrite.mute=false;rsBackfill.on=false;if(b&&b.isConnected)b.disabled=false}
 }
 async function rsBackfill0(tid,job){
- const q=await allRows(()=>{const x=sb.from('player_round_stats').select('id,owner_team_id,match_id,round_number,player_username,rok').eq('owner_team_id',tid);return (typeof x.is==='function'?x.is('rok',null):x).order('id')});
+ const q=await allRows(()=>{const x=sb.from('player_round_stats').select('id,owner_team_id,match_id,round_number,player_username,rok,match_date').eq('owner_team_id',tid).eq('is_our_team',true);return (typeof x.is==='function'?x.is('rok',null):x).order('id')});
  if(q.error)return actEnd(job,'warn',rsNoCols(q.error)?'It needs a database update first: paste stage65.sql into the Supabase SQL Editor and run it.':q.error.message);
- const groups=new Map();for(const x of (q.data||[]).filter(x=>x.rok==null)){const k=x.match_id+'|'+x.round_number;(groups.get(k)||groups.set(k,[]).get(k)).push(x)}
- if(!groups.size)return actEnd(job,'ok','Every replay round already has its openings and trades.');
- actSet(job,{title:`Openings and trades from ${plural(groups.size,'replay round')}`,detail:'0 of '+groups.size,pct:0});let done=0,miss=0;
+ const groups=new Map();for(const x of tdrRows(tid,(q.data||[]).filter(x=>x.rok==null),'match_date').sort((a,b)=>String(b.match_date||'').localeCompare(String(a.match_date||'')))){const k=x.match_id+'|'+x.round_number;(groups.get(k)||groups.set(k,[]).get(k)).push(x)}
+ if(!groups.size)return actEnd(job,'ok','Every one of our replay rounds already has its openings and trades.');
+ actSet(job,{title:`Openings and trades from ${plural(groups.size,'of our replay round')}, newest first`,detail:'0 of '+groups.size,pct:0});let done=0,miss=0;
  // four rounds at a time
  const todo=[...groups],one=async([k,rows])=>{const[mid,rn]=[k.slice(0,k.lastIndexOf('|')),+k.slice(k.lastIndexOf('|')+1)];let R=null;try{R=await rpLoad(tid,mid,rn)}catch{}
   if(!R?.kills||!R.players){miss++;return}const o=rsOpen(R),up=rows.map(x=>{const v=o[x.player_username]||Object.entries(o).find(([n])=>norm(n)===norm(x.player_username))?.[1]||{tok:false,tod:false,rok:false,rod:false,traded:false,trade_kills:0};return{id:x.id,v}});
   // players with the same numbers are saved together
   const by=new Map();up.forEach(x=>{const k=JSON.stringify(x.v);(by.get(k)||by.set(k,{v:x.v,ids:[]}).get(k)).ids.push(x.id)});
   for(const g of by.values()){const w=await sb.from('player_round_stats').update(g.v).in('id',g.ids);if(w.error){miss++;return}}done++};
- await Promise.all([0,1,2,3].map(async()=>{while(todo.length){await one(todo.shift());actSet(job,{detail:(done+miss)+' of '+groups.size,pct:Math.round((done+miss)/groups.size*100)})}}));
+ await Promise.all([0,1,2,3].map(async()=>{while(todo.length){await one(todo.shift());if((done+miss)%100===0&&view==='analyst'&&an)rsLoadAn();actSet(job,{detail:(done+miss)+' of '+groups.size,pct:Math.round((done+miss)/groups.size*100)})}}));
  actEnd(job,'ok',`${plural(done,'round')} filled in${miss?` · ${miss} without a saved replay`:''}`);
  if(view==='analyst'&&an){an.gp=null;rsLoadAn()}
 }
