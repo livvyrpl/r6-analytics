@@ -76,6 +76,15 @@ var utilKinds = map[[3]uint32]utilKind{
 	{126, 0x77EAA516, 0x5803}:     {"Cluster Grenades", "FUZE", false},
 	{126, 0xFB7BA8B2, 0x5C50}:     {"Trax Stingers", "GRIDLOCK", true},
 	{126, 0x38278D9A, 0x57E0}:     {"R.O.U. Screen", "SENS", true},
+	{90, 0x6578, 0}:               {"EMP Grenade", "THATCHER", false},
+	{126, 0x11B12D16, 0x560C}:     {"Sonic Burst", "ECHO", false},
+	{122, 0x5B3D, 0}:              {"Fear Gas", "FENRIR", true},
+	{114, 0xF69084B2, 0xC9822016}: {"Pest", "MOZZIE", false},
+	{122, 0x133B5172, 0xF69084B2}: {"Argus Camera", "ZERO", false},
+	{114, 0xF69084B2, 0x25EB6416}: {"Noor Gadget", "NOOR", false},
+	{110, 0x392A4E16, 0x60DC}:     {"D.O.M. Launcher", "RAUORA", false},
+	{126, 0x77EAA916, 0x5803}:     {"Candela Flash", "YING", false},
+	{122, 0x5766, 0}:              {"Gu Mine", "LESION", false},
 }
 
 // what made a hole, by its game id
@@ -144,7 +153,7 @@ func (r *Reader) buildUtility(b []byte, frames []frameRef, runOf []int, posRun i
 	pts := map[uint32][]utilPt{}
 	want := func(k spawnKind) bool {
 		switch k.n {
-		case 110, 114, 122, 126, 142, 146, 158:
+		case 90, 110, 114, 122, 126, 142, 146, 158:
 			return true
 		case 130:
 			return k.b == 0x9CE245B2 || k.b == 0x390A2E16

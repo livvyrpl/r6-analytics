@@ -46,6 +46,7 @@ type Result struct {
 	Breaches     []dissect.Breach      `json:"breaches,omitempty"`   // openings made in soft walls and hatches (rotates, head and foot holes)
 	Utility      []dissect.Util        `json:"utility,omitempty"`    // bolts, pellets, fires, gas and the like
 	Openings     []dissect.Opening     `json:"openings,omitempty"`   // walls and hatches opened with charges and explosives
+	Uses         []dissect.Use         `json:"uses,omitempty"`        // gadgets and abilities used
 }
 
 // Team is one side in the round. Score is the match score after this round,
@@ -150,6 +151,7 @@ func parse(data []byte, warnings *warningCollector) (Result, error) {
 	res.Breaches = r.Breaches
 	res.Utility = r.Utility
 	res.Openings = r.Openings
+	res.Uses = r.Uses
 	if !h.Timestamp.IsZero() {
 		res.Timestamp = h.Timestamp.UTC().Format("2006-01-02T15:04:05Z")
 	}

@@ -2740,7 +2740,7 @@ const RP_B='replays';
 // the version goes in the file name: rounds stored by an older reader (no facing or drones) are read and stored again
 // v3: reinforcements, gadgets, holes and how the round was won; v4: when gadgets and reinforcements leave, drone facing
 // (older files still open until the game is read again)
-const RP_V=11,rpPrev=(tid,mid,n,v=RP_V-1)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}-v${v}.json.gz`,rpName=n=>`R${String(n).padStart(2,'0')}-v${RP_V}.json.gz`,rpPath=(tid,mid,n)=>`${tid}/${mid}/${rpName(n)}`,rpOld=(tid,mid,n)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}.json.gz`;
+const RP_V=12,rpPrev=(tid,mid,n,v=RP_V-1)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}-v${v}.json.gz`,rpName=n=>`R${String(n).padStart(2,'0')}-v${RP_V}.json.gz`,rpPath=(tid,mid,n)=>`${tid}/${mid}/${rpName(n)}`,rpOld=(tid,mid,n)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}.json.gz`;
 // which rounds of a replay already have their 2D file, read once per visit to the Import page
 const rpListed=new Map(),rpListedSet=new Map();
 const rpListedNow=(tid,mid)=>rpListedSet.get(tid+'/'+mid)||null;
@@ -2749,7 +2749,7 @@ const rpGz=async o=>new Response(new Blob([JSON.stringify(o)]).stream().pipeThro
 const rpUngz=async b=>JSON.parse(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text());
 let rpNoBucket=false;const rpHave=new Map(),rpQ=[];let rpBusy=0;
 // the round as the viewer needs it, without the scoreboard numbers
-const rpSlim=r=>({v:1,matchId:r.matchId,roundNumber:r.roundNumber,map:r.map,timestamp:r.timestamp||'',site:r.site||'',winningTeam:r.winningTeam??null,winCondition:r.winCondition||'',teams:(r.teams||[]).map(t=>({name:t.name,role:t.role})),players:(r.players||[]).map(p=>({username:p.username,teamIndex:p.teamIndex,operator:p.operator,role:p.role})),kills:(r.kills||[]).map(k=>({killer:k.killer,target:k.target,time:k.timeSeconds,headshot:!!k.headshot})),clock:r.clock||null,tracks:r.tracks||[],drones:r.drones||[],reinforced:r.reinforced||[],gadgets:r.gadgets||[],breaches:r.breaches||[],utility:r.utility||[],openings:r.openings||[],loadouts:r.loadouts||[]});
+const rpSlim=r=>({v:1,matchId:r.matchId,roundNumber:r.roundNumber,map:r.map,timestamp:r.timestamp||'',site:r.site||'',winningTeam:r.winningTeam??null,winCondition:r.winCondition||'',teams:(r.teams||[]).map(t=>({name:t.name,role:t.role})),players:(r.players||[]).map(p=>({username:p.username,teamIndex:p.teamIndex,operator:p.operator,role:p.role})),kills:(r.kills||[]).map(k=>({killer:k.killer,target:k.target,time:k.timeSeconds,headshot:!!k.headshot})),clock:r.clock||null,tracks:r.tracks||[],drones:r.drones||[],reinforced:r.reinforced||[],gadgets:r.gadgets||[],breaches:r.breaches||[],utility:r.utility||[],openings:r.openings||[],uses:r.uses||[],loadouts:r.loadouts||[]});
 function rpQueue(tid,res){
  if(rpNoBucket||!tid||!res?.matchId||!res.roundNumber||!(res.tracks||[]).length)return;
  rpQ.push([tid,rpSlim(res)]);rpPump();
@@ -2999,7 +2999,12 @@ const rpGadName=(g,R)=>{const n=rpItemName(g.item)||RP_GAD[g.code+'/'+g.code2]||
  if(def&&g.code2==='00003780')return g.code.endsWith('9A')?'Barbed Wire':g.code.endsWith('16')?'Nitro Cell':'';return ''};
 // utility used and walls opened (read from the replay, v11 files)
 // whose it is (shown with their icon), how long an area lasts and how wide it is in metres
-const RP_USE={'Fire Bolt':['Capitao'],'Smoke Bolt':['Capitao'],'Incendiary Shot':['Tachanka'],'Fire':['',12.9,2.4,'255,110,20'],'Gas':['Smoke',10,3.2,'190,215,40'],'Volcán Fire':['Goyo',10,3.2,'255,110,20'],'Kawan Hive':['Grim'],'Kawan Swarm':['Grim',10,3.2,'90,200,255'],'X-KAIROS Pellets':['Hibana'],'X-KAIROS':['Hibana'],'Airjab':['Nomad'],'LV Lance':['Kali'],'Impact Launcher':['Zofia'],'Concussion Launcher':['Zofia'],'Breaching Round':['Ash'],'GONNE-6':[''],'Candela':['Ying'],'Cluster Grenades':['Fuze'],'Cluster Charge':['Fuze'],'Trax Stingers':['Gridlock'],'R.O.U. Screen':['Sens'],'Exothermic Charge':['Thermite'],'S.E.L.M.A.':['Ace'],'Breaching Torch':['Maverick'],'BU-GI Autobreacher':['Ram'],'RCE-Ratero Charge':['Flores'],'Volcán Canister':['Goyo'],'Razorbloom Shell':['Thorn']};
+const RP_USE={'Fire Bolt':['Capitao'],'Smoke Bolt':['Capitao'],'Incendiary Shot':['Tachanka'],'Fire':['',12.9,2.4,'255,110,20'],'Gas':['Smoke',10,3.2,'190,215,40'],'Volcán Fire':['Goyo',10,3.2,'255,110,20'],'Kawan Hive':['Grim'],'Kawan Swarm':['Grim',10,3.2,'90,200,255'],'X-KAIROS Pellets':['Hibana'],'X-KAIROS':['Hibana'],'Airjab':['Nomad'],'LV Lance':['Kali'],'Impact Launcher':['Zofia'],'Concussion Launcher':['Zofia'],'Breaching Round':['Ash'],'GONNE-6':[''],'Candela':['Ying'],'Cluster Grenades':['Fuze'],'Cluster Charge':['Fuze'],'Trax Stingers':['Gridlock'],'R.O.U. Screen':['Sens'],'Exothermic Charge':['Thermite'],'S.E.L.M.A.':['Ace'],'Breaching Torch':['Maverick'],'BU-GI Autobreacher':['Ram'],'RCE-Ratero Charge':['Flores'],'Volcán Canister':['Goyo'],'Razorbloom Shell':['Thorn'],'EMP Grenade':['Thatcher'],'Sonic Burst':['Echo'],'Fear Gas':['Fenrir',6,3.2,'170,60,200'],'Pest':['Mozzie'],'Argus Camera':['Zero'],'Noor Gadget':['Noor'],'D.O.M. Launcher':['Rauora'],'Candela Flash':['Ying'],'Gu Mine':['Lesion']};
+// abilities: the colour they are drawn in
+const RP_ABIL={'EE-ONE-D Scan':'255,90,60','Adrenal Surge':'80,255,140','Smart Glasses':'90,220,255','DeathMARK':'255,60,60','Logic Bomb Call':'255,120,200','CCE Shock':'120,190,255','Eyenox Scan':'255,200,60','Garra Hook':'255,210,120','Pantheon Shell':'200,160,255','Breaching Hammer':'255,170,40','Flash Shield':'255,255,230','Extendable Shield':'160,190,255','H.U.L.L. Shield':'160,190,255','CCE Shield':'160,190,255','SPEC-IO Electro-Sensor':'90,255,220','Electro-Sensor Scan':'90,255,220','ERC-7 Cloak':'235,235,245','HEL Presence Reduction':'235,235,245','Electronics Detector':'255,235,60','Cardiac Sensor':'255,80,80','Soliton Radar':'120,255,120','Logic Bomb':'255,120,200'};
+// things in hand that say all there is to say (the rest show up on the map as what they threw or placed)
+const RP_HOLD_EV=new Set(['Cardiac Sensor','Soliton Radar','Logic Bomb','Armor Panel','Kludge Drone']),RP_QUIET=new Set(['Breaching Hammer','Flash Shield','Extendable Shield','H.U.L.L. Shield','CCE Shield']);
+const rpUseName=u=>/^[0-9A-F]{8,12}$/.test(u.what)?rpItemName(u.what)||'Gadget':u.what;
 const RP_CLOUD=[10,2.8,'200,200,210'];
 // thrown things are over a moment after they land (the replay doesn't always say when they went off)
 const RP_THROWN={'Frag Grenade':4.5,'Stun Grenade':4,'Smoke Grenade':4,'Impact Grenade':1.5,'EMP Grenade':1.5,'Gas Grenade':2.5};
@@ -3007,13 +3012,19 @@ const RP_THROWN={'Frag Grenade':4.5,'Stun Grenade':4,'Smoke Grenade':4,'Impact G
 function rpEvents(R){
  if(R._ev)return R._ev;const l=[];
  for(const o of R.openings||[])l.push({t:o.t,team:o.teamIndex,who:o.owner||'',what:o.what,txt:o.hatch?'opened a hatch':o.hard?'opened a reinforced wall':['Frag Grenade','Nitro Cell','Impact Grenade','Razorbloom Shell','Volcán Canister'].includes(o.what)?'broke a wall or floor':'opened a wall or floor',open:true,hard:!!o.hard,x:o.x,y:o.y,z:o.z+0.3});
- for(const u of R.utility||[]){if(u.what==='Trax Stingers'||u.what==='R.O.U. Screen'||u.what==='Kawan Swarm'||(u.what==='Fire'&&u.owner))continue;l.push({t:u.area?u.t0:u.t,team:u.teamIndex,who:u.owner||'',what:u.what,txt:'',x:u.x,y:u.y,z:u.z})}
+ for(const u of R.utility||[]){if(u.what==='Trax Stingers'||u.what==='R.O.U. Screen'||u.what==='Kawan Swarm'||u.what==='Candela Flash'||(u.what==='Fire'&&u.owner))continue;l.push({t:u.area?u.t0:u.t,team:u.teamIndex,who:u.owner||'',what:u.what,txt:'',x:u.x,y:u.y,z:u.z})}
+ const at=(n,t)=>{const tr=(R.tracks||[]).find(x=>x.username===n);return tr?rpAt(tr,t):null};
+ for(const u of R.uses||[]){const w=rpUseName(u);if(RP_QUIET.has(w)||u.kind==='hold'&&!RP_HOLD_EV.has(w))continue;const q=u.x!=null?u:at(u.owner,u.t);if(!q)continue;
+  // the same device or switch again within a few seconds is said once
+  if(l.some(e=>e.use&&e.what===w&&e.who===(u.owner||'')&&Math.abs(e.t-u.t)<(u.kind==='scan'?6:2)))continue;
+  l.push({t:u.t,team:u.teamIndex,who:u.owner||'',what:w,txt:'',use:true,x:u.x??q.x,y:u.y??q.y,z:u.z??q.z})}
+ for(const gd of R.gadgets||[]){const w=rpGadName(gd,R);if(w&&w!=='Defuser')l.push({t:gd.t0||gd.t,team:gd.teamIndex,who:rpGadOwner(gd,R)||'',what:w,txt:'',gad:true,x:gd.x,y:gd.y,z:gd.z})}
  return R._ev=l.sort((a,b)=>a.t-b.t);
 }
 // fires, gas, smoke, bolts, pellets and charges, and the walls they opened
 function rpDrawUtil(g,P,o){
  const {v,R,t,one,offP,offS,sz}=o;if(v.util===false)return;const mpp=(x,y,fl)=>{const [a,b]=P.p(x,y,fl),[c,d]=P.p(x+1,y,fl);return Math.max(2,Math.hypot(c-a,d-b))},end=rpEnd();
- const L=[],lab=(x,y,txt)=>L.push([x,y,txt]),labs=()=>{g.globalAlpha=1;g.font='600 10px Inter,system-ui,sans-serif';const B=[];for(let [x,y,txt] of L){const w=g.measureText(txt).width+8;for(let k=0;k<8&&B.some(b=>Math.abs(b[0]-x)<(b[2]+w)/2&&Math.abs(b[1]-y)<15);k++)y+=15;B.push([x,y,w]);g.fillStyle='rgba(0,0,0,.78)';g.fillRect(x-w/2,y,w,14);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,x,y+7.5)}};
+ const L=[],lab=(x,y,txt)=>{if(!L.some(l=>l[2]===txt&&Math.hypot(l[0]-x,l[1]-y)<14))L.push([x,y,txt])},labs=()=>{g.globalAlpha=1;g.font='600 10px Inter,system-ui,sans-serif';const B=[];for(let [x,y,txt] of L){const w=g.measureText(txt).width+8;for(let k=0;k<8&&B.some(b=>Math.abs(b[0]-x)<(b[2]+w)/2&&Math.abs(b[1]-y)<15);k++)y+=15;B.push([x,y,w]);g.fillStyle='rgba(0,0,0,.78)';g.fillRect(x-w/2,y,w,14);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,x,y+7.5)}};
  const area=(x,y,fl,r,rgb,a)=>{const [cx,cy]=P.p(x,y,fl),q=r*mpp(x,y,fl),gr=g.createRadialGradient(cx,cy,0,cx,cy,q);gr.addColorStop(0,`rgba(${rgb},${0.6*a})`);gr.addColorStop(0.75,`rgba(${rgb},${0.38*a})`);gr.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=gr;g.beginPath();g.arc(cx,cy,q,0,7);g.fill();g.strokeStyle=`rgba(${rgb},${0.8*a})`;g.lineWidth=1.2;g.beginPath();g.arc(cx,cy,q*0.92,0,7);g.stroke();return[cx,cy,q]};
  const burst=(x,y,k,rgb)=>{const r=6+k*14;g.strokeStyle=`rgba(${rgb},${1-k})`;g.lineWidth=3;g.beginPath();g.arc(x,y,r,0,7);g.stroke()};
  const mark=(x,y,opn,col,r)=>{g.fillStyle='#111';g.beginPath();g.arc(x,y,r+1.5,0,7);g.fill();g.strokeStyle=col;g.lineWidth=2;g.stroke();const im=opn?rpImage(rpOpUrl(opn)):null;if(im)g.drawImage(im,x-r,y-r,r*2,r*2);else{g.fillStyle=col;g.beginPath();g.arc(x,y,r*0.5,0,7);g.fill()}};
@@ -3021,20 +3032,24 @@ function rpDrawUtil(g,P,o){
  const tm=u=>one>=0&&u.teamIndex>=0&&u.teamIndex!==one;
  // smoke grenades that went off
  for(const gd of R.gadgets||[]){if(tm(gd)||rpGadName(gd,R)!=='Smoke Grenade')continue;const t0=gd.end||gd.t+1.5;if(t<t0||t>t0+RP_CLOUD[0])continue;const fl=rpFloorOf(gd.z+0.3),here=P.sheet||fl===v.floor;if(here||v.others)area(gd.x,gd.y,fl,RP_CLOUD[1],RP_CLOUD[2],here?1:0.3)}
+ rpDrawUses(g,P,{v,R,t,one,r0,r1:Math.max(r0*1.6,sz+6),lab,tm,mpp});
  (R.utility||[]).forEach((u,i)=>{
   if(t<u.t0||tm(u))return;const d=RP_USE[u.what]||[''],fl=rpFloorOf(u.z+0.3),here=P.sheet||fl===v.floor;if(!here&&!v.others)return;const a=here?1:0.3,col=u.teamIndex>=0?rpTeamCol(u.teamIndex):'#ffb020';g.globalAlpha=a;
   const [x,y]=P.p(u.x,u.y,fl);
   if(d[1]){const e=Math.min(u.end||1e9,u.t0+d[1]);if(t<=e){const [cx,cy,cq]=area(u.x,u.y,fl,d[2],d[3],a);if(has(0,cx,cy,'u'+i,10)||t<u.t0+3)lab(cx,cy-cq-12,u.what+(u.owner?' · '+u.owner:''))}}
   else if(u.what==='Trax Stingers'){if(!u.end||t<=u.end){g.fillStyle=col;const q=Math.max(1.5,0.22*mpp(u.x,u.y,fl));g.beginPath();g.moveTo(x,y-q);g.lineTo(x+q,y);g.lineTo(x,y+q);g.lineTo(x-q,y);g.closePath();g.fill()}}
   else if(u.what==='R.O.U. Screen'){if(t<=(u.end||u.t0+40)){g.fillStyle='rgba(70,160,255,.75)';const q=Math.max(2,0.4*mpp(u.x,u.y,fl));g.fillRect(x-q,y-q,q*2,q*2)}}
-  else if(t<u.t){const k=Math.max(0,(t-u.t0)/Math.max(0.01,u.t-u.t0)),px=u.sx+(u.x-u.sx)*k,py=u.sy+(u.y-u.sy)*k,[x0,y0]=P.p(u.sx,u.sy,fl),[x1,y1]=P.p(px,py,fl);g.strokeStyle=col;g.lineWidth=2;g.setLineDash([4,3]);g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.setLineDash([]);mark(x1,y1,d[0],col,r0*0.8)}
+  else if(t<u.t){const k=Math.max(0,(t-u.t0)/Math.max(0.01,u.t-u.t0)),px=u.sx+(u.x-u.sx)*k,py=u.sy+(u.y-u.sy)*k,[x0,y0]=P.p(u.sx,u.sy,fl),[x1,y1]=P.p(px,py,fl);rpFly(g,x0,y0,x1,y1,k,u.what==='Candela Flash'||/Grenade|Candela|Swarm/.test(u.what)?0.16:0,col);if(u.what==='Candela Flash'){g.fillStyle='#fffbd0';g.beginPath();g.arc(x1,y1,Math.max(2,r0*0.25),0,7);g.fill()}else mark(x1,y1,d[0],col,r0*0.8)}
   else{
    // landed: pellets, airjabs and hives sit there until they go off; the rest go off as they land
-   const stays={'X-KAIROS Pellets':8,'Airjab':999,'Candela':4,'Kawan Hive':4,'Concussion Launcher':2,'LV Lance':2,'Cluster Grenades':2}[u.what]||0.3,e=u.end||Math.min(end,u.t+stays);
+   const stays={'EMP Grenade':0.2,'Sonic Burst':0.05,'Pest':end,'Argus Camera':999,'Noor Gadget':4,'Gu Mine':999,'X-KAIROS Pellets':8,'Airjab':999,'Candela':4,'Kawan Hive':4,'Concussion Launcher':2,'LV Lance':2,'Cluster Grenades':2}[u.what]||0.3,e=u.end||Math.min(end,u.t+stays);
    if(u.what==='Smoke Bolt'&&t>=e&&t<=e+RP_CLOUD[0])area(u.x,u.y,fl,RP_CLOUD[1],RP_CLOUD[2],a);
-   if(t<=e){mark(x,y,d[0],col,r0);if(u.n>1){g.fillStyle='#ff3b30';for(let j=0;j<Math.min(6,u.n);j++){g.beginPath();g.arc(x-r0+j*(r0*2/Math.max(1,Math.min(6,u.n)-1)),y+r0+3,2,0,7);g.fill()}}}
+   if(t<=e&&u.what!=='Candela Flash'){mark(x,y,d[0],col,r0);if(u.n>1){g.fillStyle='#ff3b30';for(let j=0;j<Math.min(6,u.n);j++){g.beginPath();g.arc(x-r0+j*(r0*2/Math.max(1,Math.min(6,u.n)-1)),y+r0+3,2,0,7);g.fill()}}}
+   else if(t<e+1.2&&u.what==='EMP Grenade'){area(u.x,u.y,fl,5*Math.min(1,(t-e)*2.5),'70,150,255',a*(1-(t-e)/1.2));burst(x,y,(t-e)/1.2,'120,190,255')}
+   else if(t<e+1.2&&u.what==='Sonic Burst'){for(let j=0;j<3;j++){const k=(t-e)/1.2-j*0.2;if(k>0){g.strokeStyle=`rgba(140,230,255,${Math.max(0,1-k)})`;g.lineWidth=2;g.beginPath();g.arc(x,y,k*3.5*mpp(u.x,u.y,fl),0,7);g.stroke()}}}
+   else if(t<e+1.2&&u.what==='Candela Flash')burst(x,y,(t-e)/1.2,'255,255,200');
    else if(t<e+1.2&&u.what!=='Smoke Bolt')burst(x,y,(t-e)/1.2,'255,170,40');
-   if((t<=e&&has(0,x,y,'u'+i,r0))||t<u.t+3)lab(x,y+r0+5,u.what+(u.owner?' · '+u.owner:''));
+   if(u.what!=='Candela Flash'&&((t<=e&&has(0,x,y,'u'+i,r0))||t<u.t+3))lab(x,y+r0+5,u.what+(u.owner?' · '+u.owner:''));
   }
   g.globalAlpha=1});
  // walls, hatches and floors opened: from when they opened to the end of the round
@@ -3047,6 +3062,68 @@ function rpDrawUtil(g,P,o){
   if(has(0,x,y,'o'+i,r)||t<u.t+5){g.globalAlpha=1;lab(x,y+r*1.3+2,(u.hatch?'Hatch opened: ':u.hard?'Wall opened: ':'')+u.what+(u.owner?' · '+u.owner:''))}
   g.globalAlpha=1});
  labs();
+}
+// the trail of something flying: from where it left to where it is now, bent up a little for throws
+function rpFly(g,x0,y0,x1,y1,k,bend,col){
+ const L=Math.hypot(x1-x0,y1-y0),mx=(x0+x1)/2,my=(y0+y1)/2-L*bend,gr=g.createLinearGradient(x0,y0,x1,y1);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(1,col);
+ g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=4;g.beginPath();g.moveTo(x0,y0);g.quadraticCurveTo(mx,my,x1,y1);g.stroke();g.strokeStyle=gr;g.lineWidth=2.5;g.beginPath();g.moveTo(x0,y0);g.quadraticCurveTo(mx,my,x1,y1);g.stroke();
+}
+// players using their gadgets and abilities, gadgets on their way and going off (v12 files)
+const RP_BOOM={'Frag Grenade':[4.5,'255,120,30',3],'Nitro Cell':[0,'255,120,30',4],'Impact Grenade':[1.5,'255,140,40',2],'Stun Grenade':[2,'255,255,235',3],'EMP Grenade':[1.5,'90,160,255',4],'Claymore':[0,'255,120,30',3],'Razorbloom Shell':[0,'255,80,60',3],'Grzmot Mine':[0,'120,255,200',3.2],'Gas Grenade':[0,'190,215,40',2],'Proximity Alarm':[0,'255,230,80',2.5],'F-NATT Dread Mine':[0,'170,60,200',3]};
+function rpDrawUses(g,P,o){
+ const {v,R,t,one,r0,r1,lab,tm,mpp}=o,deaths=R.clock?.deaths||{};
+ const at=(n,tt)=>{const tr=(R.tracks||[]).find(x=>x.username===n);if(!tr)return null;const q=rpAt(tr,tt);if(!q)return null;const fl=rpFloorOf(q.z),[x,y]=P.p(q.x,q.y,fl);let ang=0;if(q.yaw!=null){const a=q.yaw*Math.PI/180,[x2,y2]=P.p(q.x+Math.cos(a),q.y+Math.sin(a),fl);ang=Math.atan2(y2-y,x2-x)}return{x,y,fl,ang,q,here:P.sheet||fl===v.floor}};
+ const alive=n=>deaths[n]==null||t<deaths[n];
+ const ring=(x,y,r,rgb,a,w)=>{g.strokeStyle=`rgba(${rgb},${Math.max(0,a)})`;g.lineWidth=w||2;g.beginPath();g.arc(x,y,Math.max(0.1,r),0,7);g.stroke()};
+ const beam=(x0,y0,x1,y1,rgb,a,k)=>{g.strokeStyle=`rgba(${rgb},${0.35*a})`;g.lineWidth=6;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.strokeStyle=`rgba(${rgb},${a})`;g.lineWidth=2;g.setLineDash([6,5]);g.lineDashOffset=-t*40;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.setLineDash([]);if(k!=null&&k<=1){g.fillStyle=`rgba(${rgb},1)`;g.beginPath();g.arc(x0+(x1-x0)*k,y0+(y1-y0)*k,3.5,0,7);g.fill()}};
+ const cone=(x,y,ang,w,L,rgb,a)=>{const gr=g.createRadialGradient(x,y,0,x,y,L);gr.addColorStop(0,`rgba(${rgb},${a})`);gr.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=gr;g.beginPath();g.moveTo(x,y);g.arc(x,y,L,ang-w,ang+w);g.closePath();g.fill()};
+ const bolt=(x0,y0,x1,y1,rgb,a)=>{g.strokeStyle=`rgba(${rgb},${a})`;g.lineWidth=2.5;g.beginPath();g.moveTo(x0,y0);const n=7,dx=x1-x0,dy=y1-y0;for(let j=1;j<n;j++){const z=Math.sin(j*12.9+Math.floor(t*14)*7.3)*0.12;g.lineTo(x0+dx*j/n-dy*z,y0+dy*j/n+dx*z)}g.lineTo(x1,y1);g.stroke()};
+ const badge=(x,y,nm,opn,r,a)=>{const im=rpGadImg(nm)?rpImage('gadgets/'+rpGadImg(nm)+'.png'):opn?rpImage(rpOpUrl(opn)):null;g.globalAlpha=a;g.fillStyle='rgba(0,0,0,.75)';g.beginPath();g.arc(x,y,r,0,7);g.fill();if(im)g.drawImage(im,x-r*0.85,y-r*0.85,r*1.7,r*1.7);g.globalAlpha=1};
+ // gadgets flying, going down and going off
+ for(const gd of R.gadgets||[]){
+  if(one>=0&&gd.teamIndex!==one)continue;if(t<(gd.t0||gd.t)-1.6)continue;const nm=rpGadName(gd,R);if(nm==='Defuser')continue;
+  const fl=rpFloorOf(gd.z+0.3),here=P.sheet||fl===v.floor;if(!here&&!v.others)continue;const a=here?1:0.3,own=rpGadOwner(gd,R),col=own?rpPlCol(R,own):gd.teamIndex>=0?rpTeamCol(gd.teamIndex):'#ffb020',[x,y]=P.p(gd.x,gd.y,fl),bm=RP_BOOM[nm];
+  g.globalAlpha=a;
+  if(gd.t0&&t>=gd.t0&&t<gd.t){const k=(t-gd.t0)/Math.max(0.05,gd.t-gd.t0),[x0,y0]=P.p(gd.sx,gd.sy,fl),px=x0+(x-x0)*k,py=y0+(y-y0)*k,L=Math.hypot(px-x0,py-y0);rpFly(g,x0,y0,px,py,k,0.16,col);badge(px,py-Math.sin(Math.PI*k)*r0*0.8,nm,own&&(R.players||[]).find(p=>p.username===own)?.operator,r0*(0.8+0.35*Math.sin(Math.PI*k)),a);if(L>r0)lab(px,py+r0+3,(nm||'Gadget')+(own?' · '+own:''))}
+  else if(!gd.t0&&t>=gd.t-1.5&&t<gd.t+0.5&&own&&alive(own)){const q=at(own,t);if(q&&Math.hypot(q.q.x-gd.x,q.q.y-gd.y)<6&&Math.abs(q.q.z-gd.z)<4){const k=Math.min(1,(t-gd.t+1.5)/1.5);g.strokeStyle=col;g.lineWidth=2;g.setLineDash([3,3]);g.beginPath();g.moveTo(q.x,q.y);g.lineTo(q.x+(x-q.x)*k,q.y+(y-q.y)*k);g.stroke();g.setLineDash([]);if(t<gd.t)badge(q.x+(x-q.x)*k,q.y+(y-q.y)*k,nm,null,r0*0.8*k+1,a*0.9)}}
+  g.globalAlpha=a;
+  if(t>=gd.t&&t<gd.t+0.8)ring(x,y,r0+(t-gd.t)*r0*2,col.startsWith('#')?[1,3,5].map(i=>parseInt(col.slice(i,i+2),16)).join(','):'255,255,255',1-(t-gd.t)/0.8,2.5);
+  // it goes off: grenades after their fuse, the rest when they leave the map
+  const be=bm?(gd.end||(bm[0]?gd.t+bm[0]:0)):gd.end||0;
+  if(be&&t>=be&&t<be+1&&nm!=='Smoke Grenade'){const k=t-be;if(bm){const q=bm[2]*mpp(gd.x,gd.y,fl)*Math.min(1,0.35+k*1.6),gr=g.createRadialGradient(x,y,0,x,y,q);gr.addColorStop(0,`rgba(255,255,255,${0.9*(1-k)})`);gr.addColorStop(0.4,`rgba(${bm[1]},${0.75*(1-k)})`);gr.addColorStop(1,`rgba(${bm[1]},0)`);g.fillStyle=gr;g.beginPath();g.arc(x,y,q,0,7);g.fill()}else{ring(x,y,r0+k*r1,'255,80,60',1-k,2);g.strokeStyle=`rgba(255,80,60,${1-k})`;g.lineWidth=2;for(let j=0;j<6;j++){const an=j*Math.PI/3;g.beginPath();g.moveTo(x+Math.cos(an)*r0*(0.6+k),y+Math.sin(an)*r0*(0.6+k));g.lineTo(x+Math.cos(an)*r0*(1+k*1.4),y+Math.sin(an)*r0*(1+k*1.4));g.stroke()}}}
+  g.globalAlpha=1}
+ // players
+ (R.uses||[]).forEach((u,i)=>{
+  if(t<u.t||tm(u))return;const nm=rpUseName(u),rgb=RP_ABIL[nm]||'255,255,255',dt=t-u.t;
+  if(u.kind==='hold'){
+   // raised and not let go yet: a ring filling up round the player and the gadget over them
+   const e=u.end||u.t;if(t>e+0.25||!alive(u.owner))return;const q=at(u.owner,t);if(!q||(!q.here&&!v.others))return;const a=q.here?1:0.3,dur=Math.max(0.3,e-u.t),k=Math.min(1,dt/dur),r=r1;
+   g.globalAlpha=a;ring(q.x,q.y,r,'0,0,0',0.5,4);g.strokeStyle=RP_ABIL[nm]?`rgb(${rgb})`:u.what==='Reinforcement'||u.what==='Barricade'?'#9fd0ff':'#fff176';g.lineWidth=3;g.beginPath();g.arc(q.x,q.y,r,-Math.PI/2,-Math.PI/2+k*Math.PI*2);g.stroke();g.globalAlpha=1;
+   if(nm==='Cardiac Sensor')for(let j=0;j<2;j++){const z=(t*0.9+j*0.5)%1;g.globalAlpha=a;cone(q.x,q.y,q.ang,0.5,9*mpp(q.q.x,q.q.y,q.fl)*z,rgb,0.35*(1-z));g.globalAlpha=1}
+   if(nm==='Soliton Radar'){const z=(t*0.8)%1;g.globalAlpha=a;ring(q.x,q.y,r+z*8*mpp(q.q.x,q.q.y,q.fl),rgb,0.7*(1-z),2);g.globalAlpha=1}
+   if(nm!=='Reinforcement'&&nm!=='Barricade'&&nm!=='Detonator'){badge(q.x+r*0.9,q.y-r*0.9,nm,(R.players||[]).find(p=>p.username===u.owner)?.operator,Math.max(5,r0*0.75),a);if(q.here&&(dt<1.2||v.names))lab(q.x,q.y-r-18,nm)}
+   else if(q.here&&dt<1.5)lab(q.x,q.y-r-18,nm==='Reinforcement'?'Reinforcing':nm==='Barricade'?'Barricading':'Detonating');
+   return}
+  if(u.kind==='on'){
+   if(t>u.end||!alive(u.owner))return;const q=at(u.owner,t);if(!q||(!q.here&&!v.others))return;const a=q.here?1:0.3,r=r1;g.globalAlpha=a;
+   if(/Cloak|Presence/.test(nm)){g.setLineDash([4,4]);g.lineDashOffset=-t*20;ring(q.x,q.y,r+Math.sin(t*4)*1.5,rgb,0.95,2.5);g.setLineDash([]);g.fillStyle=`rgba(${rgb},.28)`;g.beginPath();g.arc(q.x,q.y,r,0,7);g.fill()}
+   else{const L=8*mpp(q.q.x,q.q.y,q.fl);cone(q.x,q.y,q.ang,0.75,L,rgb,0.32);const z=(t*0.8)%1;g.strokeStyle=`rgba(${rgb},${0.9*(1-z)})`;g.lineWidth=2;g.beginPath();g.arc(q.x,q.y,L*z,q.ang-0.75,q.ang+0.75);g.stroke();ring(q.x,q.y,r,rgb,0.9,2)}
+   g.globalAlpha=1;if(q.here)lab(q.x,q.y-r-18,nm+' · '+Math.max(0,u.end-t).toFixed(0)+'s');return}
+  if(u.kind==='scan'){
+   if(t>(u.end||u.t+1))return;const q=at(u.owner,t);if(!q||!alive(u.owner))return;const fl=rpFloorOf(u.z+0.3),[x,y]=P.p(u.x,u.y,fl);if(!P.sheet&&fl!==v.floor&&!v.others)return;g.globalAlpha=0.85;if(q.fl===fl)beam(q.x,q.y,x,y,rgb,0.7,(t*1.5)%1);ring(q.x,q.y,r1,rgb,0.9,2.5);g.strokeStyle=`rgb(${rgb})`;g.lineWidth=2;const z=r0*0.9;g.strokeRect(x-z,y-z,z*2,z*2);g.globalAlpha=1;if(dt<2)lab(q.x,q.y-r1-18,nm);return}
+  if(dt>2.4)return;const k=Math.min(1,dt/1.6),f=1-k,q=at(u.owner,t);
+  if(!q||(!q.here&&!v.others))return;g.globalAlpha=q.here?1:0.3;const M=mpp(q.q.x,q.q.y,q.fl);
+  if(nm==='EE-ONE-D Scan'){for(let j=0;j<4;j++){const z=dt/2.4-j*0.15;if(z>0&&z<1){ring(q.x,q.y,r1+z*38*M,rgb,1-z,4)}}for(const p of R.players||[]){if(p.teamIndex===u.teamIndex||!alive(p.username))continue;const e=at(p.username,t),b=at(p.username,t-0.35);if(e&&b&&Math.hypot(e.q.x-b.q.x,e.q.y-b.q.y)>0.25){ring(e.x,e.y,r1,rgb,0.95,3)}}}
+  else if(nm==='Adrenal Surge'){ring(q.x,q.y,r1+k*3*M,rgb,f,4);for(const p of R.players||[]){if(p.teamIndex!==u.teamIndex||p.username===u.owner||!alive(p.username))continue;const e=at(p.username,t);if(e){beam(q.x,q.y,e.x,e.y,rgb,f*0.9,Math.min(1,dt*1.6));ring(e.x,e.y,r1+Math.sin(dt*9)*2,rgb,0.9,3)}}}
+  else if(nm==='Logic Bomb Call'){for(const p of R.players||[]){if(p.teamIndex===u.teamIndex||!alive(p.username))continue;const e=at(p.username,t);if(e){beam(q.x,q.y,e.x,e.y,rgb,f,Math.min(1,dt*2));ring(e.x,e.y,r1+((dt*3)%1)*r0,rgb,1-((dt*3)%1),2.5)}}}
+  else if(nm==='CCE Shock')for(const w of [-0.15,0,0.15])bolt(q.x,q.y,q.x+Math.cos(q.ang+w)*6*M,q.y+Math.sin(q.ang+w)*6*M,rgb,f);
+  else if(nm==='DeathMARK'||nm==='Pantheon Shell'){for(let j=0;j<3;j++){const z=k-j*0.2;if(z>0&&z<1)ring(q.x,q.y,r1+z*5*M,rgb,1-z,3)}}
+  else if(nm==='Garra Hook'){const L=8*M*Math.min(1,dt*2);g.strokeStyle=`rgba(${rgb},${f})`;g.lineWidth=3;g.beginPath();g.moveTo(q.x,q.y);g.lineTo(q.x+Math.cos(q.ang)*L,q.y+Math.sin(q.ang)*L);g.stroke();ring(q.x+Math.cos(q.ang)*L,q.y+Math.sin(q.ang)*L,4,rgb,f,2)}
+  else if(nm==='Breaching Hammer'){const z=Math.min(1,dt*2);g.strokeStyle=`rgba(${rgb},${f})`;g.lineWidth=4;g.beginPath();g.arc(q.x,q.y,Math.max(r1+2,1.4*M),q.ang-1.1,q.ang-1.1+2.2*z);g.stroke()}
+  else if(/Shield/.test(nm)&&nm!=='Flash Shield'){g.strokeStyle=`rgba(${rgb},${Math.max(0,1-dt/2.4)})`;g.lineWidth=5;g.beginPath();g.arc(q.x,q.y,r1,q.ang-0.8,q.ang+0.8);g.stroke()}
+  else cone(q.x,q.y,q.ang,nm==='Flash Shield'?0.6:0.8,(nm==='Flash Shield'?5:9)*M*(0.4+0.6*Math.min(1,dt*3)),rgb,0.85*f);
+  g.globalAlpha=1;if(q.here&&(!RP_QUIET.has(nm)||v.names)&&dt<2)lab(q.x,q.y-r1-18,nm);
+ });
 }
 // world position to canvas position
 function rpProj(cv){
@@ -3150,8 +3227,8 @@ function rpDraw(cvIn){
  if(v.drones!=='off')for(const [di0,d] of (R.drones||[]).entries()){if(one>=0&&d.teamIndex!==one)continue;const P0=d.points;if(!P0.length||t<P0[0][0]||t>P0[P0.length-1][0])continue;const q=rpAt(d,t);if(!q)continue;const dfl=rpFloorOf(q.z),here=P.sheet||dfl===v.floor;if(!here&&v.drones==='floor')continue;
   const [x,y]=P.p(q.x,q.y,dfl),s=here?sz*0.6:sz*0.45;g.globalAlpha=here?1:0.35;if(here)v.hits.push({x,y,r:s*2,k:'d'+di0});
   if(q.yaw!=null){const a=q.yaw*Math.PI/180,[x2,y2]=P.p(q.x+Math.cos(a),q.y+Math.sin(a),dfl),ang=Math.atan2(y2-y,x2-x),L=s*3.2,dc=d.owner?rpPlCol(R,d.owner):'#111';g.strokeStyle=dc;g.fillStyle=dc;g.lineWidth=1.5;g.beginPath();g.moveTo(x+Math.cos(ang)*s*1.4,y+Math.sin(ang)*s*1.4);g.lineTo(x+Math.cos(ang)*L,y+Math.sin(ang)*L);g.stroke();g.beginPath();g.moveTo(x+Math.cos(ang)*(L+3),y+Math.sin(ang)*(L+3));g.lineTo(x+Math.cos(ang+2.6)*4+Math.cos(ang)*L,y+Math.sin(ang+2.6)*4+Math.sin(ang)*L);g.lineTo(x+Math.cos(ang-2.6)*4+Math.cos(ang)*L,y+Math.sin(ang-2.6)*4+Math.sin(ang)*L);g.closePath();g.fill()}
-  const dim=rpImage('gadgets/drone.png');if(dim){g.save();g.shadowColor=d.teamIndex!=null?rpTeamCol(d.teamIndex):'#fff';g.shadowBlur=Math.max(4,s*1.2);g.drawImage(dim,x-s*1.8,y-s*1.8,s*3.6,s*3.6);g.shadowBlur=Math.max(2,s*0.5);g.drawImage(dim,x-s*1.8,y-s*1.8,s*3.6,s*3.6);g.restore()}else{g.fillStyle='#000';g.strokeStyle='#fff';g.lineWidth=1;g.fillRect(x-s,y-s*0.6,s*2,s*1.2);g.strokeRect(x-s,y-s*0.6,s*2,s*1.2)}
-  if(here&&d.owner&&(v.names||v.shown?.has('d'+di0))){g.font='600 9px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='top';g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=3;g.strokeText(d.owner+'’s drone',x,y+s*1.2+2);g.fillStyle='#000';g.fillText(d.owner+'’s drone',x,y+s*1.2+2)}g.globalAlpha=1}
+  const dim=rpImage('gadgets/'+(d.kind==='Yokai'?'echo':'drone')+'.png');if(dim){g.save();g.shadowColor=d.teamIndex!=null?rpTeamCol(d.teamIndex):'#fff';g.shadowBlur=Math.max(4,s*1.2);g.drawImage(dim,x-s*1.8,y-s*1.8,s*3.6,s*3.6);g.shadowBlur=Math.max(2,s*0.5);g.drawImage(dim,x-s*1.8,y-s*1.8,s*3.6,s*3.6);g.restore()}else{g.fillStyle='#000';g.strokeStyle='#fff';g.lineWidth=1;g.fillRect(x-s,y-s*0.6,s*2,s*1.2);g.strokeRect(x-s,y-s*0.6,s*2,s*1.2)}
+  if(here&&d.owner&&(v.names||v.shown?.has('d'+di0))){g.font='600 9px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='top';g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=3;const dn=d.kind?d.kind+' · '+d.owner:d.owner+'’s drone';g.strokeText(dn,x,y+s*1.2+2);g.fillStyle='#000';g.fillText(dn,x,y+s*1.2+2)}g.globalAlpha=1}
  // other floors first, faded, then this floor on top
  const order=[...items].sort((a,b)=>(a.fl===v.floor)-(b.fl===v.floor));
  for(const o of order){
@@ -4177,10 +4254,10 @@ function rpOverviewH(R,mine){
  (R.gadgets||[]).forEach(g=>{if(g===plant)return;items.push({t:g.t,team:g.teamIndex,what:rpGadName(g,R)||'Gadget',who:g.owner||'',x:g.x,y:g.y,z:g.z})});
  (R.reinforced||[]).forEach(f=>items.push({t:f.t,team:defI,what:f.hatch?'Reinforced hatch':'Reinforced wall',who:'',x:f.x,y:f.y,z:f.z+0.3}));
  (RP_SHOW_HOLES?rpSgHoles(R):[]).forEach(h=>items.push({t:h.t,team:h.teamIndex,what:(h.kind==='rotate'?'Rotate':h.kind==='foot'?'Foot hole':'Head hole')+(h.by&&h.by!=='Melee'?' ('+h.by.toLowerCase()+')':''),who:h.owner||'',x:h.x,y:h.y,z:h.z-1}));
- rpEvents(R).filter(e=>!e.open).forEach(e=>items.push({t:e.t,team:e.team,what:e.what,who:e.who,x:e.x,y:e.y,z:e.z}));
+ rpEvents(R).filter(e=>!e.open&&!e.gad).forEach(e=>items.push({t:e.t,team:e.team,what:e.what,who:e.who,x:e.x,y:e.y,z:e.z}));
  const opn2=rpEvents(R).filter(e=>e.open),hardN=opn2.filter(e=>e.hard).length;
  const opB=opn2.length?box('walls','Walls opened',`<b>${hardN?plural(hardN,'reinforcement')+' opened':'No reinforcement opened'}</b><span class="mu">${opn2.length-hardN?plural(opn2.length-hardN,'other opening'):''}</span>`,opn2.map(e=>go(e.t,`<span class="rpov-tm">${at(e.t)}</span><span><b style="color:${e.team>=0?tc(e.team):'inherit'}">${esc(e.who||e.what)}</b> ${esc(e.txt)}${e.who?' <span class="mu">· '+esc(e.what)+'</span>':''}</span><span class="mu">${esc(rpWhere(R,ms,e.x,e.y,e.z))}</span>`)).join(''),'#ffb300'):'';
- (R.drones||[]).forEach(d=>{const q=d.points?.[0];if(q)items.push({t:q[0],team:d.teamIndex,what:'Drone',who:d.owner||'',x:q[1],y:q[2],z:q[3]})});
+ (R.drones||[]).forEach(d=>{const q=d.points?.[0];if(q)items.push({t:q[0],team:d.teamIndex,what:d.kind||'Drone',who:d.owner||'',x:q[1],y:q[2],z:q[3]})});
  items.sort((a,b)=>a.t-b.t);
  const cnt=i=>{const m={};items.filter(o=>o.team===i).forEach(o=>m[o.what]=(m[o.what]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1])};
  const uSum=[0,1].map(i=>{const l=cnt(i);return `<span><b style="color:${tc(i)}">${tn(i)}</b> <span class="mu">${l.length?l.slice(0,4).map(([w,n])=>`<span class="rpov-u">${rpGadImg(w)?`<img src="gadgets/${rpGadImg(w)}.png" alt="">`:''}${n}× ${esc(w)}</span>`).join(' ')+(l.length>4?'…':''):'none seen'}</span></span>`}).join('');

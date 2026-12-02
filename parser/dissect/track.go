@@ -46,11 +46,29 @@ type PlayerTrack struct {
 	Points    []TrackPoint `json:"points"`
 }
 
+// an operator's own drones, by their code
+func droneKind(k spawnKind) string {
+	switch {
+	case k.n == 162 && k.a == 0xF6E54772:
+		return "Shock Drone"
+	case k.n == 158 && k.a == 0xF6E54772:
+		return "Yokai"
+	case k.n == 158 && k.a == 0x86604C72:
+		return "RCE-Ratero"
+	case k.n == 166 && k.a == 0xF6E54772:
+		return "Kludge Drone"
+	}
+	return ""
+}
+
+var droneOp = map[string]string{"Shock Drone": "TWITCH", "Yokai": "ECHO", "RCE-Ratero": "FLORES", "Kludge Drone": "BRAVA"}
+
 // DroneTrack is one drone: where it went, and the player who most likely threw it (nearest when it first moved).
 type DroneTrack struct {
 	Owner     string       `json:"owner"`
 	TeamIndex int          `json:"teamIndex"`
 	Points    []TrackPoint `json:"points"`
+	Kind      string       `json:"kind,omitempty"` // an operator's own drone
 }
 
 type RoundClock struct {
@@ -645,7 +663,9 @@ func (r *Reader) buildTracks() {
 		}
 	}
 	r.Drones = make([]DroneTrack, 0, len(dl))
+	droneIDs := make([]uint32, 0, len(dl))
 	for _, o := range dl {
+		droneIDs = append(droneIDs, o.id)
 		if ti, ok := prepOwner[o]; ok {
 			r.Drones = append(r.Drones, DroneTrack{Owner: tracks[ti].Username, TeamIndex: tracks[ti].TeamIndex, Points: o.points})
 			continue
@@ -873,7 +893,18 @@ func (r *Reader) buildTracks() {
 		if far > 25 || (len(pts) > 200 && far > 6 && last.t-rest < 3) {
 			continue
 		}
+		// the flight that ended there: back from where it came to rest, as long as it kept moving
+		from := len(pts) - 1
+		for from > 0 && pts[from].t >= rest {
+			from--
+		}
+		for from > 0 && pts[from].t-pts[from-1].t < 0.6 && math.Hypot(float64(pts[from].x-pts[from-1].x), float64(pts[from].y-pts[from-1].y)) < 6 {
+			from--
+		}
 		g := Gadget{T: rest, X: last.x, Y: last.y, Z: last.z, Kind: int(kd.n), Code: fmt.Sprintf("%08X", kd.a), Code2: fmt.Sprintf("%08X", kd.b), TeamIndex: -1}
+		if f := pts[from]; f.t < rest && rest-f.t < 8 && math.Hypot(float64(f.x-last.x), float64(f.y-last.y)) > 0.6 {
+			g.T0, g.SX, g.SY = f.t, f.x, f.y
+		}
 		// a gadget that keeps sending its state while it stands (an ADS, a shield) and stops well before the round ends
 		// was destroyed or picked up then
 		after := 0
@@ -926,6 +957,18 @@ func (r *Reader) buildTracks() {
 	r.buildHoles(b, frames[len(frames)-1].end, elapsed, tracks, prepLen)
 	r.buildBreaches(b, frames, runOf, posRun, elapsed, tracks, prepLen)
 	r.buildUtility(b, frames, runOf, posRun, elapsed, kinds, gone, placed, onPanel, bodyOf)
+	r.buildUses(b, frames, runOf, posRun, elapsed, kinds, gone, bodyIDs)
+	for i := range droneIDs {
+		r.Drones[i].Kind = droneKind(kinds[droneIDs[i]])
+		// an operator's own drone is that operator's
+		if op := droneOp[r.Drones[i].Kind]; op != "" {
+			for _, p := range r.Header.Players {
+				if operatorKey(p.Operator.String()) == op {
+					r.Drones[i].Owner, r.Drones[i].TeamIndex = p.Username, p.TeamIndex
+				}
+			}
+		}
+	}
 }
 
 // buildHoles reads the marks bullets and melee leave on walls (a list after the frames: groups of 82-byte records, each
@@ -1233,6 +1276,9 @@ type spawnKind struct {
 type Gadget struct {
 	T         float32 `json:"t"`
 	End       float32 `json:"end,omitempty"` // when it was destroyed or picked up, if it was
+	T0        float32 `json:"t0,omitempty"`  // when and where it was thrown from, if it flew
+	SX        float32 `json:"sx,omitempty"`
+	SY        float32 `json:"sy,omitempty"`
 	X         float32 `json:"x"`
 	Y         float32 `json:"y"`
 	Z         float32 `json:"z"`

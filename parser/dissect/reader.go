@@ -65,6 +65,7 @@ type Reader struct {
 	Breaches                 []Breach            `json:"breaches,omitempty"`
 	Utility                  []Util              `json:"utility,omitempty"`
 	Openings                 []Opening           `json:"openings,omitempty"`
+	Uses                     []Use               `json:"uses,omitempty"`
 	LocationEvents           []LocationEvent     `json:"locationEvents,omitempty"`
 	Scoreboard               Scoreboard
 	SkippedRecords           int  `json:"-"`
