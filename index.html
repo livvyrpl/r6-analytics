@@ -261,6 +261,18 @@ dialog{border-color:rgba(var(--pk-rgb),.35);background:radial-gradient(ellipse 8
 .login .cd{border-radius:18px}
 @media(max-width:600px){main .cd{padding:14px}main h1.serif{font-size:28px!important}main .cd>h2,main .cd>.row>h2{font-size:20px!important}}
 @media(prefers-reduced-motion:reduce){main .c:hover,main .asti:hover,main .ass:hover,main .asm:hover,main .asr:hover{transform:none!important}}
+/* ---- even pages ---- */
+main .ov,main .two,main .two2{align-items:stretch}
+main .mas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px;column-width:auto}main .mas>*{margin:0}
+main .ov>div[style*="flex-direction:column"]>.cd{flex:1}
+main .two,main .two2{grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+main .lay,main .stv{grid-template-columns:minmax(0,1fr)}
+main .lay>div:last-child:not(:first-child){display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px!important;align-items:stretch}
+main .facts{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+main .cd[style*="max-width:720px"],main .cd[style*="max-width:820px"],main [style*="max-width:860px"],main .cd[style*="max-width:9"],main>div[style*="max-width:9"]{max-width:none!important}
+main .two>*,main .two2>*{min-width:0}main input[type=file]{min-width:0;max-width:100%}main .two2 .row:has(input[type=file]){min-width:0}@media(max-width:600px){main .two2 input[type=file]{max-width:210px}}
+main.mform{max-width:860px}
+main .drb>.row{justify-content:center}
 </style>
 </head>
 <body>
@@ -426,7 +438,7 @@ const scrollKey=e=>e.tagName+'|'+e.className+'|'+(e.getAttribute('style')||'');
 function render(){
  const a=$('#app'),was=render.sig,keep=[];let y=0;
  if(a&&a.firstChild){y=window.scrollY||0;const seen=new Map();for(const e of a.querySelectorAll(scrollSel)){const k=scrollKey(e),i=seen.get(k)||0;seen.set(k,i+1);if(e.scrollTop>0||e.scrollLeft>0)keep.push([k,i,e.scrollTop,e.scrollLeft])}}
- render0();rpMount();asShotDraw();document.querySelector('main')?.classList.toggle('mwide',!!document.querySelector('.rgw,.askr')||!!document.getElementById('sftabs'));if(document.getElementById('sftabs'))sfShow();if(view==='prep'&&prep){asKeyDraw();asPvDraw()}if(view==='bprints'){rpcDraw();rppDraw();bpCropDraw()}
+ render0();evenUp();rpMount();asShotDraw();document.querySelector('main')?.classList.toggle('mwide',!!document.querySelector('.rgw,.askr')||!!document.getElementById('sftabs'));if(document.getElementById('sftabs'))sfShow();if(view==='prep'&&prep){asKeyDraw();asPvDraw()}if(view==='bprints'){rpcDraw();rppDraw();bpCropDraw()}
  const now=JSON.stringify(navPlace());render.sig=now;
  if(was!==now||!a)return;
  if(keep.length){const seen=new Map(),want=new Map(keep.map(x=>[x[0]+'#'+x[1],x]));for(const e of a.querySelectorAll(scrollSel)){const k=scrollKey(e),i=seen.get(k)||0;seen.set(k,i+1);const w=want.get(k+'#'+i);if(w){e.scrollTop=w[2];e.scrollLeft=w[3]}}}
@@ -518,6 +530,37 @@ function deckFresh(){
  rpStop();window.scrollTo?.(0,0);
 }
 const deckAll=()=>{try{return localStorage.getItem('liv-all-decks')==='1'}catch{return false}};
+// EVEN PAGES: rows of boxes always line up. "fill" rows stretch to both edges; card rows keep their size and sit in the middle.
+const EVEN_FILL='.ov,.facts,.mas,.tiles,.mvk,.asgrid,.asov,.assts,.asmos:not(.dgr)',EVEN_MID='.dgr,.g,.ast,.asg,.assg,.mg';
+function evenUp(){
+ const m=document.querySelector('main');if(!m)return;
+ const top=[...m.querySelectorAll('.cd')].filter(x=>!x.parentElement.closest('.cd'));
+ m.classList.toggle('mform',top.length>0&&top.every(x=>/max-width: ?(720|820)px/.test(x.getAttribute('style')||'')));
+ m.querySelectorAll(EVEN_FILL+','+EVEN_MID).forEach(g=>{
+  if(g.id==='prepdl')return;
+  if(g._tpl===undefined)g._tpl=g.style.gridTemplateColumns;
+  if(g._tpl&&!g._tpl.includes('auto-f'))return;
+  const w=g.clientWidth;if(!w)return;
+  const ch=[...g.children].filter(c=>!c.hidden&&getComputedStyle(c).display!=='none'),n=ch.length;
+  if(!n||ch.some(c=>c.style.gridColumn.includes("-1")))return;
+  const sig=w+'|'+n+'|'+[...g.children].indexOf(ch[0]);if(g._sig===sig)return;g._sig=sig;
+  g.style.gridTemplateColumns=g._tpl;g.style.justifyContent='';ch.forEach(c=>c.style.gridColumn='');
+  const cs=getComputedStyle(g),gap=parseFloat(cs.columnGap)||0,in0=w-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),max=cs.gridTemplateColumns.split(' ').length;
+  const rows=Math.ceil(n/max),per=rows>3?max:Math.ceil(n/rows),last=n-(rows-1)*per,at=(rows-1)*per;
+  if(g.matches(EVEN_MID)){
+   if(max<2||n%max===0)return;
+   const t=Math.floor(((in0-gap*(max-1))/max-gap)/2*100)/100;if(t<=0)return;
+   g.style.gridTemplateColumns='repeat('+2*per+','+(rows>1||per>=max-1&&per>2?'minmax(0,1fr)':t+'px')+')';g.style.justifyContent='center';
+   ch.forEach((c,i)=>{c.style.gridColumn=i===at&&last<per?(per-last+1)+' / span 2':'span 2'});
+  }else{
+   if(max<2||n%max===0&&per===max)return;
+   let L=per;while(L%last)L+=per;
+   g.style.gridTemplateColumns='repeat('+L+',minmax(0,1fr))';
+   ch.forEach((c,i)=>c.style.gridColumn='span '+(i<at?L/per:L/last));
+  }
+ });
+}
+{let t=0;const go=()=>{clearTimeout(t);t=setTimeout(evenUp,60)},m=document.body;addEventListener('resize',evenUp);{new MutationObserver(go).observe(m,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});new ResizeObserver(go).observe(m)}}
 function dashV(){
  if(!cur)return `<div class="cd"><h2 class="serif" style="font-size:28px">No team yet</h2><p class="mu">${staff()?'Create a team in Admin, or open one from the Teams list.':'Ask the owner to add you to a team.'}</p></div>`;
  const roles=staff()?ALL:(mem[cur.id]||[]);
@@ -4902,13 +4945,14 @@ function coverV(){
  if(!cur||!cov||cov.tid!==cur.id)return `<div class="cd"><p>Open the Overview from a team's dashboard.</p><div>${backDash}</div></div>`;
  if(!canEditSch())return `<div class="cd"><p>This page is for this team's coaches and assistant coaches.</p><div>${backDash}</div></div>`;
  const card=(title,act,body,err)=>`<section class="cd" style="gap:8px"><div class="row" style="justify-content:space-between"><h2 style="font-size:15px;font-weight:600">${title}</h2><button class="no" style="height:30px;padding:0 12px;flex:none" data-a="${act}" aria-label="View all: ${title}">View all</button></div>${err?`<p>${esc(err)}</p>`:body}</section>`;
- const head=`<div class="row wrap" style="margin-bottom:20px">${tile(cur,48)}<div style="flex:1 1 200px;min-width:0"><h1 class="serif" style="font-size:24px">Overview</h1><p class="mu">${esc(cur.name)}</p></div>${backDash}</div>`;
+ const head=`<div class="row wrap" style="margin-bottom:20px">${tile(cur,48)}<div style="flex:1 1 200px;min-width:0"><h1 class="serif" style="font-size:24px">Overview</h1><p class="mu">${esc(cur.name)}</p></div>${cov.withScr?'':`<button class="ch" role="switch" aria-checked="false" data-a="covscr"><span class="dsw" aria-hidden="true"><i></i></span>Include scrims</button>`}${backDash}</div>`;
  if(!cov.ready)return head+'<p class="mu">Loading…</p>';
  return head+`<div class="ov">
- ${card('Next 7 days','schedule',cov.next.length?cov.next.map(e=>upRow(e,'schedule')).join(''):'<p class="mu">Nothing scheduled in the next 7 days.</p>',cov.evErr)}
  ${card('Last 5 games','gdeck',(cov.games||[]).length?cov.games.map(x=>`<button class="u" data-a="agopen" data-id="${x.id}" style="padding:10px;justify-content:space-between"><span style="min-width:0"><b style="display:block;font-weight:600;overflow-wrap:anywhere">vs ${esc(x.opp)}</b><span class="mu" style="font-size:12.5px">${esc(x.map)}${x.league?' · '+esc(x.league):''} · ${esc(fmtD(x.date))}</span></span><span class="badge" style="flex:none">${esc(wsc(x.score)||'No score')}</span></button>`).join(''):'<p class="mu">No games yet. Import them on Game Deck.</p>','')}
- ${cov.withScr?'':`<div class="row" style="grid-column:1/-1;gap:8px"><button class="ch" role="switch" aria-checked="false" data-a="covscr"><span class="dsw" aria-hidden="true"><i></i></span>Include scrims</button></div>`}${!cov.withScr?'':card('Last 5 scrims','scrims',cov.scr.length?cov.scr.map(s=>`<button class="u" data-a="asopen" data-id="${s.id}" style="padding:10px;justify-content:space-between"><span style="min-width:0"><b style="display:block;font-weight:600;overflow-wrap:anywhere">vs ${esc(s.opponent)}</b><span class="mu" style="font-size:12.5px">${esc(fmtD(s.scrim_date))}</span></span><span class="badge" style="flex:none">${esc(wsc(s.score)||'No score')}</span></button>`).join(''):'<p class="mu">No scrims logged yet.</p>',cov.scErr)}
+ ${!cov.withScr?'':card('Last 5 scrims','scrims',cov.scr.length?cov.scr.map(s=>`<button class="u" data-a="asopen" data-id="${s.id}" style="padding:10px;justify-content:space-between"><span style="min-width:0"><b style="display:block;font-weight:600;overflow-wrap:anywhere">vs ${esc(s.opponent)}</b><span class="mu" style="font-size:12.5px">${esc(fmtD(s.scrim_date))}</span></span><span class="badge" style="flex:none">${esc(wsc(s.score)||'No score')}</span></button>`).join(''):'<p class="mu">No scrims logged yet.</p>',cov.scErr)}
  ${card('Player goals','phub',cov.pl.length?cov.pl.map(p=>`<button class="u" data-a="phopen" data-id="${p.id}" data-p="journal" style="padding:8px 10px;justify-content:space-between"><b style="font-weight:600;min-width:0;overflow-wrap:anywhere">${esc(p.name)}</b><span style="flex:none;font-variant-numeric:tabular-nums">${plural(p.n,'active goal')}${p.late?` · <span class="over"><span aria-hidden="true">⚠</span> ${p.late} overdue</span>`:''}</span></button>`).join(''):'<p class="mu">This team has no one with the Player role yet.</p>',cov.gErr)}
+ </div><div class="ov" style="margin-top:10px">
+ ${card('Next 7 days','schedule',cov.next.length?cov.next.map(e=>upRow(e,'schedule')).join(''):'<p class="mu">Nothing scheduled in the next 7 days.</p>',cov.evErr)}
  ${card('Upcoming off days','schedule',cov.off.length?cov.off.map(o=>`<div style="padding:6px 0"><b style="display:block;font-weight:600;overflow-wrap:anywhere">${esc(o.title)}</b><span class="mu" style="font-size:12.5px;overflow-wrap:anywhere">${esc(o.who)} · ${esc(dLabel(o.d,{weekday:'short',month:'short',day:'numeric'}))}</span></div>`).join(''):'<p class="mu">No off days coming up.</p>',cov.evErr)}
  ${card('Recently opened strats','strats',cov.rec.length?cov.rec.map(x=>`<button class="u" data-a="stropen" data-id="${x.id}" style="padding:8px 10px">${mapPhoto(x.map,'t')}<span style="min-width:0"><b style="display:block;font-weight:600;overflow-wrap:anywhere">${esc(x.title)}</b><span class="mu" style="font-size:12.5px;overflow-wrap:anywhere">${SIDE[x.side]} · ${esc(x.map)}</span></span></button>`).join(''):'<p class="mu">Strats you open will show here.</p>',cov.stErr)}
  </div>`;
