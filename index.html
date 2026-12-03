@@ -1255,6 +1255,13 @@ const betterName=(a,b)=>a===a.toLowerCase()&&b!==b.toLowerCase()?b.trim():a;
 const topCount=names=>{const m=new Map();names.forEach(n=>{const k=norm(n);if(!k)return;const o=m.get(k)||{name:String(n).trim(),n:0};o.name=betterName(o.name,String(n));o.n++;m.set(k,o)});return[...m.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name))};
 const anTile=(l,v)=>`<div class="stat"><span class="mu">${l}</span><b>${esc(v)}</b></div>`;
 const resWord={W:'Win',L:'Loss',D:'Draw'};
+// Stats opens on a player's own numbers when their account is linked to a roster name; the switch on the page goes to the team's
+async function openStats(){
+ if(view==='analyst'||!isPl())return openAnalyst('stats');
+ const tid=cur.id,v0=view,r=await sb.from('team_roster').select('id').eq('team_id',tid).eq('linked_user_id',me.id).limit(1);
+ if(cur?.id!==tid||view!==v0)return;
+ return r.data?.length?A.pmystats():openAnalyst('stats');
+}
 async function openAnalyst(page){
  view='analyst';
  if(!an||an.tid!==cur.id)an={tid:cur.id,list:null,res:[],err:'',mode:'our',from:'',to:'',map:'',recs:[],skipped:0,rc:{},rex:{},rpick:{},rp:null,rerr:'',rteams:null,rroster:[]};
@@ -1419,7 +1426,7 @@ function eventsB(){
  return `<div style="display:flex;flex-direction:column;gap:16px">${add}<section class="cd" style="gap:4px"><h2 style="font-size:15px;font-weight:600;margin-bottom:6px">Events on the Scouting page</h2>${list}</section></div>`;
 }
 // on the stats page, someone who also plays switches between the team's stats and their own
-const statSw=mine=>isPl()&&!boxOff('astats')?`<div class="asseg" role="group" aria-label="Whose stats" style="margin-bottom:16px"><button data-a="astats" aria-pressed="${!mine}">Team stats</button><button data-a="pmystats" aria-pressed="${mine}">My stats</button></div>`:'';
+const statSw=mine=>isPl()&&!boxOff('astats')?`<div class="asseg" role="group" aria-label="Whose stats" style="margin-bottom:16px"><button data-a="ateam" aria-pressed="${!mine}">Team stats</button><button data-a="pmystats" aria-pressed="${mine}">My stats</button></div>`:'';
 function analystV(){
  if(!cur||!an||an.tid!==cur.id)return `<div class="cd"><p>Open the Analyst Deck from a team's dashboard.</p><div>${backDash}</div></div>`;
  if(!anOk(an.page))return `<div class="cd"><p>This page is for this team's analysts, coaches and assistant coaches.</p><div>${backDash}</div></div>`;
@@ -7834,7 +7841,7 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},prepside:d=>{pre
  scout:()=>{if(an)an.opp=null;openAnalyst('scout')},
  scoutopen:d=>{an.opp=d.k;render()},
  scoutback:()=>{an.opp=null;render()},
- aover:()=>openAnalyst('over'),astats:()=>openAnalyst('stats'),aimport:()=>openAnalyst('import'),aparse:()=>openAnalyst('parse'),aevents:async()=>{await openAnalyst('events');evLoad()},evfind:(d,b)=>evFind(b),evsave:(d,b)=>evSave(b),evcancel:()=>{an.ev.found=null;render()},evman:d=>evManOpen(d.id||''),evmt:d=>evManToggle(d.n),evmadd:()=>{const m=an.ev.man;evManKeep();m.add='pick';m.q='';render();$('#evmq')?.focus()},evmaddx:()=>{const m=an.ev.man;evManKeep();m.add='';m.err='';render()},evmnew:()=>{const m=an.ev.man;evManKeep();m.add='new';render();$('#evtn')?.focus()},evtsave:(d,b)=>evNewSave(b),evmsave:(d,b)=>evManSave(b),evmcancel:()=>{an.ev.man=null;render()},evdel:d=>evDel(d.id),evre:(d,b)=>evRefresh(d.id,b),scevent:d=>{sco.event=d.id||'';render()},
+ aover:()=>openAnalyst('over'),astats:()=>openStats(),ateam:()=>openAnalyst('stats'),aimport:()=>openAnalyst('import'),aparse:()=>openAnalyst('parse'),aevents:async()=>{await openAnalyst('events');evLoad()},evfind:(d,b)=>evFind(b),evsave:(d,b)=>evSave(b),evcancel:()=>{an.ev.found=null;render()},evman:d=>evManOpen(d.id||''),evmt:d=>evManToggle(d.n),evmadd:()=>{const m=an.ev.man;evManKeep();m.add='pick';m.q='';render();$('#evmq')?.focus()},evmaddx:()=>{const m=an.ev.man;evManKeep();m.add='';m.err='';render()},evmnew:()=>{const m=an.ev.man;evManKeep();m.add='new';render();$('#evtn')?.focus()},evtsave:(d,b)=>evNewSave(b),evmsave:(d,b)=>evManSave(b),evmcancel:()=>{an.ev.man=null;render()},evdel:d=>evDel(d.id),evre:(d,b)=>evRefresh(d.id,b),scevent:d=>{sco.event=d.id||'';render()},
  pnopen:d=>A.asopen({id:d.id}),pnsave:(d,b)=>scrPnSave(b),pncancel:()=>{const s=curScrim();scr.pnf={sid:s?.id,roster:'',map:'',text:'',edit:null};render()},pnedit:d=>{const x=(scr.pn||[]).find(y=>y.id===d.id);if(!x)return;scr.pnf={sid:x.scrim_id,roster:x.roster_id||'',map:x.map||'',text:x.notes,edit:x.id};render();setTimeout(()=>$('#pnt')?.focus(),30)},pndel:async d=>{if(!confirm('Delete this note?'))return;const q=await sb.from('scrim_player_notes').delete().eq('id',d.id);if(q.error)return toast(sErr(q.error));scr.pn=(scr.pn||[]).filter(x=>x.id!==d.id);render()},asopen:async d=>{await A.scrims();await A.sopen(d)},
  amode:d=>{an.mode=d.m;render()},
  aclear:()=>{Object.assign(an,{from:'',to:'',map:''});render()},
@@ -8148,7 +8155,7 @@ new MutationObserver(ms=>{for(const m of ms){const t=m.target;if(m.type==='attri
 }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
 document.querySelectorAll('select').forEach(tsMake);
 Object.assign(A,RG_A);
-const LEAVE=new Set(['navback','go','open','out','savename','sdash','sback','sform','sedit','scancel','sopen','schcancel','updnow','schedule','pmysch','pover','pjournal','pstats','pmystats','pnotes','pmine','aover','astats','aimport','aparse','asopen','scout','tset','smatch','smback','somap','fixmap','smok','gapopen','gapback','gapfix','tdel','sct','slm','slr','slv','sx','sopp','sotab','soadd','soedit','socancel','cover','strats','stropen','stadd','stedit','stcancel','stback','stview','phub','phopen','gform','gedit','gcancel','gnoteopen','gnotecancel']),leaveOk=()=>!sdirty||(confirm('You have unsaved changes. Leave without saving?')&&!(sdirty=false));
+const LEAVE=new Set(['navback','go','open','out','savename','sdash','sback','sform','sedit','scancel','sopen','schcancel','updnow','schedule','pmysch','pover','pjournal','pstats','pmystats','pnotes','pmine','aover','astats','ateam','aimport','aparse','asopen','scout','tset','smatch','smback','somap','fixmap','smok','gapopen','gapback','gapfix','tdel','sct','slm','slr','slv','sx','sopp','sotab','soadd','soedit','socancel','cover','strats','stropen','stadd','stedit','stcancel','stback','stview','phub','phopen','gform','gedit','gcancel','gnoteopen','gnotecancel']),leaveOk=()=>!sdirty||(confirm('You have unsaved changes. Leave without saving?')&&!(sdirty=false));
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||!A[b.dataset.a])return;const a=b.dataset.a;if(boxOff(a)){toast('That is temporarily unavailable.');return}if(autoPending()&&!b.closest('[data-auto]'))await autoFlush();else if(LEAVE.has(a)&&sdirty&&document.querySelector('[data-auto]'))await autoFlush();if(LEAVE.has(a)&&!leaveOk())return;if(view==='dash'&&b.closest('.dgr'))deckFresh();A[a](b.dataset,b);if(AUTO_AFTER.has(a))setTimeout(()=>{const f=document.querySelector('[data-auto]');if(f)autoQueue(f,250)},0)});
 window.addEventListener('beforeunload',e=>{if(sdirty||sco?.lp?.running||rxBusy()){e.preventDefault();e.returnValue=''}});
 document.addEventListener('input',e=>{if(e.target.closest('[data-dirty]'))sdirty=true;if(e.target.dataset.c==='tsx'){const v=normHex(e.target.value);document.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===v))}if(e.target.dataset.c==='scq'){sco.q=e.target.value;const l=$('#scl');if(l)l.innerHTML=homeCards()}if(e.target.dataset.c==='stq'){stra.q=e.target.value;const l=$('#stl');if(l)l.innerHTML=stratCards()}if(e.target.dataset.c==='hex'){const v=normHex(e.target.value);if(v){fm.color=v;document.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===v));$('#lp').innerHTML=tile({color:v,name:$('#tn').value||'?'},56)}}if(e.target.dataset.c==='filter'){const q=e.target.value.toLowerCase();document.querySelectorAll('[data-s]').forEach(x=>x.hidden=!x.dataset.s.includes(q))}});
