@@ -3682,11 +3682,27 @@ async function rpOffFit(c,img,n,names,bpId){
  // which would pull it off): only breakable walls and hatches can be reinforced, and those are the yellow ones on the
  // official pictures (yellow and black walls, yellow floor traps)
  const wp=Array.from({length:n},()=>[]);Rs.forEach(R=>(R.reinforced||[]).forEach(f=>{const bi=bands.findIndex(b=>f.z+0.3>=b.z0&&f.z+0.3<b.z1);if(bi>=0&&(bands[bi].z==null||Math.abs(f.z-bands[bi].z)<1.3))wp[n-1-bi].push([f.x,f.y])}));
- const nw=wp.reduce((a,l)=>a+l.length,0);
+ const nw=wp.reduce((a,l)=>a+l.length,0);let dFit=null;
  const wsc=(s,r,fx,tx,ty)=>{const a=r*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);let t=0,on=0;wp.forEach((L,k)=>{for(const [x0,y] of L){const X=fx?-x0:x0,u=Math.round(tx+s*(X*cs-y*sn)),v=Math.round(ty-s*(X*sn+y*cs));const dd=u<0||v<0||u>=w||v>=h?99:masks[k].D[v*w+u];t+=Math.min(dd,2*s)/s;if(dd<=0.35*s)on++}});return{m:t/Math.max(1,nw),on}};
  // the few best turns are finished: finer size and spot (the official pictures are drawn square to the map: no small
  // turns), then slid and sized a little so the reinforced walls land on wall lines
- ob.sort((x,y)=>y.v-x.v);const cand=ob.slice(0,3);const st0=ob.find(o=>o.r===0&&!o.fx);if(st0&&!cand.includes(st0))cand.push(st0);let best=null;
+ // the positions settle the size and spot (reinforcements alone misled it on small pictures). Attackers outside would make everything too small, so
+ // only defenders count: they stay inside and never stand in a hard (white) wall. Every size is tried with its best spots
+ {
+  const DL=Array.from({length:n},()=>[]);Rs.forEach(R=>{const di=R.teams.findIndex(x=>x.role==='Defense');R.tracks.forEach(t=>{if(t.teamIndex!==di)return;let pr=null;t.points.forEach(p=>{if(pr&&Math.hypot(p[1]-pr[1],p[2]-pr[2])<0.15)return;pr=p;const bi=bands.findIndex(b=>p[3]>=b.z0&&p[3]<b.z1);if(bi>=0&&(bands[bi].z==null||Math.abs(p[3]-bands[bi].z)<1.5))DL[n-1-bi].push([p[1],p[2]])})})});
+  const D1=DL.map(L=>sub(L,600)),D2=DL.map(L=>sub(L,2000)),tot=DL.map(L=>L.length);
+  // inside, spread over the rooms, and off the white walls
+  const J=(P,s,tx,ty)=>{let t=0,wn=0;P.forEach((L,k)=>{if(L.length<30)return;const M=masks[k];let ins=0,on=0,seen=0;tick++;for(const [x,y] of L){const u=Math.round(tx+s*x),v=Math.round(ty-s*y);if(u<0||v<0||u>=w||v>=h)continue;const j=v*w+u;if(M.out[j])continue;ins++;if(M.wt[j])on++;const cc=((v/M.CS)|0)*M.CW+((u/M.CS)|0);if(M.cell[cc]&&M.stamp[cc]!==tick){M.stamp[cc]=tick;seen++}}const wk=Math.sqrt(tot[k]);const iw=ins/L.length;t+=wk*iw*iw*iw*Math.max(0,1-(window.__WK||8)*on/Math.max(1,ins))*seen/M.nC;wn+=wk});return wn?t/wn:-9};
+  const da=D1.flat();if(da.length>=60){const dx0=da.reduce((a,q)=>a+q[0],0)/da.length,dy0=da.reduce((a,q)=>a+q[1],0)/da.length,res=[];
+   for(let s=5*SC;s<=24*SC;s*=1.02){const cu=s*dx0,cv2=-s*dy0,sp=[];for(let gx=GS;gx<w;gx+=GS)for(let gy=GS;gy<h;gy+=GS)sp.push([score(D1,s,0,false,gx-cu,gy-cv2),gx-cu,gy-cv2]);sp.sort((a,b)=>b[0]-a[0]);
+    const pk=[];for(const q of sp){if(pk.length>=2)break;if(!pk.some(r=>Math.hypot(r[1]-q[1],r[2]-q[2])<GS*2.5))pk.push(q)}
+    let o=null;for(const q of pk)for(let dx=-36;dx<=36;dx+=4)for(let dy=-36;dy<=36;dy+=4){const tx=q[1]+dx,ty=q[2]+dy,v=J(D1,s,tx,ty);if(!o||v>o.j)o={j:v,s,tx,ty}}
+    if(o)res.push(o);await nap(0)}
+   res.sort((a,b)=>b.j-a.j);let top=null;
+   for(const c0 of res.slice(0,5)){let B={...c0,j:J(D2,c0.s,c0.tx,c0.ty)};for(const [ds,st] of [[1.01,2],[1.005,1]])for(let it=0;it<2;it++){const C={...B};for(const m of [1/ds,1,ds])for(let dx=-4;dx<=4;dx++)for(let dy=-4;dy<=4;dy++){const s=C.s*m,tx=C.tx+C.s*dx0-s*dx0+dx*st,ty=C.ty-C.s*dy0+s*dy0+dy*st,v=J(D2,s,tx,ty);if(v>B.j)B={j:v,s,tx,ty}}await nap(0)}
+    if(window.__DIAG)console.log('official defenders',JSON.stringify(B));if(!top||B.j>top.j)top=B}
+   if(top)dFit={v:score(P2,top.s,0,false,top.tx,top.ty),s:top.s,r:0,fx:false,tx:top.tx,ty:top.ty,on:-1}}}
+ ob.sort((x,y)=>y.v-x.v);const cand=dFit?[]:ob.slice(0,3);const st0=ob.find(o=>o.r===0&&!o.fx);if(!dFit&&st0&&!cand.includes(st0))cand.push(st0);let best=dFit;
  for(const c0 of cand){let bb={...c0};
   for(const [ds,st] of [[1.04,GS/2],[1.02,4],[1.01,2],[1.005,1]]){const B={...bb};bb.v=score(P2,B.s,B.r,B.fx,B.tx,B.ty);for(const m of [1/ds,1,ds])for(let dx=-3;dx<=3;dx++)for(let dy=-3;dy<=3;dy++){const s=B.s*m,tx=B.tx+dx*st,ty=B.ty+dy*st,v=score(P2,s,B.r,B.fx,tx,ty);if(v>bb.v)bb={...bb,v,s,tx,ty}}await nap(0)}
   bb.on=-1;if(nw>=8){const B={...bb},v0=bb.v;let bw={...wsc(B.s,B.r,B.fx,B.tx,B.ty),s:B.s,tx:B.tx,ty:B.ty};const Rm=Math.round(B.s*3);
@@ -3710,7 +3726,9 @@ async function rpOffFit(c,img,n,names,bpId){
    const mxk=L.reduce((a,q)=>a+q[0],0)/L.length,myk=L.reduce((a,q)=>a+q[1],0)/L.length,Xk=best.fx?-mxk:mxk,ex=Xk*acs-myk*asn,ey=Xk*asn+myk*acs,u0=best.tx+best.s*ex,w0=best.ty-best.s*ey;
    let bm={...one(best.s,best.tx,best.ty),s:best.s,tx:best.tx,ty:best.ty};const Rm=Math.round(best.s*2.5);
    for(let m=0.9;m<=1.1001;m+=0.005){const s=best.s*m,tx0=u0-s*ex,ty0=w0+s*ey;for(let dx=-Rm;dx<=Rm;dx++)for(let dy=-Rm;dy<=Rm;dy++){const tx=tx0+dx,ty=ty0+dy,q=one(s,tx,ty);if(q.m<bm.m&&(!useIn||score(Pk,s,best.r,best.fx,tx,ty)>=v0*0.85))bm={...q,s,tx,ty}}await nap(0)}
-   per[k]=bm;onAll+=bm.on;nAll+=L.length}
+   // only when most of them land on yellow: otherwise (small pictures, few reinforcements) the walls below decide
+   if(bm.on<0.6*L.length)bm={...one(best.s,best.tx,best.ty),s:best.s,tx:best.tx,ty:best.ty};
+   per[k]={...bm,yk:bm.on>=0.6*L.length};onAll+=bm.on;nAll+=L.length}
   else if(L.length){const q=one(best.s,best.tx,best.ty);onAll+=q.on;nAll+=L.length}}
  // last, each floor so players don't walk through hard (white) walls: steps of each path on that floor, and the share of
  // them that cross a white wall, made as small as possible (with the reinforcements still on yellow)
@@ -3719,12 +3737,17 @@ async function rpOffFit(c,img,n,names,bpId){
   if(segs.length<300)continue;const st0=Math.max(1,Math.floor(segs.length/3000)),SG=segs.filter((_,i)=>i%st0===0),WT=masks[k].wt,L0=wp[k];
   const cross=(s,tx,ty)=>{let nn=0;const need=Math.max(2,s*0.25);for(const [x1,y1,x2,y2] of SG){const X1=best.fx?-x1:x1,X2=best.fx?-x2:x2,u1=tx+s*(X1*acs-y1*asn),v1=ty-s*(X1*asn+y1*acs),u2=tx+s*(X2*acs-y2*asn),v2=ty-s*(X2*asn+y2*acs),L=Math.hypot(u2-u1,v2-v1),stp=Math.max(2,Math.ceil(L/1.5));let hit=0;
     for(let j=0;j<=stp;j++){const f=j/stp,u=Math.round(u1+(u2-u1)*f),v=Math.round(v1+(v2-v1)*f);if(u<0||v<0||u>=w||v>=h)continue;if(WT[v*w+u]){hit++;if(hit>=need){nn++;break}}else if(hit)break}}return nn/SG.length*100};
-  const yel=(s,tx,ty)=>{if(L0.length<4)return 0;let t=0;for(const [x0,y] of L0){const X=best.fx?-x0:x0,u=Math.round(tx+s*(X*acs-y*asn)),v=Math.round(ty-s*(X*asn+y*acs));const dd=u<0||v<0||u>=w||v>=h?99:masks[k].D[v*w+u];t+=Math.min(dd,2*s)/s}return t/L0.length};
+  const yel=(s,tx,ty)=>{if(L0.length<4||!per[k].yk)return 0;let t=0;for(const [x0,y] of L0){const X=best.fx?-x0:x0,u=Math.round(tx+s*(X*acs-y*asn)),v=Math.round(ty-s*(X*asn+y*acs));const dd=u<0||v<0||u>=w||v>=h?99:masks[k].D[v*w+u];t+=Math.min(dd,2*s)/s}return t/L0.length};
   const cost=(s,tx,ty)=>cross(s,tx,ty)+0.6*yel(s,tx,ty);
   const P0=per[k],cx=w/2,cy=h/2;let B={...P0,c:cost(P0.s,P0.tx,P0.ty)};const c0=B.c;
   for(const [mr,ms,dr,ds] of [[0.1,0.02,2,0.5],[0.02,0.005,0.5,0.125]]){const C={...B};for(let m=1-mr;m<=1+mr+1e-9;m+=ms)for(let dx=-dr;dx<=dr+1e-9;dx+=ds)for(let dy=-dr;dy<=dr+1e-9;dy+=ds){const s2=C.s*m,tx=cx+(C.tx-cx)*m+dx*s2,ty=cy+(C.ty-cy)*m+dy*s2,c=cost(s2,tx,ty);if(c<B.c)B={s:s2,tx,ty,c}}await nap(0)}
   if(window.__DIAG)console.log('official walls',k,JSON.stringify({segs:SG.length,before:+c0.toFixed(3),after:+B.c.toFixed(3),cross:+cross(B.s,B.tx,B.ty).toFixed(3)}));
+  // a last small slide (up to half a metre) onto the yellow walls, when that puts most reinforcements on them
+  const yon=(s,tx,ty)=>{let t=0,on=0;for(const [x0,y] of L0){const X=best.fx?-x0:x0,u=Math.round(tx+s*(X*acs-y*asn)),v=Math.round(ty-s*(X*asn+y*acs));const dd=u<0||v<0||u>=w||v>=h?99:masks[k].D[v*w+u];t+=Math.min(dd,2*s)/s;if(dd<=0.35*s)on++}return{m:t/Math.max(1,L0.length),on}};
+  if(L0.length>=6){let Y={s:B.s,tx:B.tx,ty:B.ty,...yon(B.s,B.tx,B.ty)};const lim=cross(B.s,B.tx,B.ty)+0.5,st=Math.max(0.5,B.s*0.06);for(const m of [0.985,0.9925,1,1.0075,1.015])for(let dx=-8;dx<=8;dx++)for(let dy=-8;dy<=8;dy++){const s2=B.s*m,tx=cx+(B.tx-cx)*m+dx*st,ty=cy+(B.ty-cy)*m+dy*st,q=yon(s2,tx,ty);if(q.m<Y.m&&cross(s2,tx,ty)<=lim)Y={s:s2,tx,ty,...q}}if(Y.on>=0.6*L0.length)B={...B,s:Y.s,tx:Y.tx,ty:Y.ty};await nap(0)}
   per[k]={...per[k],s:B.s,tx:B.tx,ty:B.ty}}
+ // how many reinforcements end up on yellow
+ onAll=0;nAll=0;for(let k=0;k<n;k++)for(const [x0,y] of wp[k]){const X=best.fx?-x0:x0,P=per[k],u=Math.round(P.tx+P.s*(X*acs-y*asn)),v=Math.round(P.ty-P.s*(X*asn+y*acs));nAll++;if(u>=0&&v>=0&&u<w&&v<h&&masks[k].D[v*w+u]<=0.35*P.s)onAll++}
  if(window.__DIAG)console.log('official per floor',JSON.stringify(per));
  const walls=nAll>=8?Math.round(onAll/nAll*100):null;
  const K=1/SC,floors={};bands.forEach((b,bi)=>{const pi=n-1-bi;floors[rpcKey(bi)]={bp:bpId,name:names[pi]||rpcPanelName(pi,n),s:+(per[pi].s*K).toFixed(4),r:+best.r.toFixed(2),fx:!!best.fx,tx:+(pi*cw+per[pi].tx*K).toFixed(1),ty:+(per[pi].ty*K).toFixed(1),z0:Math.max(-50,+b.z0.toFixed(1)),z1:Math.min(50,+b.z1.toFixed(1)),auto:true,official:true,fit:+best.v.toFixed(2),crop:[pi*cw,0,(pi+1)*cw,H0]}});
