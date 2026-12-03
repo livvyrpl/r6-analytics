@@ -3542,7 +3542,7 @@ async function rpcLoadSample(map){
  c.loading=true;c.err='';c.Rs=[];render();
  const F=await rpcFiles(map),q={error:F.err?{message:F.err}:null};c.files=F.games;
  // a few rounds from different games, so the dots cover more of the building (downloaded together)
- c.Rs=rpOffBp(map,adm.bp?.rows)?(await rpOffRounds(map,8)):(await Promise.all(F.games.slice(0,4).map(g=>rpLoad(cur.id,g.mid,g.ns[0])))).filter(R=>R?.tracks?.length);
+ c.Rs=rpOffBp(map,adm.bp?.rows)?(await rpOffRounds(map,24)):(await Promise.all(F.games.slice(0,4).map(g=>rpLoad(cur.id,g.mid,g.ns[0])))).filter(R=>R?.tracks?.length);
  c.loading=false;if(c.Rs.length){c.sites=null;rpcSiteData(c)}if(!c.Rs.length)c.err=q.error?.message||`No 2D replay of ${map} yet for ${cur.name}. Open a folder of ${map} replays on the Import page first: rounds read from now on keep where players were.`;
  if(adm.rpc===c)render();
 }
@@ -3680,13 +3680,17 @@ async function rpOffRounds(map,max=60){
  const seen=new Set(),games=[];for(const g of q.data||[]){if(!g.replay_match_id||mapCanon(g.map)!==map)continue;const k=g.owner_team_id+'/'+g.replay_match_id;if(seen.has(k))continue;seen.add(k);games.push([g.owner_team_id,g.replay_match_id])}
  if(cur&&!games.length){const F=await rpcFiles(map);F.games.forEach(g=>games.push([cur.id,g.mid]))}
  const lists=await Promise.all(games.slice(0,24).map(async([tid,mid])=>{const l=await rpList(tid,mid);const ns=[...new Set([...(l||[])].map(x=>+((/^R(\d+)/.exec(x)||[])[1]||0)).filter(Boolean))].sort((a,b)=>a-b);return ns.map(n=>[tid,mid,n])}));
- const want=lists.flat().slice(0,max*2),out=[];for(let i=0;i<want.length&&out.filter(R=>R.reinforced?.length).length<max;i+=8)(await Promise.all(want.slice(i,i+8).map(([t,m,n])=>rpLoad(t,m,n)))).forEach(R=>{if(R?.tracks?.length)out.push(R)});
+ // a round from every game in turn (first, middle, last…), so different sites and floors are seen, not one game's rounds only
+ const mixed=lists.map(l=>{const st=Math.max(1,Math.ceil(l.length/4)),o=[];for(let a=0;a<st;a++)for(let i=a;i<l.length;i+=st)o.push(l[i]);return o}),turn=[];for(let i=0,m=Math.max(0,...mixed.map(l=>l.length));i<m;i++)for(const l of mixed)if(l[i])turn.push(l[i]);
+ const want=turn.slice(0,max*2),out=[];for(let i=0;i<want.length&&out.filter(R=>R.reinforced?.length).length<max;i+=8)(await Promise.all(want.slice(i,i+8).map(([t,m,n])=>rpLoad(t,m,n)))).forEach(R=>{if(R?.tracks?.length)out.push(R)});
  out.sort((a,b)=>(b.reinforced?.length?1:0)-(a.reinforced?.length?1:0));return out.slice(0,max);
 }
 async function rpOffFit(c,img,n,names,bpId){
  const Rs=await rpOffRounds(c.map,60);
  if(!Rs.length)return{err:'no 2D replay yet'};
- let bands=rpAutoFloors({tracks:Rs.flatMap(R=>R.tracks)},n);
+ // the floor heights come from the defenders: attackers on the roof and outside would pass for a floor of their own
+ const defT=Rs.flatMap(R=>{const di=R.teams.findIndex(x=>x.role==='Defense');return R.tracks.filter(t=>t.teamIndex===di)});
+ let bands=rpAutoFloors({tracks:defT},n);if(bands.length<n)bands=rpAutoFloors({tracks:Rs.flatMap(R=>R.tracks)},n);
  // more heights than floors on the picture (the roof left out): the quietest one joins its neighbour
  while(bands.length>n){let i=0;bands.forEach((b,j)=>{if((b.n||0)<(bands[i].n||0))i=j});const j=i===bands.length-1?i-1:i===0?1:((bands[i-1].n||0)>(bands[i+1].n||0)?i-1:i+1),a=Math.min(i,j);const A=bands[a],B=bands[a+1];bands.splice(a,2,{z0:A.z0,z1:B.z1,z:(A.n||0)>=(B.n||0)?A.z:B.z,n:(A.n||0)+(B.n||0)})}
  if(bands.length<n)return{err:`the replays only show ${plural(bands.length,'floor')} but the picture has ${n}`};
@@ -3772,8 +3776,9 @@ async function rpOffFit(c,img,n,names,bpId){
  for(let k=0;k<n;k++){const bi=n-1-k,bd=bands[bi],segs=[];
   for(const R of Rs)for(const t of R.tracks){let pr=null;for(let j=0;j<t.points.length;j++){const q=t.points[j];if(q[3]<bd.z0||q[3]>=bd.z1||(bd.z!=null&&Math.abs(q[3]-bd.z)>1.5)){pr=null;continue}if(pr){const L=Math.hypot(q[1]-pr[1],q[2]-pr[2]);if(q[0]-pr[0]<0.6&&L>0.15&&L<2.5)segs.push([pr[1],pr[2],q[1],q[2]])}pr=q}}
   if(segs.length<300)continue;const st0=Math.max(1,Math.floor(segs.length/3000)),SG=segs.filter((_,i)=>i%st0===0),WT=masks[k].wt,L0=wp[k];
-  const cross=(s,tx,ty)=>{let nn=0;const need=Math.max(2,s*0.25);for(const [x1,y1,x2,y2] of SG){const X1=best.fx?-x1:x1,X2=best.fx?-x2:x2,u1=tx+s*(X1*acs-y1*asn),v1=ty-s*(X1*asn+y1*acs),u2=tx+s*(X2*acs-y2*asn),v2=ty-s*(X2*asn+y2*acs),L=Math.hypot(u2-u1,v2-v1),stp=Math.max(2,Math.ceil(L/1.5));let hit=0;
-    for(let j=0;j<=stp;j++){const f=j/stp,u=Math.round(u1+(u2-u1)*f),v=Math.round(v1+(v2-v1)*f);if(u<0||v<0||u>=w||v>=h)continue;if(WT[v*w+u]){hit++;if(hit>=need){nn++;break}}else if(hit)break}}return nn/SG.length*100};
+  // spots inside a wall's thickness count too (a path that only reaches into an outer wall never comes out the other side)
+  const cross=(s,tx,ty)=>{let nn=0,inW=0;const need=Math.max(2,s*0.25);for(const [x1,y1,x2,y2] of SG){const X1=best.fx?-x1:x1,X2=best.fx?-x2:x2,u1=tx+s*(X1*acs-y1*asn),v1=ty-s*(X1*asn+y1*acs),u2=tx+s*(X2*acs-y2*asn),v2=ty-s*(X2*asn+y2*acs),L=Math.hypot(u2-u1,v2-v1),stp=Math.max(2,Math.ceil(L/1.5));let hit=0;{const u=Math.round(u2),v=Math.round(v2);if(u>=0&&v>=0&&u<w&&v<h&&WT[v*w+u])inW++}
+    for(let j=0;j<=stp;j++){const f=j/stp,u=Math.round(u1+(u2-u1)*f),v=Math.round(v1+(v2-v1)*f);if(u<0||v<0||u>=w||v>=h)continue;if(WT[v*w+u]){hit++;if(hit>=need){nn++;break}}else if(hit)break}}return(nn+0.25*inW)/SG.length*100};
   const yel=(s,tx,ty)=>{if(L0.length<4||!per[k].yk)return 0;let t=0;for(const [x0,y] of L0){const X=best.fx?-x0:x0,u=Math.round(tx+s*(X*acs-y*asn)),v=Math.round(ty-s*(X*asn+y*acs));const dd=u<0||v<0||u>=w||v>=h?99:masks[k].D[v*w+u];t+=Math.min(dd,2*s)/s}return t/L0.length};
   const cost=(s,tx,ty)=>cross(s,tx,ty)+0.6*yel(s,tx,ty);
   const P0=per[k],cx=w/2,cy=h/2;let B={...P0,c:cost(P0.s,P0.tx,P0.ty)};const c0=B.c;
@@ -4356,6 +4361,20 @@ function rpcCard(){
  ${can?`<details><summary style="cursor:pointer;font-size:13px">Adjust by hand</summary><div class="row wrap" style="gap:6px;margin-top:6px"><span class="mu" style="font-size:12.5px">Drag the dots, scroll over them to resize.</span><button class="no" data-a="rpcrot" data-k="-90">Turn left</button><button class="no" data-a="rpcrot" data-k="90">Turn right</button><button class="no" data-a="rpcrot" data-k="-1">−1°</button><button class="no" data-a="rpcrot" data-k="1">+1°</button><button class="no" data-a="rpcflip">Mirror</button><label class="row" style="gap:4px;font-size:12.5px">Height from <input id="rpcz0" class="fi" type="number" step="0.5" style="width:80px;height:30px" value="${c.z0}"></label><label class="row" style="gap:4px;font-size:12.5px">to <input id="rpcz1" class="fi" type="number" step="0.5" style="width:80px;height:30px" value="${c.z1}"></label></div></details>`:''}`;
  return `<section class="cd" style="gap:12px">${head}${what}${rppH(c)}<h3 class="oph">3. Check each floor</h3>${fl}${pics}${tools}<details${c.arm!=null||Object.keys(c.lm||{}).length?' open':''}><summary style="cursor:pointer;font-size:13px">Or line it up by clicking bomb sites</summary>${rpcSitesH(c).replace('<details class="rpcsites" open>','<div>').replace('</details>','</div>')}</details>${c.bp?'<canvas id="rpccv" class="rpccv'+(c.arm!=null?' arm':'')+'" aria-label="Floor plan with player positions"></canvas>':'<p class="mu" style="font-size:13px">Pick the picture that shows this floor.</p>'}</section>`;
 }
+// official pictures: the blacked-out ground outside each floor's walls (a small copy of the picture, 4 px cells)
+const rpOutWM=new WeakMap();
+function rpOffBlack(img,crops){
+ const key=crops.map(c=>c.join()).join(';'),old=rpOutWM.get(img);if(old?.key===key)return old.f;let f=()=>false;
+ try{const sc=Math.min(1,900/img.naturalWidth*Math.max(1,crops.length/2)),W=Math.max(1,Math.round(img.naturalWidth*sc)),H=Math.max(1,Math.round(img.naturalHeight*sc)),cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,W,H);const d=g.getImageData(0,0,W,H).data,blk=new Uint8Array(W*H);
+  for(const cr of crops){const x0=Math.max(0,Math.round(cr[0]*sc)),x1=Math.min(W,Math.round(cr[2]*sc)),w=x1-x0,y0=Math.max(0,Math.round(cr[1]*sc)),y1=Math.min(H,Math.round(cr[3]*sc)),h=y1-y0,N=w*h;if(w<9||h<9)continue;
+   const wl=new Uint8Array(N),lum=new Float32Array(N);for(let i=0;i<N;i++){const j=((y0+((i/w)|0))*W+x0+i%w)*4,a=d[j],b=d[j+1],c=d[j+2];lum[i]=(a+b+c)/3;if(Math.min(a,b,c)>190||(a>160&&b>130&&c<95))wl[i]=1}
+   // walls made thicker so doors and windows don't let the outside in; then everything reached from the edge is outside
+   const GR=Math.max(3,Math.round(Math.min(w,h)*0.025)),D=rpcDist(wl,w,h),out=new Uint8Array(N),q=[];for(let x=0;x<w;x++)q.push(x,(h-1)*w+x);for(let y=0;y<h;y++)q.push(y*w,y*w+w-1);
+   while(q.length){const i=q.pop();if(out[i]||D[i]<=GR)continue;out[i]=1;const x=i%w;if(x>0)q.push(i-1);if(x<w-1)q.push(i+1);if(i>=w)q.push(i-w);if(i<N-w)q.push(i+w)}
+   const Do=rpcDist(out,w,h);for(let i=0;i<N;i++)if(Do[i]<=GR&&lum[i]<30&&!wl[i])blk[(y0+((i/w)|0))*W+x0+i%w]=1}
+  f=(u,v)=>{const x=Math.floor(u*sc),y=Math.floor(v*sc);return x>=0&&y>=0&&x<W&&y<H&&blk[y*W+x]===1}}catch{}
+ rpOutWM.set(img,{key,f});return f;
+}
 function rpcDraw(){
  const c=adm.rpc,cv=document.getElementById('rpccv');if(!c||!cv||!c.Rs?.length)return;const b=(adm.bp?.rows||[]).find(x=>x.id===c.bp),img=rpImage(b?.image_url);
  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#0b0b10';g.fillRect(0,0,W,H);
@@ -4371,7 +4390,9 @@ function rpcDraw(){
  if(!fls.length){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(0,0,W,28);g.fillStyle='#fff';g.font='13px Inter,system-ui,sans-serif';g.textBaseline='alphabetic';g.fillText('Press Line up to place the dots.',10,18);return}
  const ppOf=e=>{const rad=(e.r||0)*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad);return(x0,y0)=>{const X=e.fx?-x0:x0;const [u,w]=rpSnap(img,e.crop,e.tx+e.s*(X*cs-y0*sn),e.ty-e.s*(X*sn+y0*cs));return[ox+u*k,oy+w*k]}};
  const floorAt=z=>fls.find(x=>z>=x.e.z0&&z<x.e.z1);
- for(const p of rpcPts(c)){const F=floorAt(p[2]);if(!F)continue;const [x,y]=ppOf(F.e)(p[0],p[1]);const on=F.i===c.band;g.fillStyle=p[3]===0?(on?'rgba(61,142,243,.9)':'rgba(61,142,243,.45)'):(on?'rgba(240,145,58,.9)':'rgba(240,145,58,.45)');g.fillRect(x-1.5,y-1.5,3,3)}
+ // official pictures: only dots on their own floor's drawing, and no attackers on the blacked-out ground outside
+ const offP=b&&rpIsOff(b.image_url),black=offP?rpOffBlack(img,fls.map(x=>x.e.crop).filter(Boolean)):null;fls.forEach(x=>{x.pp=ppOf(x.e)});
+ for(const p of rpcPts(c)){const F=floorAt(p[2]);if(!F)continue;const [x,y]=F.pp(p[0],p[1]);if(offP){const u=(x-ox)/k,w=(y-oy)/k,cr=F.e.crop;if(cr&&(u<cr[0]||u>=cr[2]||w<cr[1]||w>=cr[3]))continue;if(p[3]!==0&&black(u,w))continue}const on=F.i===c.band;g.fillStyle=p[3]===0?(on?'rgba(61,142,243,.9)':'rgba(61,142,243,.45)'):(on?'rgba(240,145,58,.9)':'rgba(240,145,58,.45)');g.fillRect(x-1.5,y-1.5,3,3)}
  if(b&&rpIsOff(b.image_url)){for(const R of c.Rs)for(const f of R.reinforced||[]){const F=floorAt(f.z+0.3);if(!F)continue;const [x,y]=ppOf(F.e)(f.x,f.y);g.fillStyle='#ff3fd0';g.strokeStyle='#000';g.lineWidth=1.5;g.fillRect(x-4,y-4,8,8);g.strokeRect(x-4,y-4,8,8)}
   // how many reinforcements sit on yellow, per floor, with the line-up as it is now
   const yo=rpYel(img),cnt={};if(yo)for(const R of c.Rs)for(const f of R.reinforced||[]){const F=floorAt(f.z+0.3);if(!F)continue;const e=F.e,rad=(e.r||0)*Math.PI/180,X=e.fx?-f.x:f.x,u=e.tx+e.s*(X*Math.cos(rad)-f.y*Math.sin(rad)),w=e.ty-e.s*(X*Math.sin(rad)+f.y*Math.cos(rad)),on=!!(rpYelNear(yo,u,w,0.4*e.s,1,e.crop)||rpYelNear(yo,u,w,0.4*e.s,2,e.crop)),nm=e.name||('Floor '+(F.i+1));(cnt[nm]=cnt[nm]||[0,0])[1]++;if(on)cnt[nm][0]++}
