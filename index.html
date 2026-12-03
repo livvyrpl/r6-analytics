@@ -342,7 +342,7 @@ function navPlace(){
  if(view==='player'&&pl)p.s={page:pl.page,uid:pl.uid,fromRoster:!!pl.fromRoster};
  if(view==='scrims'&&scr)p.s={st:scr.st,id:scr.id,tab:scr.tab||'over',sort:scr.sort||'',dr:scr.dr||null};
  if(view==='strats'&&stra)p.s={st:stra.st,id:stra.id};
- if(view==='prep'&&prep)p.s={kind:prep.kind,mode:prep.mode||'',pvw:prep.pv?.who??null,team:prep.team,map:prep.map,side:prep.side,site:prep.site||'',round:prep.round||'',strat:prep.strat||'',rep:prep.rep||''};
+ if(view==='prep'&&prep)p.s={kind:prep.kind,mode:prep.mode||'',pvw:prep.pv?.who??null,pvm:prep.pv?.map||'',team:prep.team,map:prep.map,side:prep.side,site:prep.site||'',round:prep.round||'',strat:prep.strat||'',rep:prep.rep||''};
  if(view==='schedule'&&sch)p.s={st:sch.st,forUser:sch.forUser,fromHub:!!sch.fromHub};
  return p;
 }
@@ -366,7 +366,7 @@ async function navGo(p){
  if(p.view==='analyst'){await openAnalyst(s.page||'over');if(an){an.opp=s.opp||null;render()}return}
  if(p.view==='player'){if(!pl||pl.tid!==cur?.id)pl={tid:cur.id,uid:s.uid,names:{},players:[]};else pl.uid=s.uid;view='player';await openPlayer(s.page||'over');pl.fromRoster=s.fromRoster;render();return}
  if(p.view==='scrims'){await A.scrims();if(scr){scr.tab=s.tab||'over';scr.sort=s.sort||'';scr.dr=s.dr||null}if(s.st==='detail'&&s.id)await A.sopen({id:s.id});else render();return}
- if(p.view==='prep'){await openPrep(s.kind||'drone');if(prep){Object.assign(prep,{mode:s.mode||(s.team?'team':''),...(s.pvw!=null?{pv:{who:s.pvw,win:'auto'}}:{}),team:s.team||'',map:s.map||'',side:s.side||(s.kind==='drone'?'attack':''),site:s.site||'',round:s.round||null,strat:s.strat||null,rep:s.rep||'',rd:null});render()}return}
+ if(p.view==='prep'){await openPrep(s.kind||'drone');if(prep){Object.assign(prep,{mode:s.mode||(s.team?'team':''),...(s.pvw!=null?{pv:{who:s.pvw,win:'auto',map:s.pvm||''}}:{}),team:s.team||'',map:s.map||'',side:s.side||(s.kind==='drone'?'attack':''),site:s.site||'',round:s.round||null,strat:s.strat||null,rep:s.rep||'',rd:null});render()}return}
  if(p.view==='strats'){await openStrats();if(s.st==='view'&&s.id)A.stview({id:s.id});return}
  if(p.view==='schedule')return openSch(s.forUser||'',s.fromHub);
  if(p.view==='roster')return openRoster();
@@ -2473,19 +2473,25 @@ function asSnap(cv,R,team,sec){
 const AS_PCOL=['#ff4d6d','#4dabff','#ffd23f','#3ddc97','#c77dff'];
 function asPlayerV(rows){
  const t=prepTeam(),pv=prep.pv||(prep.pv={who:null,win:'auto'});
- // who played for this team in the rounds' replays (and the roster set on the Scouting page)
- const names=new Map();(t.players||[]).forEach(n=>n&&names.set(norm(plBare(n)),plBare(n)));
- const withRp=rows.filter(x=>prepMatch(x)?.replay_match_id),states=withRp.map(x=>({x,s:asRp(x)}));
- states.forEach(({x,s})=>{if(s.st==='ok'){const ti=asRpTeam(x);s.R.tracks.filter(tr=>tr.teamIndex===ti).forEach(tr=>{const b=plBare(tr.username);if(!names.has(norm(b)))names.set(norm(b),b)})}});
+ // who played for this team: the Scouting page's roster, the replay stats and the newest replays. Only the replays of the
+ // map and side on screen are read
+ const names=new Map(),add=n=>{const b=plBare(n||'');if(b&&!names.has(norm(b)))names.set(norm(b),b)};(t.players||[]).forEach(add);
+ const side=prep.side==='attack'?'attack':'defense';prep.side=side;
+ const withRp0=rows.filter(x=>prepMatch(x)?.replay_match_id),order=m=>{const i=MAP_POOL.findIndex(p=>mapCanon(p[0])===m);return i<0?99:i};
+ if(withRp0.some(x=>prepPlayersFor(x)===null))prepPlLoad(withRp0,()=>{if(view==='prep'&&prep?.mode==='player'&&!prep.round)render()});
+ withRp0.forEach(x=>(prepPlayersFor(x)||[]).forEach(o=>add(o.player)));
+ const mapL=prepCount(withRp0.map(x=>[x.map])).sort((a,b)=>order(a.name)-order(b.name)||a.name.localeCompare(b.name));
+ if(!mapL.some(m=>m.name===pv.map))pv.map=mapL[0]?.name||'';
+ const withRp=pv.who==null?[...withRp0].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,names.size>4?2:6):withRp0.filter(x=>x.map===pv.map&&x.side===side),states=withRp.map(x=>({x,s:asRp(x)}));
+ states.forEach(({x,s})=>{if(s.st==='ok'){const ti=asRpTeam(x);s.R.tracks.filter(tr=>tr.teamIndex===ti).forEach(tr=>add(tr.username))}});
+ if(pv.who&&pv.who!=='*')add(pv.who);
  const list=[...names.values()].sort((a,b)=>a.localeCompare(b)),loading=states.filter(o=>o.s.st==='loading').length;
  if(pv.who==null)return `<section class="cd" style="gap:10px"><h2 class="ash2">Whose movement?</h2><p class="mu" style="font-size:12.5px">Pick a player to see their paths, or Full View for the whole team.${loading?` Reading replays: ${withRp.length-loading} of ${withRp.length}…`:''}</p><div class="row wrap" style="gap:8px"><button class="go" data-a="aspv" data-k="*">Full View (whole team)</button>${list.map(n=>`<button class="no" data-a="aspv" data-k="${esc(n)}">${esc(n)}</button>`).join('')}</div>${!list.length&&!loading?'<p class="mu">No player names yet: they come from the rounds\' 2D replays.</p>':''}</section>`;
- const side=prep.side==='attack'?'attack':'defense';prep.side=side;
- const top=`<div class="row wrap" style="gap:10px;align-items:flex-end;justify-content:space-between;margin-bottom:12px"><div class="row" style="gap:8px" role="group" aria-label="Side">${['attack','defense'].map(s=>`<button class="${side===s?'go':'no'}" data-a="prepside" data-k="${s}" aria-pressed="${side===s}">${SIDE[s]}</button>`).join('')}</div>
+ const top=`<div class="row wrap" style="gap:6px;margin-bottom:10px" role="group" aria-label="Map">${mapL.map(m=>`<button class="ch" style="height:30px" data-a="aspvmap" data-k="${esc(m.name)}" aria-pressed="${m.name===pv.map}">${esc(m.name)} (${m.n})</button>`).join('')}</div>`+`<div class="row wrap" style="gap:10px;align-items:flex-end;justify-content:space-between;margin-bottom:12px"><div class="row" style="gap:8px" role="group" aria-label="Side">${['attack','defense'].map(s=>`<button class="${side===s?'go':'no'}" data-a="prepside" data-k="${s}" aria-pressed="${side===s}">${SIDE[s]}</button>`).join('')}</div>
   <div class="row wrap" style="gap:8px;align-items:flex-end"><div><label for="aspvw">Part of the round</label><select id="aspvw" class="fi" style="height:36px;width:auto" data-c="aspvw" title="Which part the still picture shows, and where the lines start when you play">${[['auto',side==='defense'?'Prep and first 20 s':'First 45 s of action'],['prep','Prep phase'],['early','First 45 s of action'],['all','Whole round']].map(([k,l])=>`<option value="${k}"${pv.win===k?' selected':''}>${l}</option>`).join('')}</select></div><div><label for="aspvp">Player</label><select id="aspvp" class="fi" style="height:36px;width:auto" data-c="aspvp"><option value="*"${pv.who==='*'?' selected':''}>Full View (whole team)</option>${list.map(n=>`<option${norm(n)===norm(pv.who)?' selected':''}>${esc(n)}</option>`).join('')}</select></div></div></div>
   ${loading?`<p class="mu" style="font-size:12.5px">Reading replays: ${withRp.length-loading} of ${withRp.length}…</p>`:''}`;
  // maps in order, each site's rounds where this player played, 5 to a picture
  const here=states.filter(o=>o.x.side===side&&o.s.st==='ok').filter(o=>pv.who==='*'||o.s.R.tracks.some(tr=>tr.teamIndex===asRpTeam(o.x)&&norm(plBare(tr.username))===norm(pv.who)));
- const order=m=>{const i=MAP_POOL.findIndex(p=>mapCanon(p[0])===m);return i<0?99:i};
  const maps=[...new Set(here.map(o=>o.x.map))].sort((a,b)=>order(a)-order(b)||a.localeCompare(b));
  prep.pvBoxes=[];let html='';
  for(const mp of maps){const onMap=here.filter(o=>o.x.map===mp),sites=prepCount(onMap.map(o=>[o.x.site||'Site not known']));
@@ -2493,7 +2499,7 @@ function asPlayerV(rows){
    html+=`<h3 class="ash2" style="font-size:20px;text-decoration:underline;text-underline-offset:4px;margin:14px 0 8px">${esc(mp)} · ${SIDE[side]} · ${esc(st.name)}</h3>`;
    for(let i=0;i<l.length;i+=5){const part=l.slice(i,i+5),id='aspv-'+prep.pvBoxes.length,bx={id,part,key:[t.id,mp,side,st.name,i/5].join('|')};prep.pvBoxes.push(bx);
     html+=asPvBoxH(bx,`${pv.who==='*'?'The team':pv.who} on ${mp}, ${st.name}`)}}}
- return top+(html||(loading?'':none2(`No ${SIDE[side].toLowerCase()} rounds with a 2D replay${pv.who==='*'?'':' for '+esc(pv.who)}.`)));
+ return top+(html||(loading?'':none2(`No ${SIDE[side].toLowerCase()} rounds with a 2D replay on ${esc(pv.map||'any map')}${pv.who==='*'?'':' for '+esc(pv.who)}.`)));
 }
 // one picture with its player: up to 5 rounds played together, lined up on the moment the action phase starts.
 // Times here are seconds from that moment (prep is below 0). A picture's time is null until it is played or moved:
@@ -2822,9 +2828,9 @@ const RP_B='replays';
 // (older files still open until the game is read again)
 const RP_V=12,rpPrev=(tid,mid,n,v=RP_V-1)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}-v${v}.json.gz`,rpName=n=>`R${String(n).padStart(2,'0')}-v${RP_V}.json.gz`,rpPath=(tid,mid,n)=>`${tid}/${mid}/${rpName(n)}`,rpOld=(tid,mid,n)=>`${tid}/${mid}/R${String(n).padStart(2,'0')}.json.gz`;
 // which rounds of a replay already have their 2D file, read once per visit to the Import page
-const rpListed=new Map(),rpListedSet=new Map();
+const rpListed=new Map(),rpListedSet=new Map(),rpMeta=new Map();
 const rpListedNow=(tid,mid)=>rpListedSet.get(tid+'/'+mid)||null;
-async function rpList(tid,mid){const k=tid+'/'+mid;if(rpListed.has(k))return rpListed.get(k);const p=(async()=>{if(rpNoBucket)return null;const l=await sb.storage.from(RP_B).list(k,{limit:100});if(l.error){if(/bucket/i.test(l.error.message))rpNoBucket=true;return null}const s=new Set((l.data||[]).map(x=>x.name));rpListedSet.set(k,s);return s})();rpListed.set(k,p);return p}
+async function rpList(tid,mid){const k=tid+'/'+mid;if(rpListed.has(k))return rpListed.get(k);const p=(async()=>{if(rpNoBucket)return null;const l=await sb.storage.from(RP_B).list(k,{limit:1000});if(l.error){if(/bucket/i.test(l.error.message))rpNoBucket=true;rpListed.delete(k);return null}const s=new Set((l.data||[]).map(x=>{if(x.updated_at)rpMeta.set(k+'/'+x.name,x.updated_at);return x.name}));rpListedSet.set(k,s);return s})();rpListed.set(k,p);return p}
 const rpGz=async o=>new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
 const rpUngz=async b=>JSON.parse(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text());
 let rpNoBucket=false;const rpHave=new Map(),rpQ=[];let rpBusy=0;
@@ -2843,6 +2849,7 @@ async function rpPump(){
    const name=rpName(o.roundNumber);if(have.has(name))return;
    const up=await sb.storage.from(RP_B).upload(rpPath(tid,o.matchId,o.roundNumber),await rpGz(o),{contentType:'application/gzip',upsert:true});
    if(up.error){if(/bucket/i.test(up.error.message)){rpNoBucket=true;rpQ.length=0}return}
+   rpMeta.delete(dir+'/'+name);rpCache.delete(dir+'/'+name);
    have.add(name);(await rpList(tid,o.matchId))?.add(name);
   }catch{}finally{rpBusy--;rpPump()}})();
  }
@@ -2850,9 +2857,28 @@ async function rpPump(){
 // a round saved under another folder of the same game (a restarted match) is copied to the game's own folder
 async function rpCopy(tid,from,fromN,to,toN){try{if(from===to&&fromN===toN)return;await sb.storage.from(RP_B).copy(rpPath(tid,from,fromN),rpPath(tid,to,toN))}catch{}}
 const rpCache=new Map();
+// a few at a time, the ones asked for last (what is on screen now) first
+const rpWait=[];let rpRun=0;
+const rpSlot=f=>new Promise((ok,no)=>{rpWait.push([f,ok,no]);rpNext()});
+function rpNext(){while(rpRun<8&&rpWait.length){const [f,ok,no]=rpWait.pop();rpRun++;f().then(ok,no).finally(()=>{rpRun--;rpNext()})}}
+// replay files already fetched are kept in this browser until the file changes; signing out clears them
+const RP_KEEP='rp-keep-'+RP_V;let rpKeepP=null;
+const rpKeep=()=>rpKeepP||(rpKeepP=(async()=>{try{for(const k of await caches.keys())if(k.startsWith('rp-keep-')&&k!==RP_KEEP)await caches.delete(k);return await caches.open(RP_KEEP)}catch{return null}})());
+const rpForget=async()=>{rpKeepP=null;try{for(const k of await caches.keys())if(k.startsWith('rp-keep-'))await caches.delete(k)}catch{}};
+async function rpGet(f){
+ const at=rpMeta.get(f),c=at?await rpKeep():null,key=location.origin+'/rp-keep/'+f+'?at='+encodeURIComponent(at||'');
+ if(c)try{const h=await c.match(key);if(h)return await rpUngz(await h.blob())}catch{}
+ const d=await sb.storage.from(RP_B).download(f);if(d.error||!d.data)return null;
+ try{const R=await rpUngz(d.data);if(c)try{await c.put(key,new Response(d.data))}catch{}return R}catch{return null}
+}
 async function rpLoad(tid,mid,n){
  const k=rpPath(tid,mid,n);if(rpCache.has(k))return rpCache.get(k);
- const p=(async()=>{let d=await sb.storage.from(RP_B).download(k);for(let v=RP_V-1;v>=2&&(d.error||!d.data);v--)d=await sb.storage.from(RP_B).download(rpPrev(tid,mid,n,v));if(d.error||!d.data)d=await sb.storage.from(RP_B).download(rpOld(tid,mid,n));if(d.error||!d.data)return null;try{return await rpUngz(d.data)}catch{return null}})();
+ const p=rpSlot(async()=>{
+  // the game's file list says which version there is, so only that one is fetched
+  const have=await rpList(tid,mid);
+  if(have){const f=[...Array(RP_V-1)].map((_,i)=>rpPrev(tid,mid,n,RP_V-i)).concat(rpOld(tid,mid,n)).find(q=>have.has(q.slice(q.lastIndexOf('/')+1)));return f?rpGet(f):null}
+  for(const f of [k,...[...Array(RP_V-2)].map((_,i)=>rpPrev(tid,mid,n,RP_V-1-i)),rpOld(tid,mid,n)]){const R=await rpGet(f);if(R)return R}
+  return null}).catch(()=>null);
  rpCache.set(k,p);const v=await p;if(!v)rpCache.delete(k);return v;
 }
 // ---- floors: by height. Calibrated floors have their own height range; otherwise floors are found from where players stood.
@@ -7576,7 +7602,7 @@ ascrumb:d=>{if(prep.round&&prep.rd?.dirty&&!confirm('This round has changes that
 asrename:async(d,b)=>{const g=prep.groups?.get(prep.strat);if(!g)return;const v=($('#asname')?.value||'').trim().slice(0,120);const up=g.rows.map(x=>{const l=prepLog(x);return{owner_team_id:prep.tid,scout_round_id:x.r.id,team_name:l?.team_name||x.who,map:x.map,title:v}});b.disabled=true;const r=await sb.from('prep_logs').upsert(up,{onConflict:'owner_team_id,scout_round_id,team_name'}).select();b.disabled=false;if(r.error)return toast('Could not save: '+prepErr(r.error));(r.data||[]).forEach(x=>{const i=prep.logs.findIndex(l=>l.id===x.id);if(i<0)prep.logs.push(x);else prep.logs[i]=x});toast(v?'Strat named '+v:'Name removed');render()},
 prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},prepside:d=>{prep.side=d.k;prep.site='';render()},prepsite:d=>{prep.site=d.k;prep.msel=new Set();render()},
  prepdr:d=>{const n=+d.k;prep.dr=n?{from:dayShift(today(),-n),to:''}:{from:'',to:''};render()},
- preplog:d=>prepOpen(d.id),mtedit:d=>mtEdit(d.id),mtmerge:d=>mtMergeOpen(d.id),mtgo:(d,b)=>mtGo(b),mtcombine:(d,b)=>mtCombine(d.id,b),mtswap:()=>{const m=adm.mg;adm.mg={from:m.to,to:m.from,use:m.use};mtMergeDraw()},prepmergemode:()=>{prep.merge=!prep.merge;prep.msel=new Set();render()},prepmerge:(d,b)=>prepMerge([d.v,d.k],b),prepmergesel:(d,b)=>prepMerge([...prep.msel],b),prepunmerge:async(d,b)=>{const g=prep.groups?.get(d.k);if(!g)return;if(await prepSetStrat(g.rows,null,b)){toast(`${g.title} is unmerged. Its rounds are back on their own strats.`);render()}},prepout:async(d,b)=>{const x=prepRounds(true).find(o=>o.r.id===d.id);if(x&&await prepSetStrat([x],null,b)){toast(`Round ${x.r.round_number} is back on its own strat.`);render()}},prepround:d=>{prep.round=d.id;prep.rd=null;render();scrollTo(0,0)},asmode:d=>{prep.mode=d.k;prep.strat=null;prep.round=null;if(prep.pv)prep.pv.who=null;render();scrollTo(0,0)},askeylive:d=>{prep.keyLive=d.id;render()},askround:d=>{prep.round=d.id;prep.rd=null;render();scrollTo(0,0)},aspvplay:d=>asPvPlay(d.id),aspvto:d=>{const b=asPvBox(d.id);if(!b)return;const r=asPvRange(b);if(d.k==='over'){asPvStop();asPvSt(b).t=null;asPvPaint(b)}else asPvSeek(b,d.k==='prep'?r.lo:d.k==='act'?0:d.k==='mid'?(b.part[0].s.R.clock?.actionSeconds||180)-90:(asPvSt(b).t??asPvFrom(b))+ +d.k)},aspvround:(d,el)=>{const b=asPvBox(d.id);if(!b)return;const o=asPvSt(b).off;o.has(d.r)?o.delete(d.r):o.add(d.r);el.setAttribute('aria-pressed',String(!o.has(d.r)));asPvPaint(b)},aspvzoom:d=>{const b=asPvBox(d.id);if(b)asPvZoom(b,d.k==='0'?0:d.k==='+'?1.3:1/1.3)},aspvfull:d=>{const w=document.getElementById(d.id)?.closest('.pvpl');if(w)document.fullscreenElement?document.exitFullscreen?.():w.requestFullscreen?.()},aspv:d=>{(prep.pv=prep.pv||{win:'auto'}).who=d.k;render();scrollTo(0,0)},prepback:()=>{if(prep.rd?.dirty&&!confirm('This round has changes that are not saved. Leave without saving?'))return;prep.round=null;prep.rd=null;render()},prepsaveround:(d,b)=>prepRoundSave(b),prepbanedit:()=>{prep.rd.banEdit=!prep.rd.banEdit;prepPaint('prepbans',prepBansH())},prepbansave:(d,b)=>prepBanSave(b),prepvodsave:(d,b)=>prepVodSave(b),prepjump:()=>{const v=prepT($('#prepat').value);if(Number.isNaN(v))return toast('Write the round start like 12:34 or 1:02:30');prep.rd.vod_at=v;prepDirty();prepPaint('prepvodbox',prepVodH())},prepfloor:d=>{prep.rd.floor=d.k;prep.rd.arm='';prepPaint('prepboard',prepBoardH())},prepunpin:d=>{prep.rd.pins=prep.rd.pins.filter(p=>norm(p.op)!==norm(d.k));prepDirty();prepPaint('prepboard',prepBoardH())},bpmove:d=>bpMove(d.id,+d.k),bpdel:d=>bpDel(d.id),prepsave:(d,b)=>prepSave(b),prepclose:()=>{prep&&(prep.dlg=null);$('#dlg').close()},
+ preplog:d=>prepOpen(d.id),mtedit:d=>mtEdit(d.id),mtmerge:d=>mtMergeOpen(d.id),mtgo:(d,b)=>mtGo(b),mtcombine:(d,b)=>mtCombine(d.id,b),mtswap:()=>{const m=adm.mg;adm.mg={from:m.to,to:m.from,use:m.use};mtMergeDraw()},prepmergemode:()=>{prep.merge=!prep.merge;prep.msel=new Set();render()},prepmerge:(d,b)=>prepMerge([d.v,d.k],b),prepmergesel:(d,b)=>prepMerge([...prep.msel],b),prepunmerge:async(d,b)=>{const g=prep.groups?.get(d.k);if(!g)return;if(await prepSetStrat(g.rows,null,b)){toast(`${g.title} is unmerged. Its rounds are back on their own strats.`);render()}},prepout:async(d,b)=>{const x=prepRounds(true).find(o=>o.r.id===d.id);if(x&&await prepSetStrat([x],null,b)){toast(`Round ${x.r.round_number} is back on its own strat.`);render()}},prepround:d=>{prep.round=d.id;prep.rd=null;render();scrollTo(0,0)},asmode:d=>{prep.mode=d.k;prep.strat=null;prep.round=null;if(prep.pv)prep.pv.who=null;render();scrollTo(0,0)},askeylive:d=>{prep.keyLive=d.id;render()},askround:d=>{prep.round=d.id;prep.rd=null;render();scrollTo(0,0)},aspvmap:d=>{if(prep?.pv){prep.pv.map=d.k;render()}},aspvplay:d=>asPvPlay(d.id),aspvto:d=>{const b=asPvBox(d.id);if(!b)return;const r=asPvRange(b);if(d.k==='over'){asPvStop();asPvSt(b).t=null;asPvPaint(b)}else asPvSeek(b,d.k==='prep'?r.lo:d.k==='act'?0:d.k==='mid'?(b.part[0].s.R.clock?.actionSeconds||180)-90:(asPvSt(b).t??asPvFrom(b))+ +d.k)},aspvround:(d,el)=>{const b=asPvBox(d.id);if(!b)return;const o=asPvSt(b).off;o.has(d.r)?o.delete(d.r):o.add(d.r);el.setAttribute('aria-pressed',String(!o.has(d.r)));asPvPaint(b)},aspvzoom:d=>{const b=asPvBox(d.id);if(b)asPvZoom(b,d.k==='0'?0:d.k==='+'?1.3:1/1.3)},aspvfull:d=>{const w=document.getElementById(d.id)?.closest('.pvpl');if(w)document.fullscreenElement?document.exitFullscreen?.():w.requestFullscreen?.()},aspv:d=>{(prep.pv=prep.pv||{win:'auto'}).who=d.k;render();scrollTo(0,0)},prepback:()=>{if(prep.rd?.dirty&&!confirm('This round has changes that are not saved. Leave without saving?'))return;prep.round=null;prep.rd=null;render()},prepsaveround:(d,b)=>prepRoundSave(b),prepbanedit:()=>{prep.rd.banEdit=!prep.rd.banEdit;prepPaint('prepbans',prepBansH())},prepbansave:(d,b)=>prepBanSave(b),prepvodsave:(d,b)=>prepVodSave(b),prepjump:()=>{const v=prepT($('#prepat').value);if(Number.isNaN(v))return toast('Write the round start like 12:34 or 1:02:30');prep.rd.vod_at=v;prepDirty();prepPaint('prepvodbox',prepVodH())},prepfloor:d=>{prep.rd.floor=d.k;prep.rd.arm='';prepPaint('prepboard',prepBoardH())},prepunpin:d=>{prep.rd.pins=prep.rd.pins.filter(p=>norm(p.op)!==norm(d.k));prepDirty();prepPaint('prepboard',prepBoardH())},bpmove:d=>bpMove(d.id,+d.k),bpdel:d=>bpDel(d.id),prepsave:(d,b)=>prepSave(b),prepclose:()=>{prep&&(prep.dlg=null);$('#dlg').close()},
  prepadd:()=>{const w=$('#prepdl');if(!w)return;const j=w.querySelectorAll('input').length;if(j>=20)return toast('A round can have up to 20 drones.');w.insertAdjacentHTML('beforeend',`<input id="pdr${j}" class="fi" list="preprooms" maxlength="80" aria-label="Drone ${j+1}" placeholder="Room" data-pdr="1">`);$('#pdr'+j).focus()},
  stropen:async d=>{await openStrats();A.stview(d)},
  stadd:d=>{stra.st='form';stra.id=null;stra.pre=d.map?{map:d.map,side:d.side}:null;render()},
@@ -7637,7 +7663,7 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},prepside:d=>{pre
  sdel:()=>{const s=curScrim(),d=$('#dlg');d.innerHTML=`<h2 class="serif" style="font-size:26px;margin-bottom:10px">Delete this scrim?</h2><p class="mu" style="overflow-wrap:anywhere">This permanently removes the scrim against ${esc(s.opponent)} and all of its notes.</p><div class="row" style="margin-top:16px"><button class="go" data-a="sdelyes">Delete scrim</button><button class="no" data-a="close">Cancel</button></div>`;d.showModal()},
  sdelyes:async(d,b)=>{b.disabled=true;const r=await sb.from('scrims').delete().eq('id',scr.id).select();$('#dlg').close();if(r.error||!r.data.length)return toast(r.error?sErr(r.error):'You do not have permission to change scrims for this team.');sdirty=false;scr.st='list';scr.id=null;await fetchScrims();render();toast('Scrim deleted')},
  navback:()=>navBack(),
- out:()=>{nav.stack=[];nav.cur=null;nav.sig='';return sb.auth.signOut()},
+ out:async()=>{await rpForget();nav.stack=[];nav.cur=null;nav.sig='';return sb.auth.signOut()},
  mode:()=>{mode=mode==='in'?'up':'in';render()},
  open:d=>{cur=teams.find(t=>t.id===d.id);viewing=true;view='dash';render()},
  pick:d=>{sel=d.id;render()},
