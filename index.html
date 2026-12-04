@@ -607,13 +607,13 @@ function scrStatsTab(){
  if(scr.ps.err)return '<div class="cd"><p>Scrim stats could not be read. Try again in a minute.</p></div>';
  const inR=d=>(!f.from||d>=f.from)&&(!f.to||d<=f.to),mk=m=>norm(mapCanon(m)||m),maps=[...new Map(all.map(x=>[mk(x.map),mapCanon(x.map)||x.map])).values()].sort((a,b)=>a.localeCompare(b));
  const rows=all.filter(x=>inR(x._d)&&(!f.map||mk(x.map)===mk(f.map))),exK=new Set((scr.roster||[]).filter(x=>x.kind==='ex').flatMap(x=>rosNames(x).flatMap(n=>[norm(n),norm(plBare(n))])));
- const P=[...scrPlCalc(rows,rosCanonOf(scr.roster||[])).values()].filter(x=>(x.rounds||x.sk||x.sd)&&!exK.has(norm(x.name))&&!exK.has(norm(plBare(x.name)))).sort((a,b)=>b.rounds-a.rounds||a.name.localeCompare(b.name));
+ const P=[...scrPlCalc(rows,rosCanonOf(scr.roster||[])).values()].filter(x=>(x.rounds||x.sk||x.sd)&&!exK.has(norm(x.name))&&!exK.has(norm(plBare(x.name)))&&(plAllOk()||rosIs(rosMine(scr.roster),x.name))).sort((a,b)=>b.rounds-a.rounds||a.name.localeCompare(b.name));
  const os=scr.so||{k:'rounds',d:-1},rt=(a,b)=>b?a/b:null,kd=x=>x.sk||x.sd?(x.sd?x.sk/x.sd:x.sk):null;
  const C=[['rounds','Rounds',x=>x.rounds,v=>v],['sk','Kills',x=>kd(x)==null?null:x.sk,v=>v],['sd','Deaths',x=>kd(x)==null?null:x.sd,v=>v],['kd','K/D',kd,v=>v.toFixed(2)],['tok','Team OPK',x=>x.tok,v=>v],['tod','Team OPD',x=>x.tod,v=>v],['rok','Round OPK',x=>x.rok,v=>v],['rod','Round OPD',x=>x.rod,v=>v],['okr','OPK rounds',x=>rt(x.rok,x.rokN),v=>Math.round(v*100)+'%'],['tr','Traded',x=>rt(x.tr,x.dm),v=>Math.round(v*100)+'%'],['tm','Trades made',x=>x.tm,v=>v],['pl','Plants',x=>x.plN||x.pl?x.pl:null,v=>v],['df','Defuses',x=>x.dfN||x.df?x.df:null,v=>v]];
  const col=C.find(c=>c[0]===os.k);P.sort((a,b)=>{if(os.k==='name')return a.name.localeCompare(b.name)*os.d;const x=col[2](a),y=col[2](b);return x==null?(y==null?0:1):y==null?-1:(x-y)*os.d||b.rounds-a.rounds});
  const th=(k,l,num=true)=>`<th scope="col"${num?' class="num"':''} aria-sort="${os.k===k?(os.d<0?'descending':'ascending'):'none'}"><button class="thb" data-a="scrso" data-k="${k}">${l}<span aria-hidden="true">${os.k===k?(os.d<0?'▼':'▲'):'↕'}</span></button></th>`;
  const bar=`<div class="row wrap" style="gap:10px;align-items:flex-end;margin-bottom:14px"><div style="flex:0 1 170px"><label for="ssfrom">From</label><input id="ssfrom" class="fi" type="date" style="height:36px" data-c="scrsf" data-k="from" value="${esc(f.from)}"></div><div style="flex:0 1 170px"><label for="ssto">To</label><input id="ssto" class="fi" type="date" style="height:36px" data-c="scrsf" data-k="to" value="${esc(f.to)}"></div><div style="flex:0 1 190px"><label for="ssmap">Map</label><select id="ssmap" class="fi" style="height:36px;padding:0 10px" data-c="scrsf" data-k="map"><option value="">All maps</option>${maps.map(m=>`<option${m===f.map?' selected':''}>${esc(m)}</option>`).join('')}</select></div>${f.from||f.to||f.map?'<button class="no" style="height:36px" data-a="scrsfx">Clear</button>':''}<span class="mu" style="font-size:12.5px;align-self:center">Scrims only · ${plural(past.filter(s=>inR(s.scrim_date)).length,'scrim')} · ${plural(rows.filter(x=>!x._sb).length,'round')}</span></div>`;
- return bar+(P.length?`<section class="cd" style="gap:10px"><h2 style="font-size:15px;font-weight:600">Players <span class="mu" style="font-weight:400;font-size:12.5px">click a heading to sort</span></h2><div style="overflow-x:auto"><table class="tbl"><thead><tr>${th('name','Player',false)}${C.map(c=>th(c[0],c[1])).join('')}</tr></thead><tbody>${P.map(x=>`<tr><td><b style="font-weight:600">${esc(x.name)}</b></td>${C.map(c=>{const v=c[2](x);return `<td class="num">${v==null?'—':c[3](v)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div><p class="mu" style="font-size:12.5px">Kills and deaths come from scrim scoreboards; the rest from scrim rounds. A dash means nobody filled it in.</p></section><div class="spg" style="margin-top:16px">${P.filter(x=>x.rounds).map(x=>spCard(x)).join('')}</div>`:'<div class="cd"><p class="mu">No scrim rounds or scoreboards in this range. Add them on a scrim with Edit.</p></div>');
+ return bar+(P.length?`<section class="cd" style="gap:10px"><h2 style="font-size:15px;font-weight:600">Players <span class="mu" style="font-weight:400;font-size:12.5px">click a heading to sort</span></h2><div style="overflow-x:auto"><table class="tbl"><thead><tr>${th('name','Player',false)}${C.map(c=>th(c[0],c[1])).join('')}</tr></thead><tbody>${P.map(x=>`<tr><td><b style="font-weight:600">${esc(x.name)}</b></td>${C.map(c=>{const v=c[2](x);return `<td class="num">${v==null?'—':c[3](v)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div><p class="mu" style="font-size:12.5px">Kills and deaths come from scrim scoreboards; the rest from scrim rounds. A dash means nobody filled it in.</p></section><div class="spg" style="margin-top:16px">${P.filter(x=>x.rounds).map(x=>spCard(x)).join('')}</div>`:`<div class="cd"><p class="mu">${plAllOk()?'No scrim rounds or scoreboards in this range. Add them on a scrim with Edit.':'None of your scrim rounds are in this range.'}</p></div>`);
 }
 
 // SCRIMS: Overview and the list are tabs; Needs info is its own page; a scrim opens as a display and Edit changes it
@@ -1309,9 +1309,9 @@ async function openAnalyst(page){
  render();
  if(!anOk(page))return;
  rsLoadAn();{const s0=an;scrPlLoad(s0.tid).catch(()=>s0.sp||null).then(x=>{s0.sp=x;if(an===s0)aSpPaint()})}
- const s=an,tid=s.tid,sig=()=>JSON.stringify([s.err,s.list,s.res,s.games]),was=s.list?sig():'';let[r,m,gm,gt]=await Promise.all([sb.from('scrims').select('*').eq('team_id',tid),sb.from('scrim_map_results').select('*').eq('team_id',tid),allRows(()=>sb.from('scout_matches').select('*').eq('owner_team_id',tid).order('id')),sb.from('scout_teams').select('name,aliases,site_team_id').eq('owner_team_id',tid)]);
+ const s=an,tid=s.tid,sig=()=>JSON.stringify([s.err,s.list,s.res,s.games]),was=s.list?sig():'';let[r,m,gm,gt]=await Promise.all([sb.from('scrims').select('*').eq('team_id',tid),sb.from('scrim_map_results').select('*').eq('team_id',tid),allRows(()=>sb.from('scout_matches').select('*').eq('owner_team_id',tid).order('id')),sb.from('scout_teams').select('*').eq('owner_team_id',tid)]);
  {const k=new Set([cur.name,...(cur.aliases||[]),cur.liquipedia].filter(Boolean).map(norm));(gt.data||[]).filter(t=>t.site_team_id===tid).forEach(t=>[t.name,...(t.aliases||[])].forEach(x=>x&&k.add(norm(x))));
-  const rows=tdrRows(tid,gm.error?[]:gm.data||[],'match_date');s.games=rows.map(g=>{const us=k.has(norm(g.team)),them=k.has(norm(g.opponent));if(us===them)return null;const sc=parseScore(g.round_score),sw=!us;const bans=[g.our_atk_ban,g.our_def_ban,g.opp_atk_ban,g.opp_def_ban].map(x=>String(x||'').trim()).filter(Boolean);
+  const rows=tdrRows(tid,gm.error?[]:gm.data||[],'match_date');s.ourK=k;s.sTeams=gt.data||[];s.gmAll=rows;rows.forEach(g=>{const us=k.has(norm(g.team)),them=k.has(norm(g.opponent));g._us=us===them?null:us});s.games=rows.map(g=>{const us=k.has(norm(g.team)),them=k.has(norm(g.opponent));if(us===them)return null;const sc=parseScore(g.round_score),sw=!us;const bans=[g.our_atk_ban,g.our_def_ban,g.opp_atk_ban,g.opp_def_ban].map(x=>String(x||'').trim()).filter(Boolean);
    const n0=v=>v==null||v===''?null:+v,T=k=>n0(g[(sw?'t2_':'t1_')+k]),O=k=>n0(g[(sw?'t1_':'t2_')+k]);let sides=null;
    if([T('atk'),T('def'),O('atk'),O('def')].some(v=>v!=null))sides={aw:T('atk')||0,dw:T('def')||0,al:O('def')||0,dl:O('atk')||0};
    else{const sp=parseScore(g.split_score),st=startNorm(g.start_side);if(sc&&sp&&st)sides=sideOf({score:sw?sc.b+'-'+sc.a:sc.a+'-'+sc.b,split:sw?sp.b+'-'+sp.a:sp.a+'-'+sp.b,started_on:sw?otherSide(st):st})}
@@ -1320,6 +1320,7 @@ async function openAnalyst(page){
  if(an!==s)return;
  const bad=r.error||m.error;
  s.err=bad?aErr(bad):'';s.list=r.data||[];s.res=m.data||[];
+ if(page==='stats')rdLoad();
  if(view==='analyst'&&!(page==='import'&&sdirty)&&sig()!==was)render();
 }
 // EVENTS: a Liquipedia event link gives the teams playing in it, so Scouting can show only those teams
@@ -1510,13 +1511,251 @@ function aSpH(){
  if(scr2)for(const x of scrPlCalc((an.sp||[]).filter(r=>inR(r._d,r.map)),an.canon).values())if((x.rounds||x.sk||x.sd)&&!exK.has(key(x.name)))M.set(key(x.name),{...x});
  const gb=new Map();for(const x of (an.gp||[]).filter(r=>inR(r.match_date,r.map))){const k=key(x.player_username);(gb.get(k)||gb.set(k,{n:plBare(cn(x.player_username)),l:[]}).get(k)).l.push(x)}
  for(const [k,g] of gb){if(exK.has(k))continue;const v=spGames(g.l);if(!v)continue;const o=M.get(k);M.set(k,o?{...spSum(o,v),name:o.name}:{...v,name:g.n})}
- const P=[...M.values()].filter(x=>x.rounds||x.gr||x.sk||x.sd).sort((a,b)=>b.rounds-a.rounds||a.name.localeCompare(b.name));
+ const P=[...M.values()].filter(x=>x.rounds||x.gr||x.sk||x.sd).filter(x=>plAllOk()||rosIs(rosMine(an.ros),x.name)).sort((a,b)=>b.rounds-a.rounds||a.name.localeCompare(b.name));
  const wait=!an.gp||!an.ros||(scr2&&an.sp===undefined);
  return `<section class="cd" style="gap:10px;margin-top:16px"><div class="row wrap" style="justify-content:space-between;gap:8px;align-items:baseline"><h2 style="font-size:15px;font-weight:600">Openings, trades, plants and defuses by player <span class="mu" style="font-weight:400;font-size:12.5px">from game replays${scr2?' and scrim rounds':''} · OPK in green, OPD in red</span></h2>${canAn()?'<button class="no" style="height:28px;font-size:12px" data-a="rsfill" title="Work out openings, trades, plants and defuses for replays imported before this was added">Fill in from older replays</button>':''}</div>${an.gpErr?'<p class="mu" style="font-size:12.5px">Openings and trades from game replays need a database update: paste stage65.sql into the Supabase SQL Editor and run it.</p>':''}${wait?'<p class="mu" role="status">Loading player stats…</p>':P.length?`<div class="spg">${P.map(x=>spCard(x)).join('')}</div>`:`<p class="mu">Nothing in this range yet. Game replays add these when imported (press Fill in from older replays for ones imported before)${scr2?', and scrims from their rounds':''}.</p>`}</section>`;
 }
-function aStatsB(){return aStatsB0()+`<div id="aspw">${aSpH()}</div>`}
+// ROUND STATS: every round of our games (and scrims, when included) in one shape, for the Stats tabs.
+// What a replay round says beyond its result, kept by side (attack / defense) so it stays right whichever team is listed first.
+function rdFacts(r){
+ const P=new Map((r.players||[]).filter(p=>p.username).map(p=>[p.username,{t:p.teamIndex,op:repOp(p.operator),sd:String(p.role||(r.teams||[])[p.teamIndex]?.role||'').toLowerCase()}]));
+ const K=(r.kills||[]).filter(k=>k.target&&P.has(k.target)),T=k=>{const v=k.timeSeconds??k.time;return v==null?null:+v},f={v:1},cl=r.clock||{};
+ if(!P.size||!Array.isArray(r.kills))return null;
+ const i0=K.findIndex(k=>P.has(k.killer)&&P.get(k.killer).t!==P.get(k.target).t);
+ if(i0>=0){const k=K[i0],a=P.get(k.killer),b=P.get(k.target);Object.assign(f,{ok:k.killer,od:k.target,oko:a.op,odo:b.op,os:a.sd});if(T(k)!=null)f.at=Math.round(T(k));
+  f.tr=K.slice(i0+1).some(x=>x.target===k.killer&&P.get(x.killer)?.t===b.t&&Math.abs(T(k)-T(x))<=10)}
+ // the biggest lead in players each side had, and who was first two players up
+ const up={attack:0,defense:0},n={attack:0,defense:0};P.forEach(p=>{if(p.sd in n)n[p.sd]++});
+ for(const k of K){const sd=P.get(k.target).sd;if(!(sd in n))continue;n[sd]--;const d=n.attack-n.defense;up.attack=Math.max(up.attack,d);up.defense=Math.max(up.defense,-d);if(!f.two&&Math.abs(d)>=2)f.two=d>0?'attack':'defense'}
+ f.up=up;
+ if(cl.end>0&&cl.actionStart>0&&cl.end>cl.actionStart)f.len=Math.round(cl.end-cl.actionStart);
+ if(f.at!=null&&cl.actionSeconds)f.oe=Math.max(0,Math.round(cl.actionSeconds-f.at));
+ f.pl=!!rpPlant(r);f.df=!!rpDefuse(r);f.win=r.winCondition||'';
+ return f;
+}
+const rdNoCol=e=>/\bfacts\b/i.test(e?.message||'');
+// reading a replay drops its positions, so its facts are worked out while they are there (fx)
+const rdSafe=r=>{if(r.fx)return r.fx;try{return rdFacts(r)}catch{return null}};
+// who may see every player: coaches, assistant coaches, analysts, captains, and the owner and admins. A player sees only themselves.
+const plAllOk=()=>canAn()||canViewPl();
+function rosMine(ro){
+ const act=(ro||[]).filter(rosActive),a=(ro||[]).find(x=>x.linked_user_id&&x.linked_user_id===me?.id);if(a)return a;
+ let k='';try{k=localStorage.getItem('liv-rname-'+cur?.id+'-'+me?.id)||''}catch{}const p=act.find(x=>x.id===k);if(p)return p;
+ const dn=norm(me?.display_name||''),l=dn?act.filter(x=>!x.linked_user_id&&rosNames(x).some(n=>norm(n)===dn||norm(plBare(n))===dn)):[];return l.length===1?l[0]:null;
+}
+const rosIs=(r,n)=>!!r&&rosNames(r).some(x=>norm(x)===norm(n)||norm(plBare(x))===norm(plBare(n)));
+// Tier 2 leagues by name; every other named league counts as Tier 1
+const TIER2=/challenger|\btier ?[23]\b|\bt[23]\b|\bcl\b|open|amateur|community|collegiate|national|last chance|qualifier/i;
+const tierAuto=l=>!String(l||'').trim()?'':TIER2.test(l)?'Tier 2':'Tier 1';
+const tierOf=t=>t?(t.tier||tierAuto(t.league)):'';
+const rdTeam=(L,n)=>{const c=L._c||(L._c=new Map());if(!c.has(n))c.set(n,L.find(t=>[t.name,t.short_name,t.source_ids?.liquipedia,...(t.aliases||[])].some(x=>x&&sameName(x,n)))||null);return c.get(n)};
+async function rdLoad(){
+ const s=an;if(!s||s.rdBusy||!s.gmAll)return;s.rdBusy=true;s.rdErr='';
+ try{
+  const ours=s.gmAll.filter(g=>g._us!=null),by=new Map(ours.map(g=>[norm(matchId(g)),g])),ids=[...new Set(ours.map(matchId))],got=[];
+  for(let i=0;i<ids.length;i+=60){const q=await allRows(()=>sb.from('scout_rounds').select('*').eq('owner_team_id',s.tid).in('match_id',ids.slice(i,i+60)).order('id'));if(an!==s)return;if(q.error)throw q.error;got.push(...q.data)}
+  const keep=new Map();
+  for(const r of got){const g=by.get(norm(r.match_id));if(!g)continue;const mine=s.ourK.has(norm(r.team)),k=norm(r.match_id)+'|'+r.round_number;if(!mine&&!s.ourK.has(norm(r.opponent)))continue;const o=mine?r:flipRound(r);if(mine||!keep.has(k))keep.set(k,{r:o,g,id:r.id,raw:r})}
+  s.rdG=[...keep.values()];s.rdCol=got.length?('facts' in got[0]):null;
+ }catch(e){s.rdErr=e.message||String(e);s.rdG=s.rdG||[]}
+ finally{s.rdBusy=false}
+ s.rdMemo=null;if(an===s&&view==='analyst'&&s.page==='stats'&&(s.tab||'over')!=='over')render();
+}
+// the rounds, each as {src,date,map,site,sd,res,ours,theirs,opp,tier,ps:[{n,op,...}],open:'k'|'d'|'',ow,tr,at,gap,pl,...}
+function rdAll(){
+ const s=an;if(!s.rdG)return null;
+ const key=[s.src,s.gp,s.sp,s.ros,s.rdG,s.list];if(s.rdMemo&&s.rdMemo.key.every((v,i)=>v===key[i]))return s.rdMemo.v;
+ const cn=s.canon||(n=>n),nm=n=>plBare(cn(n)),out=[],gp=new Map(),L=s.sTeams||[],od=sd=>sd==='attack'?'defense':sd==='defense'?'attack':'';
+ (s.gp||[]).forEach(x=>{const k=x.scout_match_id+'|'+x.round_number;(gp.get(k)||gp.set(k,[]).get(k)).push(x)});
+ for(const {r,g,id} of s.rdG){
+  const us=g._us,opp=us?g.opponent:g.team,f=r.facts||null,sd=startNorm(r.side),res=normRes(r.result),ps=(gp.get(g.id+'|'+r.round_number)||[]).map(x=>({n:nm(x.player_username),op:opCanon(x.operator||''),k:x.kills||0,d:x.deaths>0?1:0,hs:x.headshots||0,ko:!!x.kost_point,rok:!!x.rok,rod:!!x.rod,tr:!!x.traded}));
+  let open='',ow='',at=null,tr=null;
+  if(f&&f.os&&sd){open=f.os===sd?'k':'d';ow=nm(open==='k'?f.ok:f.od);at=f.at??null;tr=!!f.tr}
+  else{const a=ps.find(p=>p.rok),b=ps.find(p=>p.rod);if(a){open='k';ow=a.n}else if(b){open='d';ow=b.n;tr=b.tr}}
+  const t=rdTeam(L,opp);
+  out.push({src:'game',id,gid:g.id,key:'g'+g.id,date:g.match_date||'',map:mapCanon(r.map||g.map),site:r.site||'',sd,res:res==='D'?'':res,num:r.round_number,ours:[1,2,3,4,5].flatMap(i=>opNames(r['operator_'+i])),theirs:opNames(r.opponent_operators),opp,tier:tierOf(t)||tierAuto(g.league),league:g.league||'',bans:[g.our_atk_ban,g.our_def_ban,g.opp_atk_ban,g.opp_def_ban].flatMap(opNames),ps,open,ow,tr,at,gap:f&&f.len!=null&&f.oe!=null?Math.max(0,f.len-f.oe):null,pl:f?!!f.pl:null,two:f?.two&&sd?(f.two===sd?'us':'them'):'',fx:!!f,up:f?.up&&sd?f.up[sd]:null,down:f?.up&&sd?f.up[od(sd)]:null});
+ }
+ if(s.src==='all'&&s.sp){const sc=new Map((s.list||[]).map(x=>[x.id,x])),rb=new Map((s.res||[]).map(x=>[x.scrim_id+'|'+norm(x.map),x]));
+  for(const r of s.sp){if(r._sb||!r.round_number)continue;const c=sc.get(r.scrim_id);if(!c||c.scrim_date>today())continue;
+   const cols=(r._c||[]).map(x=>String(x||'').trim()),has=v=>!!String(v||'').trim()&&!isNA(v),mine=n=>has(n)&&cols.some(x=>x&&norm(cn(x))===norm(cn(n)));let open='',ow='',tr=null;
+   if(mine(r.opening_kill)){open='k';ow=nm(r.opening_kill)}else if(mine(r.opening_death)){open='d';ow=nm(r.opening_death);const j=cols.findIndex(x=>x&&norm(cn(x))===norm(cn(r.opening_death))),x=r.deaths?.[j];tr=x?!!x.t:null}else if(has(r.opening_kill))open='d';else if(has(r.opening_death))open='k';
+   const b=rb.get(r.scrim_id+'|'+norm(r.map))||{},ops=(r.our_ops||[]).map(o=>has(o)?opCanon(o):'');
+   const ps=cols.map((n,j)=>has(n)?{n:nm(n),op:ops[j]||'',scr:1,d:r.deaths?.[j]?1:0,tr:!!r.deaths?.[j]?.t}:null).filter(Boolean);
+   out.push({src:'scrim',sid:r.scrim_id,key:'s'+r.scrim_id+norm(r.map),date:r._d||'',map:mapCanon(r.map),site:siteCanon(r.map,r.site||'')||'',sd:startNorm(r.side||''),res:normRes(r.result||''),num:r.round_number,ours:ops.filter(Boolean),theirs:(r.their_ops||[]).filter(has).map(opCanon),opp:c.opponent,tier:tierOf(rdTeam(L,c.opponent)),league:'Scrim',bans:BANS.flatMap(k=>b[k[0]]||[]).map(opCanon),ps,open,ow,tr,at:null,gap:null,pl:r.plant==='yes'?true:r.plant==='no'?false:null,two:'',fx:false,up:null,down:null})}}
+ out.sort((a,b)=>b.date.localeCompare(a.date)||a.key.localeCompare(b.key)||a.num-b.num);
+ s.rdMemo={key,v:out};return out;
+}
+// ---- pieces
+const rdP=(a,b)=>b?Math.round(a/b*100):null;
+const rdW=l=>{const w=l.filter(x=>x.res==='W').length,n=l.filter(x=>x.res).length;return{w,l:n-w,n,p:rdP(w,n)}};
+const rdColr=p=>p==null?'var(--mu)':p>=55?'#4ade80':p<=45?'#ff6b6b':'var(--tx)';
+const rdCell=l=>{const x=Array.isArray(l)?rdW(l):l;return x.n?`<span style="white-space:nowrap${x.n<5?';opacity:.65':''}"><b style="color:${rdColr(x.p)}">${x.p}%</b> <span class="mu">${x.w}-${x.l}</span></span>`:'<span class="mu">—</span>'};
+const rdTile=(l,x,sub='')=>{const v=rdW(x);return `<div class="stat"><span class="mu">${l}</span><b style="color:${rdColr(v.p)}">${v.p==null?'—':v.p+'%'}</b><span class="mu" style="font-size:12px">${v.n?v.w+'-'+v.l:'No rounds'}${sub?' · '+sub:''}</span></div>`};
+const rdTiles=h=>`<div class="tiles" style="margin-bottom:16px;grid-template-columns:repeat(auto-fit,minmax(min(46%,140px),1fr))">${h}</div>`;
+const rdCard=(t,sub,body)=>`<section class="cd" style="gap:10px;margin-bottom:16px;min-width:0"><h2 style="font-size:15px;font-weight:600">${t}${sub?` <span class="mu" style="font-weight:400;font-size:12.5px">${sub}</span>`:''}</h2>${body}</section>`;
+const rdGrp=(l,f)=>{const m=new Map();l.forEach(x=>[].concat(f(x)).forEach(k=>{if(!k)return;(m.get(k)||m.set(k,[]).get(k)).push(x)}));return m};
+const rdSide=(l,s)=>s?l.filter(x=>x.sd===s):l;
+const rdOv=h=>`<div style="display:grid;gap:0 16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))">${h}</div>`;
+const RD_SIDES=[['','All sides'],['defense','Defense'],['attack','Attack']];
+const RD_WIN=[['Early 3',165,180],['Early 2',135,164],['Early 1',110,134],['Mid 2',80,109],['Mid 1',50,79],['Late 2',15,49],['Late 1',0,14]],RD_BIG=[['Early',135,180],['Mid',60,134],['Late',0,59]];
+const rdClk=s=>s==null?'—':Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0');
+const rdAvg=l=>l.length?l.reduce((a,b)=>a+b,0)/l.length:null;
+const RD_TABS=[['over','Overview'],['pl','Players'],['sites','Maps and sites'],['open','Openings'],['ops','Operators'],['weak','Weak spots'],['find','Find rounds'],['reg','Regions']];
+const rdTabs=()=>`<div class="row" style="gap:8px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px" role="group" aria-label="Stats pages">${RD_TABS.map(x=>`<button class="ch" style="flex:none" data-a="antab" data-k="${x[0]}" aria-pressed="${(an.tab||'over')===x[0]}">${x[0]==='pl'&&!plAllOk()?'My rounds':x[1]}</button>`).join('')}</div>`;
+// the players with rounds who can be picked: everyone for coaches and captains, only themselves for a player
+function rdNames(all){
+ const exK=an.exK||new Set(),m=new Map();all.forEach(x=>x.ps.forEach(p=>{const k=norm(p.n);if(k&&k!=='n/a'&&!exK.has(k))m.set(k,p.n)}));
+ const mine=rosMine(an.ros),l=[...m.values()].sort((a,b)=>a.localeCompare(b));
+ return plAllOk()?l:l.filter(n=>rosIs(mine,n));
+}
+const rdSel=(id,k,label,opts,v,w=130)=>`<div style="flex:1 1 ${w}px;min-width:${w}px"><label for="rd${id}">${label}</label><select id="rd${id}" class="fi" style="height:38px" data-c="rdf" data-k="${k}">${opts.map(o=>{const [a,b]=Array.isArray(o)?o:[o,o];return `<option value="${esc(a)}"${String(v||'')===String(a)?' selected':''}>${esc(b)}</option>`}).join('')}</select></div>`;
+function rdFilters(all,o={}){
+ const f=an.rf||(an.rf={}),u=k=>[...new Set(all.map(x=>x[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b)),names=rdNames(all);
+ if(f.pl&&!names.some(n=>norm(n)===norm(f.pl)))f.pl='';
+ return `<div class="row wrap" style="gap:12px;align-items:flex-end;margin-bottom:16px">${o.noDate?'':rdSel('d','days','Dates',[['','All time'],['7','Last 7 days'],['30','Last 30 days'],['90','Last 3 months'],['182','Last 6 months']],f.days)+`<div style="flex:1 1 130px;min-width:130px"><label for="afrom">From</label><input id="afrom" class="fi" type="date" style="height:38px" data-c="afilter" data-k="from" value="${esc(an.from)}"></div><div style="flex:1 1 130px;min-width:130px"><label for="ato">To</label><input id="ato" class="fi" type="date" style="height:38px" data-c="afilter" data-k="to" value="${esc(an.to)}"></div>`}
+ ${rdSel('m','map','Map',[['','All maps'],...u('map')],f.map)}${o.noSide?'':rdSel('s','sd','Side',RD_SIDES,f.sd,110)}${rdSel('t','tier','Opponent tier',[['','All tiers'],...u('tier')],f.tier)}${rdSel('o','opp','Opponent',[['','All opponents'],...u('opp')],f.opp)}
+ ${o.noPl||!names.length?'':rdSel('p','pl','Player',[['','Whole team'],...names.map(n=>plAllOk()?n:[n,'Only me'])],f.pl)}
+ ${Object.values(f).some(Boolean)||an.from||an.to?'<button class="no" style="height:38px" data-a="rdclr">Clear filters</button>':''}</div>`;
+}
+function rdUse(all,o={}){
+ const f=an.rf||{},lo=f.days?dayShift(today(),-+f.days):'';
+ return all.filter(x=>(o.noDate||((!an.from||x.date>=an.from)&&(!an.to||x.date<=an.to)&&(!lo||x.date>=lo)))&&(!f.map||x.map===f.map)&&(o.noSide||!f.sd||x.sd===f.sd)&&(!f.tier||x.tier===f.tier)&&(!f.opp||x.opp===f.opp)&&(o.noPl||!f.pl||x.ps.some(p=>norm(p.n)===norm(f.pl))));
+}
+// with a player picked, an opening counts when it was theirs
+const rdPl=()=>an.rf?.pl||'',rdOpn=(x,k)=>x.open===k&&(!rdPl()||norm(x.ow)===norm(rdPl()));
+const rdOur=x=>rdPl()?x.ps.filter(p=>norm(p.n)===norm(rdPl())).map(p=>p.op).filter(Boolean):[...new Set(x.ours)];
+// ---- pulling what older games are missing, from the 2D replay saved for each round
+async function rdPull(b){
+ if(rdPull.on)return toast('Already pulling round data: see Activity.');const s=an,tid=s.tid,sqlMsg='It needs a database update first: paste stage73.sql into the Supabase SQL Editor and run it.';
+ if(s.rdCol===false)return toast(sqlMsg);
+ const todo=(s.rdG||[]).filter(x=>!x.raw.facts&&x.g.replay_match_id);if(!todo.length)return toast('None of these rounds has a saved replay. Import it on Parse, or use Refresh from replays.');
+ rdPull.on=true;if(b)b.disabled=true;let stop=false,done=0,miss=0,err='';noteWrite.mute=true;const n=todo.length,job=actStart('Round data from replays',()=>{stop=true});
+ try{await Promise.all([0,1,2,3].map(async()=>{while(todo.length&&!stop&&!err){const x=todo.shift();let R=null,f=null;try{R=await rpLoad(tid,x.g.replay_match_id,x.r.round_number)}catch{}
+  if(R){f=rdSafe(R);rpCache.delete(rpPath(tid,x.g.replay_match_id,x.r.round_number))}
+  if(f){const w=await sb.from('scout_rounds').update({facts:f}).eq('id',x.id).select('id');if(w.error){err=rdNoCol(w.error)?sqlMsg:w.error.message;break}if(w.data?.length){x.raw.facts=f;x.r.facts=f;done++}else miss++}else miss++;
+  actSet(job,{detail:(done+miss)+' of '+n,pct:Math.round((done+miss)/n*100)})}}))}
+ finally{noteWrite.mute=false;rdPull.on=false;if(b&&b.isConnected)b.disabled=false}
+ actEnd(job,err||stop||miss?'warn':'ok',err||`${stop?'Stopped. ':''}${plural(done,'round')} filled in${miss?` · ${miss} without a saved replay (Refresh from replays on Parse can do those)`:''}`);
+ if(an===s){s.rdMemo=null;s.rdG=[...s.rdG];if(view==='analyst'&&s.page==='stats')render()}
+}
+const rdPullB=()=>{if(!canAn())return '';const l=(an.rdG||[]).filter(x=>!x.raw.facts),n=l.filter(x=>x.g.replay_match_id).length;return n?`<div class="cd" style="flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px"><span class="mu" style="flex:1 1 260px">${plural(n,'game round')} ${n===1?'has':'have'} no timing, plant or advantage data yet. It is read from the saved replays. Scrims don't need it.</span><button class="no" data-a="rdpull"${rdPull.on?' disabled':''}>Pull round data</button></div>`:''};
+// ---- tabs
+function rdPlayersT(all){
+ const L=rdUse(all,{noPl:true}),names=rdNames(all),f=an.rf||{};
+ if(!names.length)return rdFilters(all,{noPl:true})+`<div class="cd"><p>${plAllOk()?'No player rounds yet. They come from game replays and scrim rounds.':'Your numbers could not be found yet. Use the My stats button above to pick your name on the roster, or ask your coach to link your account to it in Team Settings.'}</p></div>`;
+ const st=n=>{const is=p=>norm(p.n)===norm(n),R=L.filter(x=>x.ps.some(is)),P=R.map(x=>x.ps.find(is)),G=P.filter(p=>!p.scr),k=G.reduce((a,p)=>a+p.k,0),d=G.reduce((a,p)=>a+p.d,0),hs=G.reduce((a,p)=>a+p.hs,0),O=R.filter(x=>norm(x.ow)===norm(n)),ok=O.filter(x=>x.open==='k'),od=O.filter(x=>x.open==='d'),at=O.map(x=>x.at).filter(v=>v!=null),dd=P.filter(p=>p.d);
+  return{n,R,w:rdW(R),atk:rdW(rdSide(R,'attack')),def:rdW(rdSide(R,'defense')),rounds:R.length,kd:G.length?(d?k/d:k):null,kost:rdP(G.filter(p=>p.ko).length,G.length),hs:rdP(hs,k),ok:ok.length,od:od.length,okp:rdP(ok.length,ok.length+od.length),okw:rdW(ok),odw:rdW(od),tr:rdP(dd.filter(p=>p.tr).length,dd.length),at:rdAvg(at)}};
+ const S=names.map(st),C=[['R','Rounds',x=>x.rounds,v=>v],['w','Win %',x=>x.w.p,(v,x)=>rdCell(x.w)],['a','Attack',x=>x.atk.p,(v,x)=>rdCell(x.atk)],['df','Defense',x=>x.def.p,(v,x)=>rdCell(x.def)],['kost','KOST',x=>x.kost,v=>v+'%'],['kd','K/D',x=>x.kd,v=>v.toFixed(2)],['hs','HS',x=>x.hs,v=>v+'%'],['ok','Openings won',x=>x.okp,(v,x)=>`<b style="color:${rdColr(v)}">${v}%</b> <span class="mu">${x.ok}-${x.od}</span>`],['okw','Won after OPK',x=>x.okw.p,(v,x)=>rdCell(x.okw)],['odw','Won after OPD',x=>x.odw.p,(v,x)=>rdCell(x.odw)],['tr','Traded',x=>x.tr,v=>v+'%'],['at','Avg opening',x=>x.at,v=>rdClk(v)]];
+ const os=an.ps||{k:'R',d:-1},c=C.find(x=>x[0]===os.k);S.sort((a,b)=>{if(!c)return a.n.localeCompare(b.n)*os.d;const x=c[2](a),y=c[2](b);return x==null?(y==null?0:1):y==null?-1:(x-y)*os.d||a.n.localeCompare(b.n)});
+ const th=(k,l,num=true)=>`<th scope="col"${num?' class="num"':''} aria-sort="${os.k===k?(os.d<0?'descending':'ascending'):'none'}"><button class="thb" data-a="rdps" data-k="${k}">${l}<span aria-hidden="true">${os.k===k?(os.d<0?'▼':'▲'):'↕'}</span></button></th>`;
+ const pick=S.find(x=>norm(x.n)===norm(f.pl||''))||(plAllOk()?null:S[0]);
+ const tbl=`<div style="overflow-x:auto"><table class="tbl"><thead><tr>${th('name','Player',false)}${C.map(x=>th(x[0],x[1])).join('')}</tr></thead><tbody>${S.map(x=>`<tr><td>${plAllOk()?`<button class="no" style="height:28px;padding:0 10px" data-a="rdpl" data-n="${esc(x.n)}" aria-pressed="${pick===x}">${esc(x.n)}</button>`:`<b>${esc(x.n)}</b>`}</td>${C.map(q=>{const v=q[2](x);return `<td class="num">${v==null?'—':q[3](v,x)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div><p class="mu" style="font-size:12.5px">Win % is the team's rounds with that player in. KOST, K/D and headshots come from game replays only. Avg opening is the clock when their opening duel happened.</p>`;
+ let det='';
+ if(pick){const n=pick.n,opk=(l,k)=>l.filter(x=>x.open===k&&norm(x.ow)===norm(n)).length,by=sd=>[...rdGrp(rdSide(pick.R,sd),x=>x.ps.find(p=>norm(p.n)===norm(n))?.op||'')].map(([op,l])=>({op,l,w:rdW(l)})).sort((a,b)=>b.l.length-a.l.length),grade=w=>w.n<3?'<span class="mu">Few rounds</span>':w.p>=70?'Really good':w.p>=60?'Good':w.p>=45?'Medium':w.p>=33?'Bad':'Poor';
+  const ot=(t,l)=>rdCard(t,'',l.length?scTbl(['Operator','Rounds','Win %','Opening','Grade'],l.map(x=>[`<span class="opr">${opIcon(x.op)}${esc(x.op)}</span>`,x.l.length,rdCell(x.w),opk(x.l,'k')+opk(x.l,'d')?opk(x.l,'k')+'-'+opk(x.l,'d'):'—',grade(x.w)]),[1,2,3,4]):'<p class="mu">No operators recorded.</p>');
+  const maps=[...rdGrp(pick.R,x=>x.map)].sort((a,b)=>b[1].length-a[1].length);
+  det=`<h2 class="oph" style="margin:16px 0 8px">${esc(n)}</h2>${rdOv(ot('Attackers',by('attack'))+ot('Defenders',by('defense')))}${rdCard('By map','',scTbl(['Map','Win %','Attack','Defense','Opening'],maps.map(([m,l])=>[esc(m),rdCell(l),rdCell(rdSide(l,'attack')),rdCell(rdSide(l,'defense')),opk(l,'k')+'-'+opk(l,'d')]),[1,2,3,4]))}${rdCard('Opening duels by time','game replays',rdTimeT(pick.R,n))}`}
+ return rdFilters(all,{noPl:true})+rdPullB()+rdCard(plAllOk()?'Players':'My rounds',plAllOk()?'click a name for their operators, maps and openings':'',tbl)+det;
+}
+function rdSitesT(all){
+ const L=rdUse(all),maps=[...rdGrp(L,x=>x.map)].sort((a,b)=>b[1].length-a[1].length);
+ if(!L.length)return '<div class="cd"><p>No rounds match these filters.</p></div>';
+ const rank=(t,sd)=>rdCard(t,'rounds won',scTbl(['#','Map','Win %'],[...rdGrp(rdSide(L,sd),x=>x.map)].map(([m,l])=>[m,rdW(l)]).filter(x=>x[1].n).sort((a,b)=>b[1].p-a[1].p||b[1].n-a[1].n).map(([m,x],i)=>[i+1,esc(m),rdCell(x)]),[2]));
+ return `${rdTiles(rdTile('Rounds won',L)+rdTile('Defense',rdSide(L,'defense'))+rdTile('Attack',rdSide(L,'attack')))}<div style="display:grid;gap:0 16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))">${rank('Best maps','')}${rank('Best on defense','defense')}${rank('Best on attack','attack')}</div>
+ ${maps.map(([m,l])=>{const s=[...rdGrp(l,x=>x.site||'Site not filled in')].sort((a,b)=>b[1].length-a[1].length);return `<section class="cd" style="gap:10px;margin-bottom:16px"><div class="row wrap" style="gap:12px">${mapPhoto(m,'t')}<h2 style="font-size:15px;font-weight:600;flex:1 1 120px">${esc(m)}</h2><span class="mu">Rounds ${rdCell(l)} · Defense ${rdCell(rdSide(l,'defense'))} · Attack ${rdCell(rdSide(l,'attack'))}</span></div>${scTbl(['Site','Defense win %','Attack win %','Openings won','Won after OPK','Won after OPD'],s.map(([n,q])=>{const k=q.filter(x=>rdOpn(x,'k')),d=q.filter(x=>rdOpn(x,'d'));return [esc(n),rdCell(rdSide(q,'defense')),rdCell(rdSide(q,'attack')),k.length+d.length?rdP(k.length,k.length+d.length)+'%':'—',rdCell(k),rdCell(d)]}),[1,2,3,4,5])}</section>`}).join('')}`;
+}
+function rdTimeT(L,n){
+ const T=L.filter(x=>x.at!=null&&x.open&&(!n||norm(x.ow)===norm(n)));if(!T.length)return '<p class="mu">No opening times yet. They come from game replays.</p>';
+ const row=([l,a,b])=>{const q=T.filter(x=>x.at>=a&&(x.at<=b||b===180));return [`${l} <span class="mu">${b===180?'before '+rdClk(a-1):rdClk(b)+' to '+rdClk(a)}</span>`,...['','defense','attack'].flatMap(sd=>{const z=rdSide(q,sd);return[rdCell(z.filter(x=>x.open==='k')),rdCell(z.filter(x=>x.open==='d'))]})]};
+ return scTbl(['Clock at the opening','OPK','OPD','Defense OPK','Defense OPD','Attack OPK','Attack OPD'],[...RD_BIG.map(row),...RD_WIN.map(row)],[1,2,3,4,5,6])+`<p class="mu" style="font-size:12.5px">Round win % when the opening duel happened in that window. ${plural(T.length,'round')} with a time.</p>`;
+}
+function rdOpnT(all){
+ const L=rdUse(all),n=rdPl(),K=L.filter(x=>rdOpn(x,'k')),D=L.filter(x=>rdOpn(x,'d')),F=L.filter(x=>x.fx);
+ if(!L.length)return '<div class="cd"><p>No rounds match these filters.</p></div>';
+ const rows=RD_SIDES.map(([s,l])=>{const k=rdSide(K,s),d=rdSide(D,s);return[l,k.length+d.length?`${rdP(k.length,k.length+d.length)}% <span class="mu">${k.length}-${d.length}</span>`:'—',rdCell(k),rdCell(d),rdCell(d.filter(x=>x.tr)),rdCell(d.filter(x=>x.tr===false)),rdCell(k.filter(x=>x.tr===false)),rdCell(k.filter(x=>x.tr))]});
+ const SP=[['Fast (under 0:40)',0,39],['Normal (0:40 to 1:40)',40,100],['Slow (over 1:40)',101,9999]],G=L.filter(x=>x.gap!=null&&rdOpn(x,x.open));
+ const speed=G.length?scTbl(['Opening to round end','After OPK','After OPD','All'],SP.map(([l,a,b])=>{const q=G.filter(x=>x.gap>=a&&x.gap<=b);return[l,rdCell(q.filter(x=>x.open==='k')),rdCell(q.filter(x=>x.open==='d')),rdCell(q)]}),[1,2,3]):'<p class="mu">No round lengths yet. They come from game replays.</p>';
+ const adv=F.length?scTbl(['Situation','All','Defense','Attack'],[['We were a player up',x=>x.up>=1],['We were first two players up',x=>x.two==='us'],['We had three or more up',x=>x.up>=3],['They were first two players up',x=>x.two==='them'],['We were two or more down at some point',x=>x.down>=2]].map(([l,f])=>{const q=F.filter(f);return[l,rdCell(q),rdCell(rdSide(q,'defense')),rdCell(rdSide(q,'attack'))]}),[1,2,3])+'<p class="mu" style="font-size:12.5px">How often those rounds were won.</p>':'<p class="mu">No advantage data yet. It comes from game replays.</p>';
+ const PK=L.filter(x=>x.pl!=null),A=rdSide(PK,'attack'),B=rdSide(PK,'defense'),plant=PK.length?scTbl(['Plants','Rounds','Won'],[['We planted',A.filter(x=>x.pl)],['We attacked, no plant',A.filter(x=>!x.pl)],['They planted (retakes)',B.filter(x=>x.pl)],['We defended, no plant',B.filter(x=>!x.pl)]].map(([l,q])=>[l,q.length,rdCell(q)]),[1,2]):'<p class="mu">No plant data yet.</p>';
+ const names=n?[]:rdNames(all),pp=names.length?rdCard(plAllOk()?'By player':'You','',scTbl(['Player','OPK-OPD','Won after OPK','Won after OPD','Early','Mid','Late'],names.map(m=>{const q=L.filter(x=>norm(x.ow)===norm(m)),k=q.filter(x=>x.open==='k'),d=q.filter(x=>x.open==='d'),z=([,a,b])=>{const y=q.filter(x=>x.at!=null&&x.at>=a&&(x.at<=b||b===180)),kk=y.filter(x=>x.open==='k').length;return y.length?`${kk}-${y.length-kk}`:'—'};return[esc(m),`${k.length}-${d.length}`,rdCell(k),rdCell(d),...RD_BIG.map(z)]}),[1,2,3,4,5,6])):'';
+ return `${rdPullB()}${rdTiles(`<div class="stat"><span class="mu">Openings won</span><b style="color:${rdColr(rdP(K.length,K.length+D.length))}">${K.length+D.length?rdP(K.length,K.length+D.length)+'%':'—'}</b><span class="mu" style="font-size:12px">${K.length}-${D.length}</span></div>${rdTile('Won after opening kill',K)}${rdTile('Won after opening death',D)}<div class="stat"><span class="mu">Average opening</span><b>${rdClk(rdAvg([...K,...D].map(x=>x.at).filter(v=>v!=null)))}</b><span class="mu" style="font-size:12px">on the clock</span></div>`)}
+ ${rdCard('Round win % after the opening',n?'only openings by '+esc(n):'',scTbl(['Side','Openings won','After OPK','After OPD','OPD, traded','OPD, not traded','OPK, not traded back','OPK, traded back'],rows,[1,2,3,4,5,6,7]))}${rdCard('By time on the clock','',rdTimeT(L,n))}${pp}${rdOv(rdCard('How fast rounds end','',speed)+rdCard('Plants','',plant))}${rdCard('Player advantage','game replays',adv)}`;
+}
+function rdOpsT(all){
+ const L=rdUse(all),n=rdPl();if(!L.length)return '<div class="cd"><p>No rounds match these filters.</p></div>';
+ const t=(title,sub,q,f,us,sd)=>{const l=[...rdGrp(q,f)].filter(([o])=>{const s=opSide(o);return !s||s===sd}).map(([o,x])=>({o,x,w:rdW(x)})).filter(x=>x.w.n).sort((a,b)=>b.w.n-a.w.n||a.o.localeCompare(b.o));
+  return rdCard(title,sub,l.length?scTbl(us?['Operator','Our win %','Rounds','OPK','OPD','Avg opening']:['Operator','Our win %','Rounds','Won after OPK','Won after OPD'],l.map(({o,x,w})=>{const hit=k=>x.filter(y=>rdOpn(y,k)&&norm(y.ps.find(p=>norm(p.n)===norm(y.ow))?.op||'')===norm(o)),a=hit('k'),b=hit('d'),at=[...a,...b].map(y=>y.at).filter(v=>v!=null);return [`<span class="opr">${opIcon(o)}${esc(o)}</span>`,rdCell(w),x.length,...(us?[a.length||'—',b.length||'—',at.length?rdClk(rdAvg(at)):'—']:[rdCell(x.filter(y=>rdOpn(y,'k'))),rdCell(x.filter(y=>rdOpn(y,'d')))])]}),[1,2,3,4,5]):'<p class="mu">None recorded.</p>')};
+ const A=rdSide(L,'attack'),B=rdSide(L,'defense'),th=x=>[...new Set(x.theirs)];
+ return `<h2 class="oph" style="margin-bottom:8px">${n?esc(n)+' playing':'Operators we play'}</h2>${rdOv(t('Attackers','',A,rdOur,1,'attack')+t('Defenders','',B,rdOur,1,'defense'))}<h2 class="oph" style="margin-bottom:8px">Against their operators</h2>${rdOv(t('Against defenders','when we attack',A,th,0,'defense')+t('Against attackers','when we defend',B,th,0,'attack'))}<p class="mu" style="font-size:12.5px">Faded numbers are from fewer than 5 rounds.</p>`;
+}
+function rdWeakT(all){
+ const lim=+(an.rf?.lim||40),L=rdUse(all,{noDate:true,noPl:true}),D=[7,14,30],cols=D.map(d=>L.filter(x=>x.date>=dayShift(today(),-d)));
+ const bad=q=>{const w=rdW(q);return w.n>=3&&w.p<=lim},cell=q=>`<span${bad(q)?' style="background:rgba(229,72,77,.28);border-radius:6px;padding:2px 6px"':''}>${rdCell(q)}</span>`;
+ const tbl=(f,h)=>{const rows=[...new Set(cols[2].map(f))].filter(Boolean).map(k=>({k,q:cols.map(c=>c.filter(x=>f(x)===k))})).sort((a,b)=>b.q.filter(bad).length-a.q.filter(bad).length||(rdW(a.q[2]).p??101)-(rdW(b.q[2]).p??101));return rows.length?scTbl([h,...D.map(d=>'Last '+d+' days')],rows.map(r=>[esc(r.k),...r.q.map(cell)]),[1,2,3]):'<p class="mu">No rounds in the last 30 days.</p>'};
+ const s1=x=>x.site?x.map+' · '+x.site:'',K=sd=>x=>x.sd===sd?s1(x):'';
+ const alerts=[...rdGrp(cols[2],x=>s1(x)&&x.sd?x.sd+'|'+s1(x):'')].map(([k,q])=>({sd:k.slice(0,k.indexOf('|')),n:k.slice(k.indexOf('|')+1),q})).filter(x=>bad(x.q)).sort((a,b)=>rdW(a.q).p-rdW(b.q).p);
+ return `<div class="row wrap" style="gap:12px;align-items:flex-end;margin-bottom:16px"><div style="flex:0 1 170px"><label for="rdlim">Flag at or under (win %)</label><input id="rdlim" class="fi" style="height:38px" type="number" min="1" max="99" data-c="rdf" data-k="lim" value="${lim}"></div><span class="mu" style="font-size:12.5px">Needs at least 3 rounds. Counts the last 7, 14 and 30 days.${an.src==='all'?'':' Switch on Include scrims to count scrims too.'}</span></div>
+ ${rdCard('Alerts','last 30 days',alerts.length?alerts.map(x=>`<div class="row wrap" style="gap:8px;padding:6px 0;border-top:1px solid var(--bd)"><span class="over" aria-hidden="true">⚠</span><span style="flex:1 1 200px">${esc(x.n)} <span class="mu">${x.sd==='attack'?'attack':'defense'}</span></span>${rdCell(x.q)}</div>`).join(''):'<p class="mu">No weak sites in the last 30 days.</p>')}${rdCard('Maps','rounds won',tbl(x=>x.map,'Map'))}${rdOv(rdCard('Defense sites','',tbl(K('defense'),'Site'))+rdCard('Attack sites','',tbl(K('attack'),'Site')))}`;
+}
+function rdFindT(all){
+ const f=an.rf||(an.rf={}),base=rdUse(all),u=g=>[...new Set(base.flatMap(g).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+ const L=base.filter(x=>(!f.site||x.site===f.site)&&(!f.op||rdOur(x).includes(f.op))&&(!f.top||x.theirs.includes(f.top))&&(!f.ban||x.bans.includes(f.ban))&&(!f.res||x.res===f.res)&&(!f.lg||x.league===f.lg)&&(!f.open||(f.open==='dt'?rdOpn(x,'d')&&x.tr:rdOpn(x,f.open))));
+ const any=(l,v)=>[['','Any'],...l,...(v&&!l.some(x=>(Array.isArray(x)?x[0]:x)===v)?[v]:[])],pg=Math.min(an.rp2||0,Math.max(0,Math.ceil(L.length/50)-1)),show=L.slice(pg*50,pg*50+50),games=new Set(L.map(x=>x.key)).size,ops=l=>`<span class="row" style="gap:2px;flex-wrap:nowrap">${l.map(o=>`<span title="${esc(o)}">${opIcon(o)}</span>`).join('')||'—'}</span>`,mine=rosMine(an.ros);
+ return `<div class="row wrap" style="gap:12px;align-items:flex-end;margin-bottom:16px">${rdSel('fs','site','Site',any(u(x=>x.site),f.site),f.site)}${rdSel('fo','op',rdPl()?'Their operator':'Our operator',any(u(rdOur),f.op),f.op)}${rdSel('ft','top','Enemy operator',any(u(x=>x.theirs),f.top),f.top)}${rdSel('fb','ban','Banned operator',any(u(x=>x.bans),f.ban),f.ban)}${rdSel('fr','res','Result',any([['W','Won'],['L','Lost']]),f.res,100)}${rdSel('fn','open','Opening',any([['k','Our kill'],['d','Our death'],['dt','Our death, traded']]),f.open,120)}${rdSel('fl','lg','League',any(u(x=>x.league),f.lg),f.lg)}</div>
+ ${rdTiles(rdTile('Rounds won',L,plural(games,'game'))+rdTile('Defense',rdSide(L,'defense'))+rdTile('Attack',rdSide(L,'attack'))+rdTile('Won after OPK',L.filter(x=>rdOpn(x,'k')))+rdTile('Won after OPD',L.filter(x=>rdOpn(x,'d'))))}
+ ${L.length?rdCard(plural(L.length,'round'),'',scTbl(['','Date','Opponent','Map','Site','Side','R','Ours','Theirs','Opening','Clock',''],show.map(x=>[x.res?`<span class="fm f${x.res}">${x.res}</span>`:'—',esc(x.date?fmtD(x.date):''),esc(x.opp),esc(x.map),esc(x.site||'—'),x.sd?x.sd==='attack'?'Attack':'Defense':'—',x.num,ops(x.ours),ops(x.theirs),x.open?`${x.open==='k'?'<span style="color:#4ade80">Kill</span>':'<span style="color:#ff6b6b">Death</span>'}${plAllOk()||rosIs(mine,x.ow)?' '+esc(x.ow):''}${x.tr?' <span class="mu">traded</span>':''}`:'—',x.at==null?'—':rdClk(x.at),`<button class="no" style="height:26px;padding:0 10px;font-size:12px" data-a="${x.src==='game'?'agopen':'asopen'}" data-id="${x.src==='game'?x.gid:x.sid}">Open</button>`]),[6])+(L.length>50?`<div class="row" style="justify-content:center;gap:8px"><button class="no" style="height:30px" data-a="rdpg" data-k="${pg-1}"${pg?'':' disabled'}>← Newer</button><span class="mu">${pg*50+1} to ${Math.min(L.length,pg*50+50)}</span><button class="no" style="height:30px" data-a="rdpg" data-k="${pg+1}"${(pg+1)*50<L.length?'':' disabled'}>Older →</button></div>`:'')):'<div class="cd"><p>No rounds match.</p></div>'}`;
+}
+// every game in this team's library, by the regions of the two teams
+function rdRegT(){
+ const s=an,f=s.rf||(s.rf={}),T=s.sTeams||[],lo=f.days?dayShift(today(),-+f.days):'',rg=n=>(s.ourK.has(norm(n))?cur.region:rdTeam(T,n)?.region)||OTHER_REGION;
+ const all=s.gmAll||[],lgs=[...new Set(all.map(g=>g.league).filter(Boolean))].sort(),seen=new Set();
+ const G=all.filter(g=>(!s.from||g.match_date>=s.from)&&(!s.to||g.match_date<=s.to)&&(!lo||g.match_date>=lo)&&(!f.lg||g.league===f.lg)&&['W','L'].includes(normRes(g.result||''))).map(g=>({m:mapCanon(g.map),a:rg(g.team),b:rg(g.opponent),w:normRes(g.result)==='W',k:matchId(g)})).filter(g=>!seen.has(g.k)&&seen.add(g.k));
+ const regs=[...new Set(G.flatMap(g=>[g.a,g.b]))].sort((a,b)=>(REG.indexOf(a)<0?99:REG.indexOf(a))-(REG.indexOf(b)<0?99:REG.indexOf(b))),x=G.filter(g=>g.a!==g.b),maps=[...new Set(x.map(g=>g.m))].sort((a,b)=>a.localeCompare(b));
+ const rec=(l,r,o)=>{let w=0,n=0;l.forEach(g=>{if(g.a===r&&(!o||g.b===o)){n++;if(g.w)w++}else if(g.b===r&&(!o||g.a===o)){n++;if(!g.w)w++}});return{w,l:n-w,n,p:rdP(w,n)}};
+ const pick=f.reg&&regs.includes(f.reg)?f.reg:regs.includes(cur.region)?cur.region:regs[0],ot=regs.filter(r=>r!==pick);
+ const bar=`<div class="row wrap" style="gap:12px;align-items:flex-end;margin-bottom:16px">${rdSel('d','days','Dates',[['','All time'],['30','Last 30 days'],['90','Last 3 months'],['182','Last 6 months']],f.days)}${rdSel('fl','lg','League',[['','All leagues'],...lgs],f.lg)}${regs.length?rdSel('rg','reg','Region',regs,pick):''}</div>`;
+ if(!x.length)return bar+'<div class="cd"><p>No games between two regions here. Each team\'s region is set on Scouting.</p></div>';
+ return bar+rdCard('Map win rate against other regions','every team in this library',scTbl(['Map',...regs.map(esc)],maps.map(m=>[esc(m),...regs.map(r=>rdCell(rec(x.filter(g=>g.m===m),r)))]),regs.map((_,i)=>i+1)))+rdCard(esc(pick)+' against each region','games won',scTbl(['Map',...ot.map(r=>'vs '+esc(r))],maps.map(m=>[esc(m),...ot.map(r=>rdCell(rec(x.filter(g=>g.m===m),pick,r)))]),ot.map((_,i)=>i+1)));
+}
+function rdTabB(){
+ const t=an.tab||'over';if(t==='reg')return an.gmAll?rdRegT():'<p class="mu" role="status">Loading…</p>';
+ if(!an.rdG){if(!an.rdErr&&!an.rdBusy&&an.gmAll)rdLoad();return an.rdErr?`<div class="cd"><p>${esc(an.rdErr)}</p></div>`:'<p class="mu" role="status">Loading rounds…</p>'}
+ const all=rdAll();
+ if(!all.length)return '<div class="cd"><p>No rounds yet. They come from imported replays'+(an.src==='all'?' and scrim rounds.':'. Switch on Include scrims to count scrim rounds too.')+'</p></div>';
+ if(t==='pl')return rdPlayersT(all);
+ if(t==='sites')return rdFilters(all)+rdSitesT(all);
+ if(t==='open')return rdFilters(all)+rdOpnT(all);
+ if(t==='ops')return rdFilters(all)+rdOpsT(all);
+ if(t==='weak')return rdFilters(all,{noDate:true,noPl:true,noSide:true})+rdWeakT(all);
+ return rdFilters(all)+rdFindT(all);
+}
+// OPPONENT: each operator over the last 1, 3 and 6 months
+function opTrendB(t){
+ const k=scKeys(t),m=new Map();sco.r.forEach(r=>{const a=k.has(norm(r.team));if(!a&&!k.has(norm(r.opponent)))return;const id=norm(r.match_id)+'|'+r.round_number;if(a||!m.has(id))m.set(id,a?r:flipRound(r))});
+ const R=[...m.values()].filter(r=>r.round_date&&(!sco.oppF||mapCanon(r.map)===sco.oppF)).map(r=>({d:r.round_date,sd:startNorm(r.side),res:normRes(r.result),ops:[...new Set([1,2,3,4,5].flatMap(i=>opNames(r['operator_'+i])))],f:r.facts})).filter(x=>x.ops.length&&x.sd),W=[30,90,182].map(d=>R.filter(x=>x.d>=dayShift(today(),-d)));
+ if(!W[2].length)return '';const half=dayShift(today(),-182),bn=oppRows(t).filter(x=>x.date>=half&&(!sco.oppF||mapCanon(x.map)===sco.oppF)).map(x=>[...opNames(x.atk),...opNames(x.def)]);
+ const one=sd=>{const c=W.map(l=>l.filter(x=>x.sd===sd)),ops=[...rdGrp(c[2],x=>x.ops)].sort((a,b)=>b[1].length-a[1].length).slice(0,20).map(x=>x[0]);
+  return rdCard(sd==='attack'?'Attackers':'Defenders','top 20',ops.length?scTbl(['Operator',...['1 month','3 months','6 months'].flatMap(x=>[x,'Win %','OPK-OPD']),'Their bans'],ops.map(o=>[`<span class="opr">${opIcon(o)}${esc(o)}</span>`,...c.flatMap(l=>{const q=l.filter(x=>x.ops.includes(o)),a=q.filter(x=>x.f?.os===sd&&norm(opCanon(x.f.oko||''))===norm(o)).length,b=q.filter(x=>x.f?.os&&x.f.os!==sd&&norm(opCanon(x.f.odo||''))===norm(o)).length;return[l.length?rdP(q.length,l.length)+'%':'—',rdCell(q),a+b?a+'-'+b:'—']}),bn.filter(x=>x.includes(o)).length||'—']),[1,2,3,4,5,6,7,8,9,10]):'<p class="mu">None recorded.</p>')};
+ return `<h2 class="oph" style="margin:16px 0 8px">Operator trends</h2><p class="mu" style="font-size:12.5px;margin-bottom:8px">How often they bring it, how often they win with it, and its opening kills and deaths (newly imported or refreshed games).</p>${one('attack')}${one('defense')}`;
+}
+// VETO PLANNER: predicts each step from both teams' records and their past bans and picks; any step can be changed
+const VS_F={BO1:['b','b','b','b','b','b','b','b'],BO3:['b','b','b','b','p','p','b','b'],BO5:['b','b','p','p','p','p','b','b']};
+function vetoSim(t){
+ const v=sco.vs&&sco.vs.id===t.id?sco.vs:(sco.vs={id:t.id,fmt:'BO3',first:'them',set:{}}),K=scKeys(t),own=[cur.name,...(cur.aliases||[]),...sco.teams.filter(x=>x.site_team_id===cur.id).flatMap(x=>[x.name,...(x.aliases||[])])],UT={name:cur.name,short_name:'',aliases:own,source_ids:{liquipedia:cur.liquipedia||''}},O=scKeys(UT);
+ const lo=dayShift(today(),-182),rec=tm=>{const m={};oppRows(tm).filter(x=>x.date>=lo&&(x.res==='W'||x.res==='L')).forEach(x=>{const e=m[mapCanon(x.map)]||(m[mapCanon(x.map)]={w:0,n:0});e.n++;if(x.res==='W')e.w++});return m},them=rec(t),us=rec(UT);
+ const wr=(m,x)=>((m[x]?.w||0)+2)/((m[x]?.n||0)+4),hab=k=>{const b={},p={};let n=0;sco.v.filter(r=>r.veto_date>=lo).forEach(r=>{const a=k.has(norm(r.team)),c=k.has(norm(r.opponent));if(!a&&!c)return;n++;const q=a?'t1':'t2',add=(o,m,w)=>{if(m)o[mapCanon(m)]=(o[mapCanon(m)]||0)+w};[1,2,3,4].forEach(i=>add(b,r[q+'_ban_'+i],i<=2?1.5:1));['_pick','_pick_2'].forEach(s=>add(p,r[q+s],1))});return{b,p,n}},ht=hab(K),hu=hab(O);
+ const edge=m=>wr(us,m)-wr(them,m),score=(who,kind,m)=>{const h=who==='us'?hu:ht,e=who==='us'?edge(m):-edge(m),q=h.n?((kind==='b'?h.b:h.p)[m]||0)/h.n:0;return (kind==='b'?-e:e)+q*(who==='us'?.15:.8)};
+ let left=MAP_POOL.map(x=>x[0]);const steps=[];
+ VS_F[v.fmt].forEach((kind,i)=>{if(left.length<2)return;const who=(i%2===0)===(v.first==='us')?'us':'them',man=left.includes(v.set[i]),m=man?v.set[i]:[...left].sort((a,b)=>score(who,kind,b)-score(who,kind,a))[0];steps.push({i,kind,who,m,left:[...left],man});left=left.filter(x=>x!==m)});
+ const pl=[...steps.filter(s=>s.kind==='p').map(s=>s.m),...left],fm=(m,x)=>rdCell({w:m[x]?.w||0,l:(m[x]?.n||0)-(m[x]?.w||0),n:m[x]?.n||0,p:rdP(m[x]?.w||0,m[x]?.n||0)});
+ return `<section class="cd" style="gap:10px;margin-bottom:8px"><h2 style="font-size:14px;font-weight:600">Veto planner <span class="mu" style="font-weight:400;font-size:12.5px">last 6 months of games and vetoes</span></h2><p class="mu" style="font-size:12.5px">A guess from both teams' win rates and past bans and picks. Change any step and the ones after it are worked out again.</p>
+ <div class="row wrap" style="gap:8px">${Object.keys(VS_F).map(x=>`<button class="ch" data-a="vsfmt" data-k="${x}" aria-pressed="${v.fmt===x}">${x}</button>`).join('')}<button class="ch" style="margin-left:10px" data-a="vsfirst" data-k="us" aria-pressed="${v.first==='us'}">We go first</button><button class="ch" data-a="vsfirst" data-k="them" aria-pressed="${v.first==='them'}">They go first</button>${Object.keys(v.set).length?'<button class="no" style="height:32px" data-a="vsreset">Reset</button>':''}</div>
+ ${scTbl(['#','Team','','Map','Our win %','Their win %'],[...steps.map(s=>[s.i+1,s.who==='us'?esc(cur.name):esc(t.name),s.kind==='b'?'<span style="color:#ff6b6b">Ban</span>':'<span style="color:#4ade80">Pick</span>',`<select id="vs${s.i}" class="fi" style="height:32px;width:auto;padding:0 8px" data-c="vsset" data-k="${s.i}" aria-label="Step ${s.i+1}">${s.left.map(m=>`<option${m===s.m?' selected':''}>${esc(m)}</option>`).join('')}</select>${s.man?' <span class="mu">changed</span>':''}`,fm(us,s.m),fm(them,s.m)]),...left.map(m=>['','','<b>Decider</b>',esc(m),fm(us,m),fm(them,m)])],[4,5])}
+ <p><b>Maps played:</b> ${pl.map(m=>{const e=Math.round(edge(m)*100);return `${esc(m)} <span style="color:${e>=5?'#4ade80':e<=-5?'#ff6b6b':'var(--mu)'}">${e>0?'+':''}${e}</span>`}).join(' · ')} <span class="mu" style="font-size:12.5px">(our edge in win rate points, evened out when there are few games)</span></p></section>`;
+}
+function aStatsB(){return rdTabs()+((an.tab||'over')==='over'?aStatsB0()+`<div id="aspw">${aSpH()}</div>`:rdTabB())}
 // only this part is redrawn when its numbers arrive, so the rest of the page stays still
-function aSpPaint(){if(view!=='analyst'||an?.page!=='stats')return;const el=document.getElementById('aspw');if(!el)return;const h=aSpH();if(aSpPaint.el===el&&aSpPaint.h===h)return;aSpPaint.el=el;aSpPaint.h=h;el.innerHTML=h}
+function aSpPaint(){if(view!=='analyst'||an?.page!=='stats')return;if((an.tab||'over')!=='over'){if(an.rdG)render();return}const el=document.getElementById('aspw');if(!el)return;const h=aSpH();if(aSpPaint.el===el&&aSpPaint.h===h)return;aSpPaint.el=el;aSpPaint.h=h;el.innerHTML=h}
 function spCard(x,head=true){
  const pc=(a,b)=>b?Math.round(a/b*100):null,bar=(l,v,c)=>`<div class="spb"><span>${l}</span><div class="spt"><i style="width:${v??0}%;background:${c}"></i></div><b>${v==null?'—':v+'%'}</b></div>`;
  const grp=(l,k,d,kn,dn)=>`<div class="spx"><small>${l}</small><div class="spr"><span style="color:#4ade80">${k}</span><i>–</i><span style="color:#ff6b6b">${d}</span></div>${bar('OPK',pc(k,kn),'#4ade80')}${bar('OPD',pc(d,dn),'#ff6b6b')}</div>`;
@@ -1844,7 +2083,7 @@ async function recRun(){
     let f=x.file;if(!f){try{f=await x.load()}catch(err){if(a.rp!==p)break;x.res={ok:false,error:err.message||String(err)};tick();if(rx===a)recPaint();continue}if(a.rp!==p)break}
     q.tracks=true;const res=await parseRec(q,f);f=null;if(a.rp!==p||!res)break;
     if(res.ok&&res.matchId)await rpList(a.tid,res.matchId);
-    if(res.ok&&res.tracks){res.rpRound=res.roundNumber;if(canEditS())rpQueue(a.tid,res);try{if(Array.isArray(res.players)&&res.players.length)res.rs=rsOpen(res)}catch{}delete res.tracks;delete res.clock}
+    if(res.ok&&res.tracks){res.rpRound=res.roundNumber;if(canEditS())rpQueue(a.tid,res);try{if(Array.isArray(res.players)&&res.players.length){res.rs=rsOpen(res);res.fx=rdFacts(res)}}catch{}delete res.tracks;delete res.clock}
     // a replay read without any players (a damaged or cut-short file) counts as unreadable, so the rest of the match still saves
     if(res.ok&&!(Array.isArray(res.players)&&res.players.length))x.res={ok:false,error:'No players were found in this replay. The file may be damaged or cut short.'};else{if(res.ok&&!Array.isArray(res.teams))res.teams=[];if(res.ok)rpOpsFromLoadouts(res);(res?.players||[]).forEach(p=>['kills','deaths','assists','headshots','score'].forEach(k=>{if(typeof p[k]==='number')p[k]=i32(p[k])}));x.res=res}
    }finally{x.busy=false}
@@ -1994,11 +2233,11 @@ async function recSave(key,b,quiet,auto){
   const game=await recGame(s,c,tid),rid=s.reuse?s.cands[0]:s.id;if(s.reuse)await recReuse(a,s,game);
   const t1=game.replay_t1_index??0,t2=t1^1,our=game.our_team_index,mid=matchId(game),done=recDone(a,s),fresh=s.rounds.filter(r=>!done.has(r.roundNumber));
   const side=v=>v==='Attack'?'attack':v==='Defense'?'defense':'';
-  const rounds=fresh.map(r=>{const ops=i=>r.players.filter(p=>p.teamIndex===i).map(p=>recOp(c,r,p)),mine=ops(t1),row={owner_team_id:tid,match_id:mid,round_date:game.match_date,map:game.map,round_number:r.roundNumber,team:game.team,opponent:game.opponent,side:r.teams[t1]?.role||'',site:r.site||'',result:r.winningTeam===null?'':r.winningTeam===t1?'W':'L',opponent_operators:ops(t2).join(' ')};[0,1,2,3,4].forEach(i=>row['operator_'+(i+1)]=mine[i]||'');return row});
+  const rounds=fresh.map(r=>{const ops=i=>r.players.filter(p=>p.teamIndex===i).map(p=>recOp(c,r,p)),mine=ops(t1),row={owner_team_id:tid,match_id:mid,round_date:game.match_date,map:game.map,round_number:r.roundNumber,team:game.team,opponent:game.opponent,side:r.teams[t1]?.role||'',site:r.site||'',result:r.winningTeam===null?'':r.winningTeam===t1?'W':'L',opponent_operators:ops(t2).join(' ')};[0,1,2,3,4].forEach(i=>row['operator_'+(i+1)]=mine[i]||'');row.facts=r.inferred?null:rdSafe(r);return row});
   const stats=fresh.flatMap(r=>r.players.filter(p=>p.username).map(p=>({owner_team_id:tid,scout_match_id:game.id,match_id:rid,round_number:r.roundNumber,match_date:game.match_date,map:game.map,player_username:p.username,team_name:p.teamIndex===t1?game.team:game.opponent,is_our_team:our!==null&&our!==undefined&&p.teamIndex===our,user_id:our!==null&&our!==undefined&&p.teamIndex===our?(a.rlinks||[]).find(l=>rosNames(l).flatMap(plKeys).some(k=>plKeys(p.username).includes(k)))?.linked_user_id||null:null,operator:recOp(c,r,p),operator_id:recOp(c,r,p)===repOp(p.operator)?p.operatorId||'':'',side:side(p.role),kills:i32(p.kills),deaths:i32(p.deaths),assists:i32(p.assists),headshots:Math.min(i32(p.headshots),i32(p.kills)),match_score:i32(p.score),kost_point:repKost(r,p)})));
   {const rso=new Map(fresh.map(r=>[r.roundNumber,rsOpen(r)]));stats.forEach(x=>Object.assign(x,rso.get(x.round_number)?.[x.player_username]||{}))}
   const bad0=a.bad?.[s.id]||new Set(),bad=new Set([...bad0,...[...(s.replayed||[])].filter(n=>!a.replOk?.[s.id]?.has(n))]),isBad=x=>bad.has(x.round_number);
-  for(const [rows,over] of [[rounds.filter(x=>!isBad(x)),false],[rounds.filter(isBad),true]])if(rows.length){const w1=await sb.from('scout_rounds').upsert(rows,{onConflict:'owner_team_id,round_number,dedupe_key',ignoreDuplicates:!over});if(w1.error)throw w1.error}
+  for(const [rows,over] of [[rounds.filter(x=>!isBad(x)),false],[rounds.filter(isBad),true]])if(rows.length){const put=()=>sb.from('scout_rounds').upsert(rows,{onConflict:'owner_team_id,round_number,dedupe_key',ignoreDuplicates:!over});let w1=await put();if(w1.error&&rdNoCol(w1.error)){rows.forEach(x=>delete x.facts);w1=await put()}if(w1.error)throw w1.error}
   {const gid=game.replay_match_id,moves=fresh.filter(r=>gid&&r.matchId&&(r.matchId!==gid||(r.rpRound&&r.rpRound!==r.roundNumber)));if(moves.length)(async()=>{for(let i=0;i<60&&(rpQ.length||rpBusy);i++)await nap(1000);for(const r of moves)await rpCopy(tid,r.matchId,r.rpRound||r.roundNumber,gid,r.roundNumber)})()}
   for(const [rows,over] of [[stats.filter(x=>!isBad(x)),false],[stats.filter(isBad),true]])if(rows.length){let w2=await sb.from('player_round_stats').upsert(rows,{onConflict:'owner_team_id,match_id,round_number,player_key',ignoreDuplicates:!over});if(w2.error&&rsNoDf(w2.error)){rows.forEach(x=>delete x.defuses);w2=await sb.from('player_round_stats').upsert(rows,{onConflict:'owner_team_id,match_id,round_number,player_key',ignoreDuplicates:!over})}if(w2.error&&rsNoPl(w2.error)){rows.forEach(x=>delete x.plants);w2=await sb.from('player_round_stats').upsert(rows,{onConflict:'owner_team_id,match_id,round_number,player_key',ignoreDuplicates:!over})}if(w2.error&&rsNoCols(w2.error)){rows.forEach(x=>RS_KEYS.forEach(k=>delete x[k]));w2=await sb.from('player_round_stats').upsert(rows,{onConflict:'owner_team_id,match_id,round_number,player_key',ignoreDuplicates:!over})}if(w2.error)throw w2.error}
   try{await repBoard(game,new Map(s.rounds.map(r=>[r.roundNumber,r])),{empty:true})}catch{}
@@ -2298,7 +2537,7 @@ async function rpRefGame(m,S){
  const ins=[],ups=[];
  for(const r of S.rounds){const was=ex.filter(x=>x.round_number===r.roundNumber);
   const row=(i,old)=>{const o={side:r.teams[i]?.role||old?.side||'',result:r.winningTeam===0||r.winningTeam===1?(r.winningTeam===i?'W':'L'):old?.result||''};if(r.site||!old)o.site=r.site||'';
-   const a=opsOf(r,i),b=opsOf(r,i^1);if(!old||okOps(a))[0,1,2,3,4].forEach(k=>o['operator_'+(k+1)]=a[k]||'');if(!old||okOps(b))o.opponent_operators=b.join(' ');return o};
+   const a=opsOf(r,i),b=opsOf(r,i^1);if(!old||okOps(a))[0,1,2,3,4].forEach(k=>o['operator_'+(k+1)]=a[k]||'');if(!old||okOps(b))o.opponent_operators=b.join(' ');if(ex.some(x=>'facts' in x)){const z=r.inferred?null:rdSafe(r);if(z||!old)o.facts=z}return o};
   if(!was.length)ins.push({owner_team_id:tid,match_id:mid,round_date:m.match_date,map:m.map,round_number:r.roundNumber,team:m.team,opponent:m.opponent,...(m.league?{league:m.league}:{}),...row(t1,null)});
   else if(!r.inferred)for(const x of was){const i=sameName(x.team,m.opponent)&&!sameName(x.team,m.team)?t2:t1,up=row(i,x);if(Object.entries(up).some(([k,z])=>(x[k]??'')!==z))ups.push([x.id,up])}}
  if(ins.length)chk(await sb.from('scout_rounds').upsert(ins,{onConflict:'owner_team_id,round_number,dedupe_key',ignoreDuplicates:true}));
@@ -2365,7 +2604,7 @@ async function rpRefAdd(files,feed,only){
   Z.fin=fin;Z.rows=L.data;Z.say=say;Z.saveFin=()=>{try{localStorage.setItem(DK,JSON.stringify(fin))}catch{}};if(feed)(async()=>{try{await feed(Z)}catch(e){Z.fail++;Z.why=e.message||String(e)}finally{Z.feeding=0}})();
   const read=async(q,x)=>{for(let k=0;k<2;k++){try{const f=x.file||await x.load();if(Z.stop)return null;q.tracks=true;const res=await parseRec(q,f);if(res?.ok)return res;if(!res)return null}catch{}}return null};
   // 2D replay stored, then the round as the import keeps it (without positions)
-  const keep=async(gid,x,res,h0)=>{await store(gid,res);try{if(Array.isArray(res.players)&&res.players.length)res.rs=rsOpen(res)}catch{}delete res.tracks;delete res.clock;if(!Array.isArray(res.players)||!res.players.length||res.teams?.length!==2){Z.bad++;return null}
+  const keep=async(gid,x,res,h0)=>{await store(gid,res);try{if(Array.isArray(res.players)&&res.players.length){res.rs=rsOpen(res);res.fx=rdFacts(res)}}catch{}delete res.tracks;delete res.clock;if(!Array.isArray(res.players)||!res.players.length||res.teams?.length!==2){Z.bad++;return null}
    rpOpsFromLoadouts(res);res.players.forEach(p=>['kills','deaths','assists','headshots','score'].forEach(k=>{if(typeof p[k]==='number')p[k]=i32(p[k])}));
    const nm=r=>r.teams.map(t=>norm(t.name||''));if(h0&&h0!==res){const a=nm(h0),b=nm(res);if(a[0]!==a[1]&&a[0]===b[1]&&a[1]===b[0]){res.teams.reverse();res.players.forEach(p=>{p.teamIndex^=1});if(res.winningTeam===0||res.winningTeam===1)res.winningTeam^=1}}
    return{name:x.name,path:x.path,res}};
@@ -5396,7 +5635,7 @@ async function rsBackfill0(tid,job){
  if(view==='analyst'&&an)rsLoadAn()
 }
 // the analyst page's game replay rows (our team)
-function rsLoadAn(){const s=an,tid=s?.tid;if(!tid)return;const rload=()=>sb.from('team_roster').select('*').eq('team_id',tid).then(q=>{if(an!==s)return;s.ros=q.data||[];s.canon=rosCanonOf(s.ros);s.exK=new Set(s.ros.filter(r=>r.kind==='ex').flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))])));aSpPaint()});rload();{const get=c=>allRows(()=>sb.from('player_round_stats').select('player_username,match_date,map,kills,deaths,headshots,kost_point,tok,tod,rok,rod,traded,trade_kills'+c).eq('owner_team_id',tid).eq('is_our_team',true).order('id'));get(',plants,defuses').then(q=>q.error&&rsNoDf(q.error)?get(',plants'):q).then(q=>q.error&&rsNoPl(q.error)?get(''):q).then(q=>{if(an!==s)return;s.gp=q.error?[]:tdrRows(tid,q.data||[],'match_date');s.gpErr=q.error&&rsNoCols(q.error);aSpPaint();
+function rsLoadAn(){const s=an,tid=s?.tid;if(!tid)return;const rload=()=>sb.from('team_roster').select('*').eq('team_id',tid).then(q=>{if(an!==s)return;s.ros=q.data||[];s.canon=rosCanonOf(s.ros);s.exK=new Set(s.ros.filter(r=>r.kind==='ex').flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))])));aSpPaint()});rload();{const get=c=>allRows(()=>sb.from('player_round_stats').select('player_username,match_date,map,scout_match_id,round_number,operator,side,kills,deaths,headshots,kost_point,tok,tod,rok,rod,traded,trade_kills'+c).eq('owner_team_id',tid).eq('is_our_team',true).order('id'));get(',plants,defuses').then(q=>q.error&&rsNoDf(q.error)?get(',plants'):q).then(q=>q.error&&rsNoPl(q.error)?get(''):q).then(q=>{if(an!==s)return;s.gp=q.error?[]:tdrRows(tid,q.data||[],'match_date');s.gpErr=q.error&&rsNoCols(q.error);aSpPaint();
   // a name in our replays must be on the roster: any that isn't is added as a player
   if(canEditSch()&&!q.error)(async()=>{for(let i=0;i<20&&!s.ros;i++)await nap(250);if(an!==s||!s.ros)return;const known=new Set(s.ros.flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))]))),add=[...new Map((q.data||[]).map(x=>plBare(x.player_username)).filter(n=>n&&!known.has(norm(n))).map(n=>[norm(n),n])).values()];if(!add.length)return;const done=[];for(const n of add){const w=await sb.from('team_roster').insert({team_id:tid,name:n.slice(0,60)}).select().single();if(!w.error)done.push(n)}if(done.length){toast('Added to the roster: '+done.join(', '));rload()}})()})}}
 // SCRIM PLAYER STATS, from scrim rounds: Team OPK / OPD (our first kill and death), Round OPK / OPD (the round's
@@ -5502,7 +5741,7 @@ function soForm(){
  const t=sco.form.id?sco.teams.find(x=>x.id===sco.form.id):null,half='flex:1;min-width:180px',regs=[...REG,OTHER_REGION];
  return `<form class="cd" data-s="sopp" data-dirty${t?' data-auto="sopp"':''} style="max-width:720px;margin-bottom:16px"><h2 style="font-size:17px;font-weight:600;overflow-wrap:anywhere">${t?'Settings for '+esc(t.name):'Add opponent'}</h2>
  ${t?`<div><label for="son">Name</label><input id="son" class="fi" required maxlength="120" value="${esc(t.name)}"><p class="mu" style="font-size:12.5px;margin-top:4px">Renaming keeps the old name as an alias, and this team's saved games and vetoes are shown under the new name.</p></div>`:`<div class="row wrap" style="gap:12px;align-items:flex-start"><div style="flex:2;min-width:200px"><label for="son">Name</label><input id="son" class="fi" required maxlength="120" value="${esc(sco.form.name||'')}"></div><div style="${half}"><label for="sos">Short name</label><input id="sos" class="fi" maxlength="20"></div></div>`}
- <div class="row wrap" style="gap:12px;align-items:flex-start"><div style="${half}"><label for="sor">Region</label><select id="sor" class="fi">${regs.map(r=>`<option${(t?.region||REG[0])===r?' selected':''}>${esc(r)}</option>`).join('')}</select></div><div style="${half}"><label for="sol">League</label><input id="sol" class="fi" maxlength="80" value="${esc(t?.league||'')}"></div></div>
+ <div class="row wrap" style="gap:12px;align-items:flex-start"><div style="${half}"><label for="sor">Region</label><select id="sor" class="fi">${regs.map(r=>`<option${(t?.region||REG[0])===r?' selected':''}>${esc(r)}</option>`).join('')}</select></div><div style="${half}"><label for="sol">League</label><input id="sol" class="fi" maxlength="80" value="${esc(t?.league||'')}"></div>${t&&'tier' in t?`<div style="${half}"><label for="sotier">Tier</label><select id="sotier" class="fi"><option value="">From league${tierAuto(t.league)?' ('+tierAuto(t.league)+')':''}</option>${['Tier 1','Tier 2','Tier 3'].map(x=>`<option value="${x}"${t.tier===x?' selected':''}>${x}</option>`).join('')}</select></div>`:''}</div>
  <div class="row wrap" style="gap:12px;align-items:flex-start"><div style="flex:2;min-width:200px"><label for="sou">Logo (PNG or SVG, up to 2 MB)</label><div class="row wrap"><span id="sop2">${tile(t||{color:'#e07cc0',name:sco.form.name||'?'},56)}</span><input id="sou" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" data-c="sou" style="min-width:0;max-width:100%"></div>${logoOk(t?.logo_url)?'<label class="row" style="gap:8px;margin-top:8px;color:var(--tx)"><input id="sod" type="checkbox">Remove the current logo</label>':''}</div><div style="${half}"><label for="soc">Color (hex code)</label><input id="soc" class="fi" maxlength="7" value="${esc(t?.color||'#e07cc0')}"></div></div>
  <div><label for="solp">Liquipedia link</label><input id="solp" class="fi" inputmode="url" value="${esc(lpLinkOf(t?.source_ids?.liquipedia||''))}" placeholder="https://liquipedia.net/rainbowsix/Cloud9"><p class="mu" style="font-size:12.5px;margin-top:4px">Used by Pull everything, so this team's name here doesn't have to match Liquipedia. If the team moved to a new org, paste the new link: the old name is kept as an alias and its games stay with this team.</p></div>
  <div><label for="soopl">OPL link</label><input id="soopl" class="fi" inputmode="url" value="${esc(t?.source_ids?.opl||'')}" placeholder="https://www.opleague.pro/team/13697-Oryn"><p class="mu" style="font-size:12.5px;margin-top:4px">Optional. Pull everything also reads this team's events on OPL.</p></div>
@@ -5514,7 +5753,7 @@ async function saveSo(form,qt){
  const btn=form.querySelector('.go'),id=sco.form.id,color=normHex($('#soc').value),f=$('#sou').files[0],row={region:$('#sor').value,league:$('#sol').value.trim()};
  if(!color)return say(qt,'Enter a hex color like #e07cc0');
  if(f&&f.size>2097152)return say(qt,'The logo must be 2 MB or smaller');
- row.color=color;
+ row.color=color;if($('#sotier'))row.tier=$('#sotier').value;
  const lpRaw=$('#solp').value.trim(),lpName=lpTeamOf(lpRaw);
  if(lpRaw&&!lpName)return say(qt,'Paste a Liquipedia Rainbow Six team link, like https://liquipedia.net/rainbowsix/Cloud9');
  const oldIds=id?sco.teams.find(x=>x.id===id)?.source_ids||{}:{};
@@ -5708,7 +5947,7 @@ function journalVodB(){
  const l=pl.vnotes||[];if(!l.length)return '';
  return `<section class="cd" style="gap:8px;margin-bottom:12px"><h2 style="font-size:15px;font-weight:600">Scrim notes from your coaches</h2>${l.map(n=>`<div class="vni" style="border-top:1px solid var(--bd);padding-top:6px">${/^https?:/i.test(n.vod_url||'')?`<a class="vod vts" href="${esc(n.vod_url)}" target="_blank" rel="noopener noreferrer" data-t="${esc(n.map+' vs '+n.opponent+(n.scrim_date?', '+fmtD(n.scrim_date):''))}" data-at="${n.at_seconds}">${vodT(n.at_seconds)}</a>`:`<span class="vts">${vodT(n.at_seconds)}</span>`}<div style="flex:1;min-width:0"><div class="mu" style="font-size:12px">vs ${esc(n.opponent||'Unknown')}${n.scrim_date?' · '+esc(fmtD(n.scrim_date)):''}${n.map?' · '+esc(n.map):''}</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(n.body)}</div></div></div>`).join('')}</section>`;
 }
-function oTabVet(t){const k=scKeys(t),all=sco.v.filter(r=>k.has(norm(r.team))||k.has(norm(r.opponent))).sort((a,b)=>b.veto_date.localeCompare(a.veto_date));if(!all.length)return none2('No vetoes yet. Use Pull everything, or import a CSV into Vetoes.');const l=sco.oppF?all.filter(r=>vetoMaps(r).some(m=>mapCanon(m)===sco.oppF)):all,cols=LIB.v.cols.filter(c=>c[0]!=='check');return `${vetoBanB(k,all,t.name)}${oppMapPick(all.flatMap(vetoMaps))}${l.length?`<section class="cd" style="gap:6px"><p class="mu">${plural(l.length,'veto').replace('vetos','vetoes')} for ${esc(t.name)}</p>${scTbl(cols.map(c=>teamHead(c[1],esc(t.name))),l.map(r=>{const o=k.has(norm(r.team))?r:vetoFirst(r);return cols.map(c=>libCell(o,c[0]))}))}</section>`:none2('No vetoes with this map.')}`}
+function oTabVet(t){const k=scKeys(t),all=sco.v.filter(r=>k.has(norm(r.team))||k.has(norm(r.opponent))).sort((a,b)=>b.veto_date.localeCompare(a.veto_date));if(!all.length)return vetoSim(t)+none2('No vetoes yet. Use Pull everything, or import a CSV into Vetoes.');const l=sco.oppF?all.filter(r=>vetoMaps(r).some(m=>mapCanon(m)===sco.oppF)):all,cols=LIB.v.cols.filter(c=>c[0]!=='check');return `${vetoSim(t)}${vetoBanB(k,all,t.name)}${oppMapPick(all.flatMap(vetoMaps))}${l.length?`<section class="cd" style="gap:6px"><p class="mu">${plural(l.length,'veto').replace('vetos','vetoes')} for ${esc(t.name)}</p>${scTbl(cols.map(c=>teamHead(c[1],esc(t.name))),l.map(r=>{const o=k.has(norm(r.team))?r:vetoFirst(r);return cols.map(c=>libCell(o,c[0]))}))}</section>`:none2('No vetoes with this map.')}`}
 function oTabOps(t,rows){
  const k=scKeys(t),scr=anPlayed().filter(s=>k.has(norm(s.opponent))&&inDR(s.scrim_date)).flatMap(anRows);
  const blank=name=>({name,g:0,ba:[],bd:[],ga:0,gd:0,pa:[],pd:[],ra:0,rd:0}),tot=blank(''),by=new Map(),at=m=>{const n=mapCanon(m);if(!n)return null;if(!by.has(n))by.set(n,blank(n));return by.get(n)};
@@ -5725,7 +5964,7 @@ function oTabOps(t,rows){
  const mini=(title,l,den)=>{const top=topCount(l).slice(0,10);return `<div style="min-width:0"><span class="lb" style="margin-bottom:2px">${title}</span>${top.length?top.map(x=>`<div class="orow"><span class="opr">${opIcon(x.name)}<span title="${esc(x.name)}">${esc(x.name)}</span></span><span class="nr">${x.n}</span><span class="mu nr">${pc(x.n,den)}</span></div>`).join(''):'<p class="mu" style="font-size:12.5px">None recorded.</p>'}</div>`};
  const maps=[...by.values()].filter(e=>e.ba.length||e.bd.length||e.pa.length||e.pd.length).sort((a,b)=>b.g-a.g||(b.ra+b.rd)-(a.ra+a.rd)||a.name.localeCompare(b.name)),l=sco.oppF?maps.filter(e=>e.name===sco.oppF):maps;
  return `<div class="ov" style="gap:8px;margin-bottom:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))">${big('Banned Attackers',tot.ba,tot.ga,'game')}${big('Banned Defenders',tot.bd,tot.gd,'game')}${big('Played Attackers',tot.pa,tot.ra,'attack round')}${big('Played Defenders',tot.pd,tot.rd,'defense round')}</div>
- ${maps.length?`<h2 class="oph" style="margin:16px 0 8px">Per map</h2>${oppMapPick(maps.map(e=>e.name))}<div class="omg">${l.map(e=>`<section class="cd omap"><figure style="margin:0">${mapPhoto(e.name,'w')}<figcaption>${esc(e.name)}</figcaption></figure><div class="o2">${mini('Banned Attackers',e.ba,e.ga)}${mini('Banned Defenders',e.bd,e.gd)}</div><div class="o2">${mini('Played Attackers',e.pa,e.ra)}${mini('Played Defenders',e.pd,e.rd)}</div></section>`).join('')}</div>`:''}`;
+ ${maps.length?`${opTrendB(t)}<h2 class="oph" style="margin:16px 0 8px">Per map</h2>${oppMapPick(maps.map(e=>e.name))}<div class="omg">${l.map(e=>`<section class="cd omap"><figure style="margin:0">${mapPhoto(e.name,'w')}<figcaption>${esc(e.name)}</figcaption></figure><div class="o2">${mini('Banned Attackers',e.ba,e.ga)}${mini('Banned Defenders',e.bd,e.gd)}</div><div class="o2">${mini('Played Attackers',e.pa,e.ra)}${mini('Played Defenders',e.pd,e.rd)}</div></section>`).join('')}</div>`:''}`;
 }
 // MERGING TEAMS: the preview finds the duplicates, the database does the merge in one go
 function mergePlan(a,c){
@@ -8155,7 +8394,7 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},prepside:d=>{pre
  scoutback:()=>{an.opp=null;render()},
  aover:()=>openAnalyst('over'),astats:()=>openStats(),ateam:()=>openAnalyst('stats'),aimport:()=>openAnalyst('import'),aparse:()=>openAnalyst('parse'),aevents:async()=>{await openAnalyst('events');evLoad()},evfind:(d,b)=>evFind(b),evsave:(d,b)=>evSave(b),evcancel:()=>{an.ev.found=null;render()},evman:d=>evManOpen(d.id||''),evmt:d=>evManToggle(d.n),evmadd:()=>{const m=an.ev.man;evManKeep();m.add='pick';m.q='';render();$('#evmq')?.focus()},evmaddx:()=>{const m=an.ev.man;evManKeep();m.add='';m.err='';render()},evmnew:()=>{const m=an.ev.man;evManKeep();m.add='new';render();$('#evtn')?.focus()},evtsave:(d,b)=>evNewSave(b),evmsave:(d,b)=>evManSave(b),evmcancel:()=>{an.ev.man=null;render()},evdel:d=>evDel(d.id),evre:(d,b)=>evRefresh(d.id,b),scevent:d=>{sco.event=d.id||'';render()},
  pnopen:d=>A.asopen({id:d.id}),pnsave:(d,b)=>scrPnSave(b),pncancel:()=>{const s=curScrim();scr.pnf={sid:s?.id,roster:'',map:'',text:'',edit:null};render()},pnedit:d=>{const x=(scr.pn||[]).find(y=>y.id===d.id);if(!x)return;scr.pnf={sid:x.scrim_id,roster:x.roster_id||'',map:x.map||'',text:x.notes,edit:x.id};render();setTimeout(()=>$('#pnt')?.focus(),30)},pndel:async d=>{if(!confirm('Delete this note?'))return;const q=await sb.from('scrim_player_notes').delete().eq('id',d.id);if(q.error)return toast(sErr(q.error));scr.pn=(scr.pn||[]).filter(x=>x.id!==d.id);render()},asopen:async d=>{await A.scrims();await A.sopen(d)},
- amode:d=>{an.mode=d.m;render()},
+ amode:d=>{an.mode=d.m;render()},antab:d=>{an.tab=d.k;an.rp2=0;render()},rdclr:()=>{an.rf={};an.from=an.to='';an.rp2=0;render()},rdpull:(d,b)=>rdPull(b),rdpl:d=>{const f=an.rf||(an.rf={});f.pl=f.pl===d.n?'':d.n;render()},rdps:d=>{const o=an.ps||{k:'R',d:-1};an.ps=o.k===d.k?{k:d.k,d:-o.d}:{k:d.k,d:d.k==='name'?1:-1};render()},rdpg:d=>{an.rp2=Math.max(0,+d.k);render()},vsfmt:d=>{sco.vs.fmt=d.k;sco.vs.set={};render()},vsfirst:d=>{sco.vs.first=d.k;sco.vs.set={};render()},vsreset:()=>{sco.vs.set={};render()},
  aclear:()=>{Object.assign(an,{from:'',to:'',map:''});render()},
  recpick:d=>$('#'+d.t).click(),
  recclear:()=>{const p=rx.rp;rx.rp=null;p?.abort?.();p?.w?.terminate();if(rx.zipJob){rx.zipStop=true;actEnd(rx.zipJob,'warn','Stopped');}Object.assign(rx,{joinN:0,replOk:null,bad:null,asGood:null,fixedN:0,trim:null,fillN:0,sfix:null,sfixTried:null,scoreN:0,zipJob:null,zipTotal:0,zipDone:0,zipSkip:0,recs:[],skipped:0,skipNames:[],zipNested:0,driveSkip:0,preSaved:0,rc:{},rex:{},rpick:{},rerr:'',rlib:null,rsum:null});recPaint()},
@@ -8511,6 +8750,8 @@ if(c==='sodr'){const r=sco.dr={...(sco.dr||{}),[e.target.dataset.k]:e.target.val
  if(c==='xlib'){e.target.checked?sco.x.libs.add(e.target.dataset.k):sco.x.libs.delete(e.target.dataset.k)}
  if(c==='sccsv'&&e.target.files[0]){const f=e.target.files[0],k=sco.kind;if(f.size>5242880){sco.imp={error:'This file is larger than 5 MB. Split it into smaller files.'};render();return}f.text().then(t=>{sco.imp={...csvPreview(k,t),file:f.name};render()},()=>{sco.imp={error:'This file could not be read.'};render()})}
  if(c==='stf'){stra[e.target.dataset.k]=e.target.value;const l=$('#stl');if(l)l.innerHTML=stratCards()}
+ if(c==='rdf'&&an){(an.rf||(an.rf={}))[e.target.dataset.k]=e.target.value;an.rp2=0;const id=e.target.id;render();document.getElementById(id)?.focus()}
+ if(c==='vsset'&&sco?.vs){const i=+e.target.dataset.k;sco.vs.set[i]=e.target.value;for(const k of Object.keys(sco.vs.set))if(+k>i)delete sco.vs.set[k];const id=e.target.id;render();document.getElementById(id)?.focus()}
  if(c==='afilter'){an[e.target.dataset.k]=e.target.value;const id=e.target.id;render();document.getElementById(id)?.focus()}
  if(c==='mgsel'){sco.mg[e.target.dataset.k]=e.target.value;sco.mg.keep={};sco.mg.near=new Set();mgDraw()}
  if(c==='mgkeep'){sco.mg.keep[+e.target.dataset.i]=e.target.value}
