@@ -102,6 +102,7 @@ label,.lb{display:block;margin:0 0 6px;font-size:13px;color:#a59dad}
 .c:hover{border-color:var(--pk);background:linear-gradient(135deg,rgba(var(--pk-rgb),.14),var(--cd) 70%);box-shadow:0 0 30px rgba(var(--pk-rgb),.18)}
 .ic{width:32px;height:32px;border-radius:10px;border:1px solid var(--bd2);display:flex;align-items:center;justify-content:center;color:var(--pk);flex:none}
 .c b{display:block;font-weight:600;font-size:14px}.c small{display:block;margin-top:1px;font-size:12px;color:var(--mu)}.tmenu{position:relative}.tmenu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px}.tmenu>summary::-webkit-details-marker{display:none}.tmenu>summary::after{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);opacity:.7}.tmenu[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}.tmenu-b{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:4px;min-width:230px;padding:6px;border-radius:14px;background:#15111b;border:1px solid rgba(var(--pk-rgb),.35);box-shadow:0 12px 32px rgba(0,0,0,.55)}.tmenu-b>button{justify-content:flex-start!important;text-align:left;width:100%;border-color:transparent!important;background:transparent!important}.tmenu-b>button:hover{background:rgba(var(--pk-rgb),.12)}
+.scg{grid-auto-rows:1fr;gap:10px}main .scc{align-items:center;min-height:78px}.scc>span:last-child{min-width:0;flex:1}main .scc b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.scc small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .c small.nolp{display:inline-block;margin-top:5px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;color:#ff9a9a;background:rgba(229,72,77,.16);border:1px solid rgba(229,72,77,.45)}
 .soon{margin-left:auto;flex:none;font-size:11px;font-weight:600;color:var(--pk-lt);border:1px solid var(--pk);border-radius:999px;padding:2px 8px;background:rgba(var(--pk-rgb),.14);text-shadow:0 0 8px rgba(var(--pk-rgb),.9);box-shadow:0 0 12px rgba(var(--pk-rgb),.6)}
 
@@ -582,7 +583,7 @@ function evenUp(){
  const top=[...m.querySelectorAll('.cd')].filter(x=>!x.parentElement.closest('.cd'));
  m.classList.toggle('mform',top.length>0&&top.every(x=>/max-width: ?(720|820)px/.test(x.getAttribute('style')||'')));
  m.querySelectorAll(EVEN_FILL+','+EVEN_MID).forEach(g=>{
-  if(g.id==='prepdl')return;
+  if(g.id==='prepdl'||g.hasAttribute('data-noeven'))return;
   if(g._tpl===undefined)g._tpl=g.style.gridTemplateColumns;
   if(g._tpl&&!g._tpl.includes('auto-f'))return;
   const w=g.clientWidth;if(!w)return;
@@ -5829,12 +5830,58 @@ function scoutV(){
  if(sco.page==='gaps'){if(!sco.loaded)return wait;return gapB()}
  if(sco.page==='match'){if(!sco.loaded)return wait;const r=sco.m.find(x=>x.id===sco.matchId);return r?matchB(r):'<div class="cd"><p>This game no longer exists.</p></div>'}
  if(sco.page==='opp'){if(!sco.loaded)return head('Scouting',esc(cur.name))+wait;const t=(sco.teams||[]).find(x=>x.id===sco.oppId);return t?oppB2(t):head('Scouting',esc(cur.name))+'<div class="cd"><p>This opponent is no longer tracked.</p></div>'}
- const btns=sco.loaded&&!sco.err?`<button class="no" data-a="lpopen">Pull from Liquipedia</button><details class="tmenu"><summary class="no">More tools</summary><div class="tmenu-b" role="menu"><button class="no" data-a="lpcheck">Check matches</button><button class="no" data-a="ccopen" data-t="">Cross-check</button>${gapBtn('')}<button class="no" data-a="mgopen">Merge teams</button><button class="no" data-a="xopen">Copy to Sheets…</button></div></details><button class="go" data-a="soadd">Add opponent</button>`:'';
+ const btns=sco.loaded&&!sco.err?`<button class="no" data-a="lpopen">Pull from Liquipedia</button><details class="tmenu"><summary class="no">More tools</summary><div class="tmenu-b" role="menu"><button class="no" data-a="lplogos">Logos and colours from Liquipedia</button><button class="no" data-a="lpcheck">Check matches</button><button class="no" data-a="ccopen" data-t="">Cross-check</button>${gapBtn('')}<button class="no" data-a="mgopen">Merge teams</button><button class="no" data-a="xopen">Copy to Sheets…</button></div></details><button class="go" data-a="soadd">Add opponent</button>`:'';
  return head('Scouting',`Opponents ${esc(cur.name)} is tracking. Each team has its own separate copy.`,btns)+libTabs()+(!sco.loaded?wait:sco.err?`<div class="cd"><p>${esc(sco.err)}</p></div>`:(sco.lp?lpB():'')+(sco.form?soForm():homeB()));
 }
 const libTabs=()=>`<div class="row wrap" style="gap:8px;margin-bottom:16px" role="group" aria-label="Scouting pages">${[['sct','Opponents',sco.page==='home'],['slm','Match Library',sco.page==='lib'&&sco.kind==='m'],['slr','Round Library',sco.page==='lib'&&sco.kind==='r'],['slv','Vetoes',sco.page==='lib'&&sco.kind==='v']].map(x=>`<button class="ch" data-a="${x[0]}" aria-pressed="${x[2]}">${x[1]}</button>`).join('')}</div>`;
 const scOwn=t=>[t.name,...(t.aliases||[])].some(isOwnName)||t.site_team_id===cur.id,scShown=()=>sco.teams.filter(t=>!scOwn(t));
 // does the team have its Liquipedia page linked
+// LOGOS FROM LIQUIPEDIA: a team with a Liquipedia link and no logo gets its logo (a logo added by hand is never replaced),
+// and a team still on the default colour gets the main colour of its logo.
+async function logoColor(blob){
+ try{const bm=await createImageBitmap(blob),c=document.createElement('canvas'),S=64;c.width=c.height=S;const x=c.getContext('2d'),k=Math.min(S/bm.width,S/bm.height);x.drawImage(bm,(S-bm.width*k)/2,(S-bm.height*k)/2,bm.width*k,bm.height*k);
+  const d=x.getImageData(0,0,S,S).data,bins=new Map();let n=0,light=0;
+  for(let i=0;i<d.length;i+=4){if(d[i+3]<200)continue;n++;const r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,sat=mx===mn?0:(mx-mn)/(1-Math.abs(2*l-1));
+   if(sat<.25||l<.12||l>.92){if(l>.6)light++;continue}
+   let h=mx===r?((g-b)/(mx-mn))%6:mx===g?(b-r)/(mx-mn)+2:(r-g)/(mx-mn)+4;h=Math.round(((h*60+360)%360)/15)%24;
+   const e=bins.get(h)||{w:0,r:0,g:0,b:0};e.w+=sat;e.r+=d[i]*sat;e.g+=d[i+1]*sat;e.b+=d[i+2]*sat;bins.set(h,e)}
+  const top=[...bins.values()].sort((a,b)=>b.w-a.w)[0];
+  // a black and white logo: light grey
+  if(!top||top.w<n*.04)return n&&light>n*.3?'#d4d4d8':null;
+  let r=top.r/top.w,g=top.g/top.w,b=top.b/top.w;
+  // a dark colour is brightened (same hue, as colourful) so it shows on the dark pages
+  {const mx=Math.max(r,g,b)/255,mn=Math.min(r,g,b)/255,l=(mx+mn)/2;if(l<.45){const d=mx-mn,sat=d?d/(1-Math.abs(2*l-1)):0,hh=d?(mx===r/255?((g-b)/255/d)%6:mx===g/255?(b-r)/255/d+2:(r-g)/255/d+4)*60:0,L=.52,C=(1-Math.abs(2*L-1))*Math.min(1,sat),X=C*(1-Math.abs((((hh+360)%360)/60)%2-1)),m=L-C/2,H=((hh+360)%360)/60,[a,bb,cc]=H<1?[C,X,0]:H<2?[X,C,0]:H<3?[0,C,X]:H<4?[0,X,C]:H<5?[X,0,C]:[C,0,X];r=(a+m)*255;g=(bb+m)*255;b=(cc+m)*255}}
+  return '#'+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+ }catch{return null}
+}
+const logoDefault=t=>{const h=normHex(t?.color);return !h||h==='#e07cc0'};
+async function lpLogos(b){
+ if(lpLogos.on)return toast('Already pulling logos: see Activity.');
+ const s=sco,need=scShown().filter(t=>scHasLp(t)&&!logoOk(t.logo_url)),tint=scShown().filter(t=>logoOk(t.logo_url)&&logoDefault(t));
+ if(!need.length&&!tint.length)return toast(scShown().some(scHasLp)?'Every team with a Liquipedia link already has a logo and a colour.':'No team has a Liquipedia link yet.');
+ lpLogos.on=true;if(b)b.disabled=true;let stop=false,done=0,miss=0,col=0,err='';const n=need.length+tint.length,job=actStart('Logos from Liquipedia',()=>{stop=true}),tick=()=>actSet(job,{detail:(done+miss+col)+' of '+n,pct:Math.round((done+miss+col)/n*100)});
+ const lpName=t=>String(t.source_ids.liquipedia).replace(/_/g,' ').trim();
+ try{
+  for(let i=0;i<need.length&&!stop&&!err;i+=20){
+   const part=need.slice(i,i+20);let r;
+   try{r=await sb.functions.invoke('liquipedia-logos',{body:{pages:part.map(lpName)}})}catch(e){err='The logo service could not be reached. Deploy liquipedia-logos in Supabase, then try again.';break}
+   if(r.error||r.data?.error){const m=String(r.data?.error||r.error?.message||r.error);err=/404|not found|failed to send/i.test(m)?'The logo service is not set up yet. Deploy liquipedia-logos in Supabase, then try again.':m;break}
+   const got=new Map((r.data?.logos||[]).map(x=>[norm(x.page),x]));
+   for(const t of part){if(stop)break;const x=got.get(norm(lpName(t)));if(!x){miss++;tick();continue}
+    const type=x.type||'image/png',blob=new Blob([Uint8Array.from(atob(x.data),c=>c.charCodeAt(0))],{type}),ext=/svg/.test(type)?'svg':/jpe?g/.test(type)?'jpg':/webp/.test(type)?'webp':'png',path='lp/'+crypto.randomUUID()+'.'+ext;
+    const up=await sb.storage.from('logos').upload(path,blob,{contentType:type});if(up.error){err=/row-level security/i.test(up.error.message)?'Only coaches and assistant coaches can save logos.':up.error.message;break}
+    const row={logo_url:sb.storage.from('logos').getPublicUrl(path).data.publicUrl};if(logoDefault(t)){const c=await logoColor(blob);if(c)row.color=c}
+    // saved only while the team still has no logo (an old Liquipedia link that cannot show counts as none), so one added by hand in the meantime is kept
+    const q0=sb.from('scout_teams').update(row).eq('id',t.id),w=await (t.logo_url?q0.eq('logo_url',t.logo_url):q0.or('logo_url.is.null,logo_url.eq.""')).select('id');if(w.error){err=w.error.message;break}
+    if(w.data?.length){Object.assign(t,row);done++}else miss++;tick()}
+  }
+  // teams that already had a logo but no colour of their own
+  for(const t of tint){if(stop||err)break;let c=null;try{const q=await fetch(t.logo_url);if(q.ok)c=await logoColor(await q.blob())}catch{}
+   if(c&&logoDefault(t)){const w=await sb.from('scout_teams').update({color:c}).eq('id',t.id);if(!w.error){t.color=c;col++}else miss++}else miss++;tick()}
+ }finally{lpLogos.on=false;if(b&&b.isConnected)b.disabled=false}
+ actEnd(job,err||stop?'warn':'ok',err||`${stop?'Stopped. ':''}${plural(done,'logo')} saved${col?' · '+plural(col,'team colour')+' set from their logos':''}${miss?' · '+miss+' not found (add those by hand in the team\'s Settings)':''}`);
+ if(sco===s&&view==='sc')render();
+}
 const scHasLp=t=>!!String(t?.source_ids?.liquipedia||'').trim();
 function homeB(){
  const leagues=[...new Set(scShown().map(t=>t.league).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
@@ -5853,7 +5900,7 @@ function homeCards(){
  if(!rows.length)return '<div class="cd"><p class="mu">No opponents match.</p></div>';
  const regs=[...REG,OTHER_REGION].filter(r=>rows.some(t=>(t.region||OTHER_REGION)===r));
  rows.forEach(t=>{if(!regs.includes(t.region))regs.includes(t.region||OTHER_REGION)||regs.push(t.region)});
- return regs.map(r=>{const l=rows.filter(t=>(t.region||OTHER_REGION)===r);return `<h2 class="hh" style="margin-top:16px">${esc(r)} (${l.length})</h2><div class="g" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))">${l.map(t=>`<button class="c" data-a="sopp" data-id="${t.id}"${teamGlow(t)}>${tile(t,44)}<span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(t.name)}</b><small style="overflow-wrap:anywhere">${esc(t.league||'No league')} · ${plural(scCount(t),'game')}</small>${scHasLp(t)?'':'<small class="nolp">No Liquipedia page</small>'}</span></button>`).join('')}</div>`}).join('');
+ return regs.map(r=>{const l=rows.filter(t=>(t.region||OTHER_REGION)===r);return `<h2 class="hh" style="margin-top:16px">${esc(r)} (${l.length})</h2><div class="g scg" data-noeven style="grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))">${l.map(t=>`<button class="c scc" data-a="sopp" data-id="${t.id}" title="${esc(t.name)}"${teamGlow(t)}>${tile(t,44)}<span><b>${esc(t.name)}</b><small>${esc(t.league||'No league')} · ${plural(scCount(t),'game')}</small>${scHasLp(t)?'':'<small class="nolp">No Liquipedia page</small>'}</span></button>`).join('')}</div>`}).join('');
 }
 // the page title inside a team's Liquipedia link; '' when it is not one
 const lpKeepOld=(aliases,oldLp,newLp,name,taken)=>{const o=String(oldLp||'').replace(/_/g,' ').trim();if(!o||norm(o)===norm(String(newLp||'').replace(/_/g,' '))||norm(o)===norm(name||'')||aliases.some(a=>norm(a)===norm(o))||taken?.(o))return aliases;return[...aliases,o]};
@@ -8467,7 +8514,7 @@ const A={
  sodel:()=>{const t=sco.teams.find(x=>x.id===sco.form.id);askDel('Stop tracking this opponent?',t.name+' is removed from your opponents. Imported matches, rounds and vetoes stay in your libraries.','sodelyes',t.id)},
  sodelyes:async(d,b)=>{b.disabled=true;const r=await sb.from('scout_teams').delete().eq('id',d.id).select();$('#dlg').close();if(r.error||!r.data.length)return toast(r.error?scErr(r.error):'You do not have permission to make that change.');sdirty=false;sco.teams=sco.teams.filter(t=>t.id!==d.id);sco.form=null;sco.page='home';render();toast('Opponent removed')},
  scnote:(d,b)=>scnSave(b),
- scleague:d=>{sco.league=d.l;render()},scnolp:()=>{sco.noLp=!sco.noLp;render()},
+ scleague:d=>{sco.league=d.l;render()},scnolp:()=>{sco.noLp=!sco.noLp;render()},lplogos:(d,b)=>lpLogos(b),
  scfclear:()=>{sco.f[sco.kind]={};render()},
  scpick:()=>$('#sccsv').click(),
  scimpx:()=>{sco.imp=null;render()},
