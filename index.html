@@ -2962,9 +2962,13 @@ function prepV(){
  const range=drBar(rows.length,every.length,{r:prep.dr,a:'prepdr',word:'attack round',p:'prepdr'});
  if(prep.map&&!every.some(x=>x.map===prep.map))prep.map='';
  if(!prep.map){prep.dpRp=null;return head+crumb+range+dpMapsV(rows)}
- const here=rows.filter(x=>x.map===prep.map);
- const mapHead=`<div class="row" style="gap:12px;margin-bottom:10px">${mapPhoto(prep.map,'t')}<h2 style="font-size:19px;font-weight:600;min-width:0;overflow-wrap:anywhere">${esc(prep.map)} · Attack</h2></div>`;
- const out=head+crumb+range+mapHead+dpBody(here);
+ // by site too: All sites, or one site the team attacked on this map
+ const onMap=rows.filter(x=>x.map===prep.map),sites=prepCount(onMap.map(x=>[x.site||'Site not known']));
+ if(prep.site&&!sites.some(s=>s.name===prep.site))prep.site='';
+ const here=onMap.filter(x=>!prep.site||(x.site||'Site not known')===prep.site);
+ const siteBtns=`<div class="row wrap" style="gap:6px;margin-bottom:12px" role="group" aria-label="Site"><button class="ch" style="height:32px" data-a="assite" data-k="" aria-pressed="${!prep.site}">All sites (${onMap.length})</button>${sites.map(s=>`<button class="ch" style="height:32px" data-a="assite" data-k="${esc(s.name)}" aria-pressed="${prep.site===s.name}">${esc(s.name)} (${s.n})</button>`).join('')}</div>`;
+ const mapHead=`<div class="row" style="gap:12px;margin-bottom:10px">${mapPhoto(prep.map,'t')}<h2 style="font-size:19px;font-weight:600;min-width:0;overflow-wrap:anywhere">${esc(prep.map)} · Attack${prep.site?' · '+esc(prep.site):''}</h2></div>`;
+ const out=head+crumb+range+mapHead+siteBtns+dpBody(here);
  // the 2D replay under the drone that was clicked, at the moment that drone got to its spot
  if(dr&&prep.dpRp){const sp=prep.dpRp,x=here.find(o=>o.r.id==sp.id);if(!x)prep.dpRp=null;else{const st=asRp(x);
   if(st.st==='ok'){const k='dp|'+x.r.id,nw=rpv?.key!==k;rpOpen(k,st.R,`Round ${x.r.round_number} · ${x.who} vs ${x.foe||'—'}${x.date?' · '+fmtD(x.date):''}`);if(nw||sp.seek){rpv.cards=false;rpv.drones='all';rpv.t=Math.max(0,sp.t);sp.seek=false}}
