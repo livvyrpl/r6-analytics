@@ -2153,7 +2153,7 @@ function driveRenewLater(){
  clearTimeout(gdrv.renewT);
  gdrv.renewT=setTimeout(()=>{if(rx&&document.querySelector('#recl'))driveRenew()},Math.max(60000,gdrv.exp-Date.now()-4*60000));
 }
-async function drivePick(b,ref){
+async function drivePick(b){
  if(!rxOpen())return toast('Replays are still being read for '+(rxT()?.name||'another team')+'. Wait until that finishes.');
  if(!driveOn())return toast('Google Drive is not set up yet. The site owner can set it up in Admin, Website Settings.');
  b.disabled=true;
@@ -2163,7 +2163,7 @@ async function drivePick(b,ref){
   await new Promise(ok=>gapi.load('picker',ok));
   const P=google.picker,view=new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(true).setMode(P.DocsViewMode.LIST);
   new P.PickerBuilder().addView(view).addView(new P.DocsView(P.ViewId.DOCS).setEnableDrives(true).setIncludeFolders(true).setSelectFolderEnabled(true)).enableFeature(P.Feature.MULTISELECT_ENABLED).enableFeature(P.Feature.SUPPORT_DRIVES).setOAuthToken(gdrv.tok).setDeveloperKey(siteSet.google_api_key).setAppId(siteSet.google_project_number).setTitle('Choose folders, zips or .rec files')
-   .setCallback(d=>{if(d.action!==P.Action.PICKED)return;drivePicked(d.docs||[],ref)}).build().setVisible(true);
+   .setCallback(d=>{if(d.action!==P.Action.PICKED)return;drivePicked(d.docs||[])}).build().setVisible(true);
  }catch(e){toast(e.message||String(e))}finally{b.disabled=false}
 }
 // a picked folder is looked through, subfolders too; the folder names become the path so matches group as usual
@@ -2189,7 +2189,7 @@ async function driveListAll(roots,job,stop){
  say(true);out.folders=folders;out.items=items;
  return out;
 }
-async function drivePicked(picked,ref){
+async function drivePicked(picked){
  const folders=picked.filter(d=>d.mimeType===DRIVE_FOLDER);let docs=picked.filter(d=>d.mimeType!==DRIVE_FOLDER);
  if(folders.length){const stop={v:false},job=actStart('Looking through '+(folders.length===1?folders[0].name:plural(folders.length,'folder')),()=>{stop.v=true});
   try{const found=await driveListAll(folders.map(f=>({id:f.id,name:f.name})),job,stop);
@@ -2202,7 +2202,7 @@ async function drivePicked(picked,ref){
   const src={name:d.name,size,key:d.id,read:(a,b)=>driveRead(d.id,a,b)};
   if(/\.zip$/i.test(d.name))list.push({name:d.name,src});else list.push({name:d.name,path:d.path||d.name,size,driveKey:d.id,load:()=>driveRead(d.id,0,size).then(x=>new Blob([x]))})}
  if(!list.length){recPaint();return toast(rx.driveSkip?'Everything there was already imported from Google Drive on this computer.':folders.length?'No .rec or .zip files were found in that folder.':'Choose folders, .zip or .rec files')}
- const zips=list.filter(x=>x.src);if(list.length>zips.length)addRecs(list.filter(x=>!x.src),ref);if(zips.length)addZips(zips.map(x=>x.src),ref);
+ const zips=list.filter(x=>x.src);if(list.length>zips.length)addRecs(list.filter(x=>!x.src));if(zips.length)addZips(zips.map(x=>x.src));
 }
 // Google sign-ins last about an hour. A long run pauses and asks to reconnect, then carries on where it was.
 function driveWaitAuth(job){
@@ -2252,51 +2252,122 @@ const replayBox=()=>!rxOpen()?`<section class="cd" style="gap:8px"><h2 style="fo
  <div id="dz" class="dz"><p style="font-weight:600">Drop .rec files, folders or .zip files here</p><p class="mu">A folder holding many match folders works too, and so does a zipped folder of any size.</p><div class="row wrap" style="justify-content:center;gap:8px"><button class="no" data-a="recpick" data-t="recf">Choose files or zips</button><button class="no" data-a="recpick" data-t="recd">Choose folder</button>${driveOn()?'<button class="no" data-a="drvpick">Google Drive</button>':owner()?'<button class="no" data-a="go" data-v="siteset">Set up Google Drive</button>':''}</div></div>
  <input id="recf" type="file" multiple accept=".rec,.zip" data-c="recs" hidden aria-label="Choose replay files"><input id="recd" type="file" webkitdirectory multiple data-c="recs" hidden aria-label="Choose a folder of replays">
  <div id="recl" style="display:flex;flex-direction:column;gap:10px">${recList()}</div></section>`;
-// REFRESH 2D REPLAYS (owner): the replay files are read again, and only the 2D replay of games already on the site is stored
-// anew, in every team's library that has the game. Games, rounds, stats and scores are not touched, and games that are not on
-// the site are not added. Rounds already stored by the newest reader are left alone, so it can be stopped and done again.
+// REFRESH FROM REPLAYS (owner): the replay files are read again and everything made from them is written again for games already
+// on the site, in every team's library: rounds, operators, sites, results, player numbers, scores and the 2D replay. Games that
+// are not on the site are not added. What people typed themselves (notes, strats, bans, league, names) is kept, and so is a saved value
+// where the replay has none (an unknown operator, no site). Games finished with this reader are remembered on this computer.
 let rpRefR=null;
-const rpRefBox=()=>owner()?`<section class="cd" style="gap:8px;margin-top:16px"><h2 style="font-size:15px;font-weight:600">Refresh 2D replays</h2><p class="mu">Reads replays again for games already on the site, in every team's library, and stores their newest 2D replay. Nothing is added and no stats change. Choose the folder with all your replays; rounds that are up to date are skipped, so you can stop and carry on later. Keep this tab open while it runs.</p><div class="row wrap" style="gap:8px">${driveOn()?'<button class="go" data-a="refdrv">Choose from Google Drive</button>':''}<button class="no" data-a="recpick" data-t="refd">Choose folder</button><button class="no" data-a="recpick" data-t="reff">Choose zips</button></div><input id="refd" type="file" webkitdirectory multiple data-c="refs" hidden aria-label="Choose a folder of replays to refresh"><input id="reff" type="file" multiple accept=".rec,.zip" data-c="refs" hidden aria-label="Choose replay zips to refresh"></section>`:'';
-async function rpRefAdd(files){
- if(!owner())return;if(!files.length)return toast('No .rec files were found there.');
+const rpRefBox=()=>owner()?`<section class="cd" style="gap:8px;margin-top:16px"><h2 style="font-size:15px;font-weight:600">Refresh from replays</h2><p class="mu">Reads replays again for games already on the site, in every team's library, and updates everything made from them: rounds, operators, sites, results, player stats, scores and 2D replays. Operators, sites and results come from the replay again, so hand fixes to those are replaced. Notes, strats and names stay. No games are added. The button uses the Replay file saved on each game, by itself. Finished games are skipped next time, so you can stop and carry on later. Keep this tab open while it runs.</p><div class="row wrap" style="gap:8px"><button class="go" data-a="refrun">Run every replay saved on games</button></div><details><summary class="mu" style="cursor:pointer;font-size:12.5px">Games without a Replay file: use files on this computer</summary><div class="row wrap" style="gap:8px;margin-top:6px"><button class="no" data-a="recpick" data-t="refd">Choose folder</button><button class="no" data-a="recpick" data-t="reff">Choose zips</button></div></details><input id="refd" type="file" webkitdirectory multiple data-c="refs" hidden aria-label="Choose a folder of replays to refresh"><input id="reff" type="file" multiple accept=".rec,.zip" data-c="refs" hidden aria-label="Choose replay zips to refresh"></section>`:'';
+// one saved game, written again from its replay rounds (S: recSummarize)
+async function rpRefGame(m,S){
+ const tid=m.owner_team_id,mid=matchId(m),real=S.rounds.filter(r=>!r.inferred),chk=q=>{if(q.error)throw q.error;return q.data||[]};
+ const [ex,st]=[chk(await sb.from('scout_rounds').select('*').eq('owner_team_id',tid).eq('match_id',mid).limit(1000)),chk(await sb.from('player_round_stats').select('*').eq('owner_team_id',tid).eq('scout_match_id',m.id).limit(1000))];
+ // which side of the replay is the game's first team: what is saved for its players decides, then the saved side
+ let v=[0,0];{const by=new Map();real.forEach(r=>r.players.forEach(p=>by.set(r.roundNumber+'|'+norm(p.username),p.teamIndex)));st.forEach(x=>{const i=by.get(x.round_number+'|'+norm(x.player_username));if(i!==0&&i!==1)return;if(sameName(x.team_name,m.team))v[i]++;else if(sameName(x.team_name,m.opponent))v[i^1]++})}
+ const t1=v[0]!==v[1]?(v[0]>v[1]?0:1):m.replay_t1_index??0,t2=t1^1,rid=st[0]?.match_id||m.replay_match_id;
+ const good=o=>o&&!/unknown/i.test(o),opsOf=(r,i)=>r.players.filter(p=>p.teamIndex===i).map(p=>repOp(p.operator)),okOps=l=>l.length===5&&l.every(good)&&!opDup(l).length;
+ const ins=[],ups=[];
+ for(const r of S.rounds){const was=ex.filter(x=>x.round_number===r.roundNumber);
+  const row=(i,old)=>{const o={side:r.teams[i]?.role||old?.side||'',result:r.winningTeam===0||r.winningTeam===1?(r.winningTeam===i?'W':'L'):old?.result||''};if(r.site||!old)o.site=r.site||'';
+   const a=opsOf(r,i),b=opsOf(r,i^1);if(!old||okOps(a))[0,1,2,3,4].forEach(k=>o['operator_'+(k+1)]=a[k]||'');if(!old||okOps(b))o.opponent_operators=b.join(' ');return o};
+  if(!was.length)ins.push({owner_team_id:tid,match_id:mid,round_date:m.match_date,map:m.map,round_number:r.roundNumber,team:m.team,opponent:m.opponent,...(m.league?{league:m.league}:{}),...row(t1,null)});
+  else if(!r.inferred)for(const x of was){const i=sameName(x.team,m.opponent)&&!sameName(x.team,m.team)?t2:t1,up=row(i,x);if(Object.entries(up).some(([k,z])=>(x[k]??'')!==z))ups.push([x.id,up])}}
+ if(ins.length)chk(await sb.from('scout_rounds').upsert(ins,{onConflict:'owner_team_id,round_number,dedupe_key',ignoreDuplicates:true}));
+ for(let i=0;i<ups.length;i+=8)(await Promise.all(ups.slice(i,i+8).map(([id,up])=>sb.from('scout_rounds').update(up).eq('id',id)))).forEach(chk);
+ const sideS=x=>x==='Attack'?'attack':x==='Defense'?'defense':'',our=m.our_team_index,rows=[];
+ for(const r of real){const o=rsOpen(r);for(const p of r.players){if(!p.username)continue;const old=st.find(x=>x.round_number===r.roundNumber&&norm(x.player_username)===norm(p.username)),op=repOp(p.operator),ok=good(op)||!old;
+  rows.push({owner_team_id:tid,scout_match_id:m.id,match_id:old?.match_id||rid,round_number:r.roundNumber,match_date:m.match_date,map:m.map,player_username:old?.player_username||p.username,team_name:old?.team_name||(p.teamIndex===t1?m.team:m.opponent),is_our_team:old?old.is_our_team:our!=null&&p.teamIndex===our,user_id:old?.user_id||null,operator:ok?op:old.operator,operator_id:ok?p.operatorId||'':old.operator_id||'',side:sideS(p.role)||old?.side||'',kills:i32(p.kills),deaths:i32(p.deaths),assists:i32(p.assists),headshots:Math.min(i32(p.headshots),i32(p.kills)),match_score:i32(p.score),kost_point:repKost(r,p),...(o[p.username]||{})})}}
+ for(let i=0;i<rows.length;i+=200){const part=rows.slice(i,i+200),put=()=>sb.from('player_round_stats').upsert(part,{onConflict:'owner_team_id,match_id,round_number,player_key'});let w=await put();
+  if(w.error&&rsNoDf(w.error)){part.forEach(x=>delete x.defuses);w=await put()}if(w.error&&rsNoPl(w.error)){part.forEach(x=>delete x.plants);w=await put()}if(w.error&&rsNoCols(w.error)){part.forEach(x=>RS_KEYS.forEach(k=>delete x[k]));w=await put()}chk(w)}
+ // the game's score: a whole, finished replay game is written again; a game from elsewhere only has its blanks filled
+ const a=S.score[t1],b=S.score[t2];if(!S.part||S.rounds.length>=S.max)if(gameDone(a,b)){
+  const role=(n,i)=>S.rounds.find(r=>r.roundNumber===n)?.teams[i]?.role||'',wins=(i,sd,ot)=>S.rounds.filter(r=>(r.roundNumber>12)===ot&&r.winningTeam===i&&r.teams[i]?.role===sd).length;
+  const full={round_score:a+'-'+b,total_rounds:a+b,result:a>b?'W':a<b?'L':'D',start_side:role(1,t1),ot_start:role(13,t1),t1_atk:wins(t1,'Attack',false),t1_def:wins(t1,'Defense',false),t1_ot_atk:wins(t1,'Attack',true),t1_ot_def:wins(t1,'Defense',true),t2_atk:wins(t2,'Attack',false),t2_def:wins(t2,'Defense',false),t2_ot_atk:wins(t2,'Attack',true),t2_ot_def:wins(t2,'Defense',true)},up={};
+  for(const [k,z] of Object.entries(full)){if(z===''||!(k in m))continue;const blank=m[k]==null||m[k]==='';if(m[k]!==z&&(blank||m.source_name==='Replay'))up[k]=z}
+  if(Object.keys(up).length)chk(await sb.from('scout_matches').update(up).eq('id',m.id))}
+}
+// joins a saved game to its replay: which replay team is the game's first team, from the names, or else from the score
+function rpRefJoin(m,S,gid){
+ const is=(n,t)=>sameName(n,t),n=S.names;let t1=is(n[0],m.team)||is(n[1],m.opponent)?0:is(n[1],m.team)||is(n[0],m.opponent)?1:null;
+ if(t1===null){const p=parseScore(m.round_score);if(p&&p.a!==p.b)t1=p.a===S.score[0]&&p.b===S.score[1]?0:p.a===S.score[1]&&p.b===S.score[0]?1:null}
+ if(t1===null)return null;const own=teams.find(t=>t.id===m.owner_team_id),o=x=>!!own&&[own.name,...(own.aliases||[])].some(y=>sameName(y,x));
+ return{replay_match_id:gid,replay_t1_index:t1,our_team_index:o(m.team)?t1:o(m.opponent)?t1^1:null,replay_status:'imported'};
+}
+// every Replay file saved on a game (Ubisoft's public zips), one after another: only the parts being read are downloaded
+async function rpRefLinks(b){
+ if(rpRefR)return toast('Already running: see Activity.');if(b)b.disabled=true;
+ try{await rpRefAdd([],async Z=>{
+  const by=new Map();Z.rows.forEach(m=>{const u=String(m.replay_link||'').trim();if(/^https:\/\/\S+$/.test(u))(by.get(u)||by.set(u,[]).get(u)).push(m)});
+  const urls=[...by].filter(([u])=>!Z.fin['L|'+u]).sort((x,y)=>String(y[1][0].match_date||'').localeCompare(String(x[1][0].match_date||''))).map(x=>x[0]);
+  Z.links=by.size;Z.linkDone=by.size-urls.length;for(const u of by.keys())if(Z.fin['L|'+u])by.get(u).forEach(m=>m.replay_match_id&&Z.have.add(m.replay_match_id));
+  const get=async(u,o)=>{for(let i=0;;i++){try{const r=await fetch(u,o);if(r.ok)return r;if(i>=3||r.status===404||r.status===403)throw new Error('the Replay file answered '+r.status)}catch(e){if(i>=3||/answered 40[34]/.test(e.message))throw e}if(Z.stop)throw new Error('stopped');await nap(2000*(i+1))}};
+  for(const u of urls){
+   while(!Z.stop&&Z.q.length>2)await nap(500);if(Z.stop)return;
+   const nm=decodeURIComponent(u.split('/').pop().split('?')[0]);
+   try{
+    const size=+(await get(u,{method:'HEAD'})).headers.get('content-length');if(!size)throw new Error('the Replay file could not be read');
+    const read=async(a,z)=>{const r=await get(u,{headers:{Range:'bytes='+a+'-'+(z-1)}}),buf=await r.arrayBuffer();return r.status===206||buf.byteLength===z-a?buf:buf.slice(a,z)};
+    const files=[],open=async(src,d)=>{for(const en of await zipEntries(src)){if(Z.stop)return;if(/\.zip$/i.test(en.name)){if(d<4)await open(await zipInner(src,en),d+1)}else if(/\.rec$/i.test(en.name))files.push({name:en.name.split('/').pop(),path:nm+'/'+(src.pre||'')+en.name,size:en.size,url:u,load:()=>zipExtract(src,en)})}};
+    if(/\.rec$/i.test(nm))files.push({name:nm,path:nm,size,url:u,load:async()=>new Blob([await read(0,size)])});else await open({name:nm,size,key:null,read},0);
+    if(!files.length)throw new Error('no replays in it');if(!Z.stop)await rpRefAdd(files);
+   }catch(e){if(!Z.stop){Z.badLink=(Z.badLink||0)+1;Z.why2=nm+': '+(e.message||e)}}
+   Z.linkDone++;Z.say(Z.linkDone+' of '+Z.links+' Replay files opened');
+  }})}
+ finally{if(b&&b.isConnected)b.disabled=false}
+}
+async function rpRefAdd(files,feed){
+ if(!owner())return;if(!files.length&&!feed)return toast('No .rec files were found there.');
  // Match- folders that sit next to each other (a restarted match) are done together, in order
  const by=new Map();files.forEach(x=>{const k=recKey(x),p=x.path.split('/').slice(0,-2).join('/')||k;if(!by.has(p))by.set(p,new Map());const g=by.get(p);if(!g.has(k))g.set(k,[]);g.get(k).push(x)});
  const jobs=[...by.values()].map(g=>[...g.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([,l])=>l.sort((a,b)=>recRoundNo(a.name)-recRoundNo(b.name))));
- if(rpRefR){rpRefR.q.push(...jobs);rpRefR.n+=files.length;return}
- const Z=rpRefR={q:jobs,n:files.length,done:0,put:0,games:new Set(),same:0,not:0,bad:0,fail:0,why:'',stop:false,lanes:[]};
- const job=actStart('Refreshing 2D replays',()=>{Z.stop=true;Z.lanes.forEach(q=>q.abort?.())});
+ if(files[0]?.url)jobs.forEach(g=>g.url=files[0].url);
+ if(rpRefR){const Z=rpRefR;Z.q.push(...jobs);Z.n+=files.length;jobs.forEach(g=>{if(g.url)Z.left.set(g.url,(Z.left.get(g.url)||0)+1)});return}
+ const Z=rpRefR={left:new Map(),feeding:feed?1:0,q:jobs,n:files.length,done:0,put:0,games:new Set(),have:new Set(),badUrl:new Set(),same:0,not:0,bad:0,fail:0,why:'',stop:false,lanes:[]};
+ const job=actStart('Refreshing from replays',()=>{Z.stop=true;Z.lanes.forEach(q=>q.abort?.())});
  const say=nm=>actSet(job,{detail:`${Z.done} of ${Z.n} files · ${plural(Z.put,'round')} refreshed${nm?' · '+nm:''}`,pct:Z.n?Math.round(Z.done/Z.n*100):0});say();
  try{
-  const L=await allRows(()=>sb.from('scout_matches').select('id,owner_team_id,replay_match_id,team,opponent,map,match_date').not('replay_match_id','is',null).order('id'));if(L.error)throw L.error;
-  const link=new Map();L.data.forEach(m=>{if(!m.replay_match_id)return;if(!link.has(m.replay_match_id))link.set(m.replay_match_id,new Set());link.get(m.replay_match_id).add(m.owner_team_id)});
-  // now: rounds stored in this run (a restarted match's later folder replaces them)
-  const now=new Set(),key=(t,g,n)=>t+'/'+g+'/'+n;
-  const need=async(gid,n,over)=>{const out=[];for(const t of link.get(gid)){const h=await rpList(t,gid);if(!h?.has(rpName(n))||(over&&now.has(key(t,gid,n))))out.push(t)}return out};
-  const store=async(gid,res,over)=>{const n=res.roundNumber,to=await need(gid,n,over);if(!to.length){Z.same++;return}
-   const z=await rpGz({...rpSlim(res),matchId:gid});let ok=0;
-   for(const t of to){const up=await sb.storage.from(RP_B).upload(rpPath(t,gid,n),z,{contentType:'application/gzip',upsert:true});if(up.error){Z.fail++;Z.why=up.error.message;continue}
-    ok++;now.add(key(t,gid,n));(await rpList(t,gid))?.add(rpName(n));rpHave.get(t+'/'+gid)?.add(rpName(n));rpMeta.delete(t+'/'+gid+'/'+rpName(n));rpCache.delete(rpPath(t,gid,n))}
-   if(ok){Z.put++;Z.games.add(gid)}};
+  const L=await allRows(()=>sb.from('scout_matches').select('*').order('id'));if(L.error)throw L.error;
+  const link=new Map();L.data.forEach(m=>{if(!m.replay_match_id)return;(link.get(m.replay_match_id)||link.set(m.replay_match_id,[]).get(m.replay_match_id)).push(m)});
+  const DK='liv-ref-'+REC_VER;let fin={};try{fin=JSON.parse(localStorage.getItem(DK)||'{}')||{}}catch{}
+  const store=async(gid,res)=>{if(!res.roundNumber||!(res.tracks||[]).length)return;const n=res.roundNumber,z=await rpGz({...rpSlim(res),matchId:gid});
+   for(const t of new Set(link.get(gid).map(m=>m.owner_team_id))){const up=await sb.storage.from(RP_B).upload(rpPath(t,gid,n),z,{contentType:'application/gzip',upsert:true});if(up.error){Z.fail++;Z.why=up.error.message;continue}
+    (await rpList(t,gid))?.add(rpName(n));rpHave.get(t+'/'+gid)?.add(rpName(n));rpMeta.delete(t+'/'+gid+'/'+rpName(n));rpCache.delete(rpPath(t,gid,n))}};
+  Z.fin=fin;Z.rows=L.data;Z.say=say;Z.saveFin=()=>{try{localStorage.setItem(DK,JSON.stringify(fin))}catch{}};if(feed)(async()=>{try{await feed(Z)}catch(e){Z.fail++;Z.why=e.message||String(e)}finally{Z.feeding=0}})();
   const read=async(q,x)=>{for(let k=0;k<2;k++){try{const f=x.file||await x.load();if(Z.stop)return null;q.tracks=true;const res=await parseRec(q,f);if(res?.ok)return res;if(!res)return null}catch{}}return null};
+  // 2D replay stored, then the round as the import keeps it (without positions)
+  const keep=async(gid,x,res,h0)=>{await store(gid,res);delete res.tracks;delete res.clock;if(!Array.isArray(res.players)||!res.players.length||res.teams?.length!==2){Z.bad++;return null}
+   rpOpsFromLoadouts(res);res.players.forEach(p=>['kills','deaths','assists','headshots','score'].forEach(k=>{if(typeof p[k]==='number')p[k]=i32(p[k])}));
+   const nm=r=>r.teams.map(t=>norm(t.name||''));if(h0&&h0!==res){const a=nm(h0),b=nm(res);if(a[0]!==a[1]&&a[0]===b[1]&&a[1]===b[0]){res.teams.reverse();res.players.forEach(p=>{p.teamIndex^=1});if(res.winningTeam===0||res.winningTeam===1)res.winningTeam^=1}}
+   return{name:x.name,path:x.path,res}};
   const one=async(q,groups)=>{
    const heads=[];for(const g of groups){if(Z.stop)return;const res=await read(q,g[0]);Z.done++;say(g[0].name);if(Z.stop)return;if(!res||!res.matchId){Z.bad++;Z.done+=g.length-1;continue}
-    heads.push({g,res,sig:(mapCanon(res.map||'')||norm(res.map||''))+'|'+(res.teams||[]).map(t=>recCanon(t.name||'')).sort().join('|')})}
+    heads.push({g,res,sig:(mapCanon(res.map||'')||norm(res.map||''))+'|'+(res.teams||[]).map(t=>norm(t.name||'')).sort().join('|')})}
    const last=new Map(),sets=[];for(const h of heads){const t=last.get(h.sig);if(t&&h.res.roundNumber>1)t.push(h);else{const n=[h];last.set(h.sig,n);sets.push(n)}}
-   for(const set of sets){const gid=set.map(h=>h.res.matchId).find(i=>link.has(i));
-    if(!gid){set.forEach(h=>{Z.not++;Z.done+=h.g.length-1});say();continue}
-    for(const [i,h] of set.entries()){await store(gid,h.res,i>0);h.res=null;
-     for(const x of h.g.slice(1)){if(Z.stop)return;const n=recRoundNo(x.name);if(n&&!(await need(gid,n,i>0)).length){Z.same++;Z.done++;continue}
-      const res=await read(q,x);Z.done++;if(Z.stop)return;if(!res||!(res.tracks||[]).length||!res.roundNumber)Z.bad++;else await store(gid,res,i>0);say(x.name)}}}
+   for(const set of sets){let gid=set.map(h=>h.res.matchId).find(i=>link.has(i));const nf=set.reduce((a,h)=>a+h.g.length-1,0);
+    // a game that has this Replay file but was never joined to its replay: the one game of that file on this map
+    let fresh=[];if(groups.url){const mp=mapCanon(repMap(set[0].res.map)||''),by=new Map();Z.rows.filter(m=>m.replay_link===groups.url&&!m.replay_match_id&&mapCanon(m.map)===mp).forEach(m=>{const k=m.owner_team_id;by.set(k,by.has(k)?null:m)});fresh=[...by.values()].filter(m=>m&&!(gid&&link.get(gid).some(x=>x.owner_team_id===m.owner_team_id))&&!Z.rows.some(x=>x.owner_team_id===m.owner_team_id&&x.replay_link===groups.url&&x.replay_match_id&&mapCanon(x.map)===mp));if(fresh.length&&!gid)gid=set[0].res.matchId}
+    if(!gid){Z.not+=set.length;Z.done+=nf;say();continue}
+    const files=set.reduce((a,h)=>a+h.g.length,0),tag=[...(link.get(gid)||[]),...fresh].map(m=>m.id).sort().join()+'|'+files;if(fin[gid]===tag){Z.same++;Z.have.add(gid);Z.done+=nf;say();continue}
+    if(fresh.length)link.set(gid,[...(link.get(gid)||[]),...fresh]);
+    const out=[],bad0=Z.bad,fail0=Z.fail;let h0=null;
+    for(const h of set){const put=async(x,res)=>{const k=await keep(gid,x,res,h0);if(k){h0=h0||k.res;out.push(k)}};await put(h.g[0],h.res);h.res=null;
+     for(const x of h.g.slice(1)){if(Z.stop)return;const res=await read(q,x);Z.done++;if(Z.stop)return;if(!res||!res.roundNumber)Z.bad++;else await put(x,res);say(x.name)}}
+    if(!out.length)continue;Z.have.add(gid);
+    const S=recSummarize({key:'ref|'+gid,label:gid,files:out,merged:set.length>1,drop:[]});
+    for(const m of fresh){const up=rpRefJoin(m,S,gid);if(!up){Z.fail++;Z.why='could not tell which team is which in '+m.team+' v '+m.opponent;continue}const w=await sb.from('scout_matches').update(up).eq('id',m.id);if(w.error){Z.fail++;Z.why=w.error.message;continue}Object.assign(m,up)}
+    for(const m of link.get(gid))if(m.replay_match_id)try{await rpRefGame(m,S)}catch(e){Z.fail++;Z.why=repErr(e)}
+    Z.put+=S.rounds.filter(r=>!r.inferred).length;Z.games.add(gid);
+    if(Z.bad===bad0&&Z.fail===fail0){fin[gid]=tag;Z.saveFin()}else Z.badUrl.add(groups.url);say()}
    q.w?.terminate();q.w=null;
   };
-  const a=rx,lane=async()=>{const q={};Z.lanes.push(q);while(!Z.stop){const g=Z.q.shift();if(!g){if(a?.zipping>0||Z.busy>0){await nap(500);if(!Z.q.length&&!(a?.zipping>0)&&!Z.busy)break;continue}break}Z.busy=(Z.busy||0)+1;try{await one(q,g)}catch(e){Z.fail++;Z.why=e.message||String(e)}finally{Z.busy--}}q.w?.terminate()};
+  const a=rx,lane=async()=>{const q={};Z.lanes.push(q);while(!Z.stop){const g=Z.q.shift();if(!g){if(Z.feeding||a?.zipping>0||Z.busy>0){await nap(500);continue}break}Z.busy=(Z.busy||0)+1;try{await one(q,g)}catch(e){Z.fail++;Z.why=e.message||String(e);Z.badUrl.add(g.url)}finally{Z.busy--;if(g.url){const l=(Z.left.get(g.url)||1)-1;Z.left.set(g.url,l);if(!l&&!Z.stop&&!Z.badUrl.has(g.url)){fin['L|'+g.url]=1;Z.saveFin()}}}}q.w?.terminate()};
   await Promise.all(Array.from({length:recLanes()},lane));
   // games on the site whose replays were not in there
-  let miss=[];if(!Z.stop){const left=L.data.filter(m=>m.replay_match_id&&!Z.games.has(m.replay_match_id));for(let i=0;i<left.length;i+=8)(await Promise.all(left.slice(i,i+8).map(async m=>{const h=await rpList(m.owner_team_id,m.replay_match_id);return h&&![...h].some(n=>n.endsWith('-v'+RP_V+'.json.gz'))?m:null}))).forEach(m=>m&&miss.push(m))}
+  let miss=Z.stop?[]:L.data.filter(m=>m.replay_match_id&&!Z.have.has(m.replay_match_id)&&!fin[m.replay_match_id]);
   miss=[...new Map(miss.map(m=>[m.replay_match_id,m])).values()];
-  actEnd(job,Z.stop||Z.fail||Z.bad||miss.length?'warn':'ok',(Z.stop?'Stopped. ':'')+[plural(Z.put,'round')+' refreshed in '+plural(Z.games.size,'game'),Z.same?plural(Z.same,'round')+' already up to date':'',Z.not?plural(Z.not,'replay folder')+' not on the site (left out)':'',Z.bad?plural(Z.bad,'file')+' could not be read':'',Z.fail?plural(Z.fail,'upload')+' failed ('+Z.why+')':'',miss.length?plural(miss.length,'game')+' still on old 2D replays because their files were not in there: '+miss.slice(0,12).map(m=>m.team+' v '+m.opponent+' '+m.map+' '+(m.match_date||'')).join(', ')+(miss.length>12?' and more':''):''].filter(Boolean).join(' · '));
+  actEnd(job,Z.stop||Z.fail||Z.bad||miss.length?'warn':'ok',(Z.stop?'Stopped. ':'')+[plural(Z.put,'round')+' refreshed in '+plural(Z.games.size,'game'),Z.same?plural(Z.same,'game')+' already done before':'',Z.not?plural(Z.not,'replay folder')+' not on the site (left out)':'',Z.bad?plural(Z.bad,'file')+' could not be read':'',Z.badLink?plural(Z.badLink,'Replay file')+' could not be opened ('+Z.why2+')':'',Z.fail?plural(Z.fail,'save')+' failed ('+Z.why+')':'',miss.length?plural(miss.length,'game')+' not refreshed (no working Replay file): '+miss.slice(0,12).map(m=>m.team+' v '+m.opponent+' '+m.map+' '+(m.match_date||'')).join(', ')+(miss.length>12?' and more':''):''].filter(Boolean).join(' · '));
  }catch(e){actEnd(job,'warn','Could not refresh: '+(e.message||e))}
- finally{Z.lanes.forEach(q=>{q.w?.terminate()});rpRefR=null;if(rx)recPaint()}
+ finally{Z.lanes.forEach(q=>{q.w?.terminate()});rpRefR=null;if(rx)recPaint();if(Z.put&&sco)scoSoon(sco.tid);if(Z.put&&view==='analyst'&&an)rsLoadAn()}
 }
 function importB(){
  return `<div style="display:flex;flex-direction:column;gap:16px"><section><h2 class="hh" style="margin-top:0">Scrim</h2><p class="mu" style="margin-bottom:12px">This adds to the same list as Scrims in the Coach Deck. After saving, you can add player notes.</p>${scrimForm(true)}</section>
@@ -8039,7 +8110,7 @@ ivedit:d=>{const i=invs.find(x=>x.email===d.id);if(!i)return;adm.inv={email:i.em
 ivlink:async()=>{const u=signupLink();try{await navigator.clipboard.writeText(u);toast('Sign-up link copied: '+u)}catch{prompt('Copy this sign-up link',u)}},
 plgo:d=>plGo(d),plreload:()=>{adm.pl=null;render()},
 plclear:async(d,b)=>{if(!confirm('Empty the Liquipedia cache? The next pull will fetch everything fresh, which is slower.'))return;b.disabled=true;const r=await sb.rpc('lp_cache_clear');b.disabled=false;if(r.error)return toast(r.error.message);toast(plural(r.data||0,'page')+' removed from the cache');pullsLoad()},
-lgmore:()=>logLoad(true),ddclear:()=>{try{localStorage.removeItem(DD_KEY)}catch{}if(rx)rx.driveSkip=0;recPaint();toast('Next time, every replay is checked again: one round per game, then only the rounds that are missing.')},drvpick:(d,b)=>drivePick(b),refdrv:(d,b)=>drivePick(b,true),rxgo:()=>{const t=teams.find(x=>x.id===rx?.tid);if(!t)return;cur=t;viewing=!mem[t.id];openAnalyst('parse')},drvauth:async()=>{try{await driveAuth();const w=gdrv.wait;gdrv.wait=null;w?.ok();recPaint()}catch(e){toast(e.message)}},
+lgmore:()=>logLoad(true),ddclear:()=>{try{localStorage.removeItem(DD_KEY)}catch{}if(rx)rx.driveSkip=0;recPaint();toast('Next time, every replay is checked again: one round per game, then only the rounds that are missing.')},drvpick:(d,b)=>drivePick(b),refrun:(d,b)=>rpRefLinks(b),rxgo:()=>{const t=teams.find(x=>x.id===rx?.tid);if(!t)return;cur=t;viewing=!mem[t.id];openAnalyst('parse')},drvauth:async()=>{try{await driveAuth();const w=gdrv.wait;gdrv.wait=null;w?.ok();recPaint()}catch(e){toast(e.message)}},
 sssw:d=>{const i=$('#ssc');if(i)i.value=d.c},
 sbhide:()=>{try{localStorage.setItem(sbKey(),'1')}catch{}const b=$('#sitebanner');if(b)b.outerHTML=siteBanner()},
 bkall:()=>bkAll(),bkcsv:(d,b)=>bkCsv(d.t,b),
