@@ -2935,6 +2935,17 @@ function dpBody(here){
   return `<details class="cd rdfd dpg" data-dpf="${esc(g.k)}"${open[g.k]?' open':''}><summary><span class="dph"><b>${esc(g.name)}</b><span class="dpn">${plural(g.l.length,'drone')} · in ${g.rounds} of ${N} rounds</span><span class="dpb" aria-hidden="true"><i style="width:${pct}%"></i></span><span class="dpp">${pct}%</span></span><span class="rdfc" aria-hidden="true"></span></summary><div class="rdfb">${spots}${list}</div></details>`}).join('');
  return top+body;
 }
+function dpCrumb(){
+ const t=prepTeam(),l=[['teams','Drone Prep']];if(t)l.push(['team',t.name]);if(t&&prep.map)l.push(['map',prep.map+' · Attack']);
+ return `<nav class="asc" aria-label="Where you are">${l.map(([k,v],i)=>i===l.length-1?`<b aria-current="page">${esc(v)}</b>`:`<button data-a="dpcrumb" data-k="${k}">${esc(v)}</button><span aria-hidden="true">›</span>`).join('')}</nav>`;
+}
+// the maps the team attacked on, as picture cards, with how many of those rounds have drone data
+function dpMapsV(rows){
+ const by=new Map();rows.forEach(x=>{const e=by.get(x.map)||{map:x.map,g:new Set(),r:0,d:0};e.g.add(norm(x.r.match_id));e.r++;if(Array.isArray(x.r.facts?.pd))e.d++;by.set(x.map,e)});
+ const l=[...by.values()].sort((a,b)=>b.r-a.r||a.map.localeCompare(b.map));
+ if(!l.length)return none2('No attack rounds in this date range.');
+ return `<div class="asg">${l.map(e=>{const p=mapImg(e.map,640);return `<button class="asm" data-a="asmap" data-k="${esc(e.map)}">${p?`<img src="${esc(p)}" alt="" loading="lazy" decoding="async">`:''}<span class="asmt"><b>${esc(e.map)}</b><small>${plural(e.r,'attack round')} · ${plural(e.g.size,'game')}</small><small class="mu">${e.d?(e.d===e.r?'Drone data for every round':`Drone data for ${e.d} of ${e.r}`):'No drone data yet'}</small></span></button>`}).join('')}</div>`;
+}
 function prepV(){
  if(!cur||!prep||prep.tid!==cur.id)return `<div class="cd"><p>Open Drone Prep or Anti-Strat from a team's dashboard.</p><div>${backDash}</div></div>`;
  if(!canSeeS())return `<div class="cd"><p>Drone Prep and Anti-Strat are for this team's members.</p><div>${backDash}</div></div>`;
@@ -2943,35 +2954,17 @@ function prepV(){
  if(!prep.loaded)return head+none2('Loading…');
  if(prep.err)return head+`<div class="cd"><p>${esc(prep.err)}</p></div>`;
  if(!dr)return asV(head);
- const pick=`<section class="cd" style="gap:10px;margin-bottom:12px"><div><label for="prept">Team</label><select id="prept" class="fi" data-c="prept"><option value="">Choose a team</option>${prep.teams.map(t=>`<option value="${t.id}"${t.id===prep.team?' selected':''}>${esc(t.name)}</option>`).join('')}</select></div></section>`;
- if(!prepTeam())return head+pick+none2('Choose a team to see its rounds.');
- if(!dr&&prep.round){const h=prepRoundV();if(h)return h}
- // Drone Prep is attack only. Anti-Strat goes map, then side, then site.
- const every=prepRounds(true).filter(x=>!dr||x.side==='attack'),rows=prepRounds().filter(x=>!dr||x.side==='attack');
- const maps=prepCount(rows.map(x=>[x.map]));
- if(!every.length)return head+pick+none2(`No ${dr?'attack ':''}rounds for ${esc(prepTeam().name)} yet. Rounds come from imported replays and the Round Library.`);
- if(!maps.some(m=>m.name===prep.map))prep.map=maps[0]?.name||'';
- const range=drBar(rows.length,every.length,{r:prep.dr,a:'prepdr',word:dr?'attack round':'round',p:'prepdr'});
- const chips=(a,l,on,label)=>`<div class="row wrap" style="gap:6px;margin-bottom:12px" role="group" aria-label="${label}">${l.map(m=>`<button class="ch" style="height:30px" data-a="${a}" data-k="${esc(m.name)}" aria-pressed="${m.name===on}">${esc(m.name)} (${m.n})</button>`).join('')}</div>`;
- const mp=maps.length?chips('prepmap',maps,prep.map,'Map'):'';
- const onMap=rows.filter(x=>x.map===prep.map);
- if(!dr&&!onMap.some(x=>x.side===prep.side)&&onMap.length)prep.side=onMap.some(x=>x.side==='attack')?'attack':'defense';
- const side=dr?'attack':prep.side,here=onMap.filter(x=>x.side===side);
- const sideBtns=dr?'':`<div class="row wrap" style="gap:8px;margin-bottom:12px" role="group" aria-label="Side">${['attack','defense'].map(s=>`<button class="${prep.side===s?'go':'no'}" data-a="prepside" data-k="${s}" aria-pressed="${prep.side===s}">${SIDE[s]} (${onMap.filter(x=>x.side===s).length})</button>`).join('')}</div>`;
- const siteList=dr?[]:prepCount(here.map(x=>[x.site||'Site not known']));
- if(!dr&&!siteList.some(s=>s.name===prep.site))prep.site=siteList[0]?.name||'';
- const siteBtns=dr||!siteList.length?'':`<p class="lb" style="margin-bottom:6px">${side==='attack'?'Site attacked':'Site defended'}</p>`+chips('prepsite',siteList,prep.site,'Site');
- const mapHead=`<div class="row" style="gap:12px;margin-bottom:10px">${mapPhoto(prep.map,'t')}<h2 style="font-size:19px;font-weight:600;min-width:0;overflow-wrap:anywhere">${esc(prep.map)}${dr?' · Attack':''}</h2></div>`+sideBtns+siteBtns;
- const vs=x=>`<td style="overflow-wrap:anywhere">${esc(x.foe||'—')}</td>`;
- let body;
- if(dr){
-  body=dpBody(here);
- }else{
-  body=siteList.length?siteList.filter(s=>s.name===prep.site).map(s=>{
-   const l=here.filter(x=>(x.site||'Site not known')===s.name),n=l.filter(x=>{const g=prepLog(x);return g&&(g.title||g.notes||prepPlaced(g))}).length;
-   return `<section class="cd" style="gap:10px;margin-bottom:12px" aria-label="${esc(s.name)}"><div class="row wrap" style="justify-content:space-between;gap:8px"><h3 class="oph" style="overflow-wrap:anywhere">${esc(s.name)}</h3><span class="mu" style="font-size:12.5px">${plural(l.length,'round')} · ${n} logged</span></div></section>`}).join(''):none2(`No ${side} rounds on this map in this date range.`);
- }
- const out=head+pick+range+mp+(prep.map?mapHead+body:'');
+ // Drone Prep goes like Anti-Strat: team, then map, then the rooms (attack rounds only)
+ const crumb=dpCrumb();
+ if(!prepTeam()){prep.dpRp=null;return head+crumb+asTeamsV()}
+ const every=prepRounds(true).filter(x=>x.side==='attack'),rows=prepRounds().filter(x=>x.side==='attack');
+ if(!every.length)return head+crumb+none2(`No attack rounds for ${esc(prepTeam().name)} yet. Rounds come from imported replays and the Round Library.`);
+ const range=drBar(rows.length,every.length,{r:prep.dr,a:'prepdr',word:'attack round',p:'prepdr'});
+ if(prep.map&&!every.some(x=>x.map===prep.map))prep.map='';
+ if(!prep.map){prep.dpRp=null;return head+crumb+range+dpMapsV(rows)}
+ const here=rows.filter(x=>x.map===prep.map);
+ const mapHead=`<div class="row" style="gap:12px;margin-bottom:10px">${mapPhoto(prep.map,'t')}<h2 style="font-size:19px;font-weight:600;min-width:0;overflow-wrap:anywhere">${esc(prep.map)} · Attack</h2></div>`;
+ const out=head+crumb+range+mapHead+dpBody(here);
  // the 2D replay under the drone that was clicked, at the moment that drone got to its spot
  if(dr&&prep.dpRp){const sp=prep.dpRp,x=here.find(o=>o.r.id==sp.id);if(!x)prep.dpRp=null;else{const st=asRp(x);
   if(st.st==='ok'){const k='dp|'+x.r.id,nw=rpv?.key!==k;rpOpen(k,st.R,`Round ${x.r.round_number} · ${x.who} vs ${x.foe||'—'}${x.date?' · '+fmtD(x.date):''}`);if(nw||sp.seek){rpv.cards=false;rpv.drones='all';rpv.t=Math.max(0,sp.t);sp.seek=false}}
@@ -8594,7 +8587,7 @@ rpcrot:d=>{const c=adm.rpc,b=(adm.bp?.rows||[]).find(x=>x.id===c?.bp),img=rpImag
  // turn around the middle of the picture
  const dx=c.tx-cx,dy=c.ty-cy;c.tx=cx+dx*Math.cos(a)+dy*Math.sin(a);c.ty=cy-dx*Math.sin(a)+dy*Math.cos(a);c.r=((c.r+(+d.k))%360+360)%360;rpcDraw()},rpcflip:()=>{const c=adm.rpc;if(!c||c.s==null)return;c.fx=!c.fx;rpcDraw()},rpcsave:(d,b)=>rpcSave(b),rpcdel:(d,b)=>rpcSave(b,true),rpcretry:()=>{const c=adm.rpc;if(c){c.err='';c.tried='';c.Rs=null;render()}},
 asteam:d=>{Object.assign(prep,{team:d.id,map:'',site:'',side:'',strat:null,round:null,rd:null,merge:false});render();scrollTo(0,0)},asreg:d=>{prep.region=d.k;render()},asmap:d=>{Object.assign(prep,{map:d.k,site:'',side:'',strat:null,merge:false});render();scrollTo(0,0)},asside:d=>{Object.assign(prep,{side:d.k,site:'',strat:null});render()},assite:d=>{prep.site=d.k;render()},asstrat:d=>{prep.strat=d.k;prep.rd=null;prep.sEdit=false;render();scrollTo(0,0)},ownerview:()=>{try{localStorage.setItem('liv-owner-view',ownerViewOn()?'0':'1')}catch{}if(!ADM_VIEWS.has(view)&&view!=='dash')view='dash';$('#dlg').close();render();A.profile()},decksall:()=>{try{localStorage.setItem('liv-all-decks',deckAll()?'0':'1')}catch{}render()},asedit:()=>{prep.sEdit=!prep.sEdit;render()},asshotsel:d=>{prep.shotSel=d.id;render()},
-ascrumb:d=>{if(prep.round&&prep.rd?.dirty&&!confirm('This round has changes that are not saved. Leave without saving?'))return;prep.round=null;prep.rd=null;prep.strat=null;if(d.k==='modes'){prep.mode='';prep.team=''}if(d.k==='teams')prep.team='';if(d.k==='team'||d.k==='teams'||d.k==='modes'){if(prep.pv)prep.pv.who=null;prep.keyLive=null}if(d.k==='teams'||d.k==='team'){prep.map='';prep.side='';prep.site=''}prep.merge=false;render();scrollTo(0,0)},
+dpcrumb:d=>{prep.dpRp=null;rpStop();rpv=null;if(d.k==='teams'){prep.team='';prep.map=''}if(d.k==='team')prep.map='';render();scrollTo(0,0)},ascrumb:d=>{if(prep.round&&prep.rd?.dirty&&!confirm('This round has changes that are not saved. Leave without saving?'))return;prep.round=null;prep.rd=null;prep.strat=null;if(d.k==='modes'){prep.mode='';prep.team=''}if(d.k==='teams')prep.team='';if(d.k==='team'||d.k==='teams'||d.k==='modes'){if(prep.pv)prep.pv.who=null;prep.keyLive=null}if(d.k==='teams'||d.k==='team'){prep.map='';prep.side='';prep.site=''}prep.merge=false;render();scrollTo(0,0)},
 asrename:async(d,b)=>{const g=prep.groups?.get(prep.strat);if(!g)return;const v=($('#asname')?.value||'').trim().slice(0,120);const up=g.rows.map(x=>{const l=prepLog(x);return{owner_team_id:prep.tid,scout_round_id:x.r.id,team_name:l?.team_name||x.who,map:x.map,title:v}});b.disabled=true;const r=await sb.from('prep_logs').upsert(up,{onConflict:'owner_team_id,scout_round_id,team_name'}).select();b.disabled=false;if(r.error)return toast('Could not save: '+prepErr(r.error));(r.data||[]).forEach(x=>{const i=prep.logs.findIndex(l=>l.id===x.id);if(i<0)prep.logs.push(x);else prep.logs[i]=x});toast(v?'Round named '+v:'Name removed');render()},
 prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;prep.dpRp=null;render()},dprp:d=>{const id=d.id,i=+d.i;if(prep.dpRp&&prep.dpRp.id==id&&prep.dpRp.i===i){prep.dpRp=null;rpStop();rpv=null}else prep.dpRp={id,i,t:+d.t,seek:true};render();requestAnimationFrame(()=>document.getElementById('rpbox')?.scrollIntoView({behavior:'smooth',block:'center'}))},prepside:d=>{prep.side=d.k;prep.site='';render()},prepsite:d=>{prep.site=d.k;render()},
  prepdr:d=>{const n=+d.k;prep.dr=n?{from:dayShift(today(),-n),to:''}:{from:'',to:''};render()},
