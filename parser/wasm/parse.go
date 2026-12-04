@@ -38,7 +38,8 @@ type Result struct {
 	Warnings     []string              `json:"warnings"`
 	Tracks       []dissect.PlayerTrack `json:"tracks,omitempty"` // where each player was, for the 2D replay
 	Clock        *dissect.RoundClock   `json:"clock,omitempty"`
-	Drones       []dissect.DroneTrack  `json:"drones,omitempty"` // drones, with who most likely threw them
+	Drones       []dissect.DroneTrack  `json:"drones,omitempty"`     // drones, with who most likely threw them
+	DroneEnd     bool                  `json:"droneEnd,omitempty"`   // drones carry when they were shot (end)
 	Reinforced   []dissect.Fixture     `json:"reinforced,omitempty"` // reinforced wall and hatch panels
 	Gadgets      []dissect.Gadget      `json:"gadgets,omitempty"`    // gadgets put down or thrown, with who most likely did it
 	Loadouts     []dissect.Loadout     `json:"loadouts,omitempty"`   // what each player carries (game item ids)
@@ -46,7 +47,7 @@ type Result struct {
 	Breaches     []dissect.Breach      `json:"breaches,omitempty"`   // openings made in soft walls and hatches (rotates, head and foot holes)
 	Utility      []dissect.Util        `json:"utility,omitempty"`    // bolts, pellets, fires, gas and the like
 	Openings     []dissect.Opening     `json:"openings,omitempty"`   // walls and hatches opened with charges and explosives
-	Uses         []dissect.Use         `json:"uses,omitempty"`        // gadgets and abilities used
+	Uses         []dissect.Use         `json:"uses,omitempty"`       // gadgets and abilities used
 }
 
 // Team is one side in the round. Score is the match score after this round,
@@ -144,6 +145,7 @@ func parse(data []byte, warnings *warningCollector) (Result, error) {
 	res.Tracks = r.Tracks
 	res.Clock = r.Clock
 	res.Drones = r.Drones
+	res.DroneEnd = len(r.Drones) > 0
 	res.Reinforced = r.Reinforced
 	res.Gadgets = r.Gadgets
 	res.Loadouts = r.Loadouts

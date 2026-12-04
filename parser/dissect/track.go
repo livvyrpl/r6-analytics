@@ -69,6 +69,7 @@ type DroneTrack struct {
 	TeamIndex int          `json:"teamIndex"`
 	Points    []TrackPoint `json:"points"`
 	Kind      string       `json:"kind,omitempty"` // an operator's own drone
+	End       float32      `json:"end,omitempty"`  // when it left the round (shot or picked up), seconds since prep start
 }
 
 type RoundClock struct {
@@ -303,6 +304,8 @@ func (r *Reader) buildTracks() {
 		points []TrackPoint
 		lastT  float32
 		yaw    float32
+		hitT   float32 // a drone's last record with the 4 bit in its second byte (it sends one when it is shot)
+		anyT   float32 // the time of its very last record
 	}
 	objs := map[uint32]*obj{}
 	// drones: position records without the player bits (flags 0x80 with 0x40 or 0x20, not 0x18)
@@ -383,10 +386,14 @@ func (r *Reader) buildTracks() {
 			o := set[id]
 			t := elapsed(fr.num)
 			if o == nil {
-				o = &obj{id: id, at: -1, firstT: t, firstN: fr.num, lastT: -1, yaw: float32(math.NaN())}
+				o = &obj{id: id, at: -1, firstT: t, firstN: fr.num, lastT: -1, yaw: float32(math.NaN()), hitT: -1}
 				set[id] = o
 			}
 			o.count++
+			o.anyT = t
+			if isDrone && b[m+5]&4 != 0 {
+				o.hitT = t
+			}
 			// facing: in the main movement record (flags B8 or DC, then 3) a unit quaternion (x, y, z, w) follows 18 bytes after the flags.
 			// Its turn about the up axis, plus 90 degrees, is the way the player faces (checked against running direction).
 			if (fl == 0xB8 || fl == 0xDC) && b[m+5] == 3 && m+38 <= len(b) {
@@ -994,6 +1001,13 @@ func (r *Reader) buildTracks() {
 	r.buildUses(b, frames, runOf, posRun, elapsed, kinds, gone, bodyIDs)
 	for i := range droneIDs {
 		r.Drones[i].Kind = droneKind(kinds[droneIDs[i]])
+		// when it was shot: its removal record, or else the record a drone sends when it is hit, with nothing after it
+		// but a few falling records (checked on Bank rounds: those drones never move again, parked ones end without it)
+		if t, ok := gone[droneIDs[i]]; ok {
+			r.Drones[i].End = t
+		} else if o := drones[droneIDs[i]]; o != nil && o.hitT >= 0 && o.anyT-o.hitT <= 3 {
+			r.Drones[i].End = o.hitT
+		}
 		// an operator's own drone is that operator's
 		if op := droneOp[r.Drones[i].Kind]; op != "" {
 			for _, p := range r.Header.Players {
