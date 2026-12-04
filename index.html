@@ -101,7 +101,7 @@ label,.lb{display:block;margin:0 0 6px;font-size:13px;color:#a59dad}
 .c{display:flex;gap:10px;align-items:center;padding:10px;border-radius:10px;background:var(--cd);border:1px solid var(--bd);color:var(--tx);text-align:left;cursor:pointer;width:100%;transition:all .15s}
 .c:hover{border-color:var(--pk);background:linear-gradient(135deg,rgba(var(--pk-rgb),.14),var(--cd) 70%);box-shadow:0 0 30px rgba(var(--pk-rgb),.18)}
 .ic{width:32px;height:32px;border-radius:10px;border:1px solid var(--bd2);display:flex;align-items:center;justify-content:center;color:var(--pk);flex:none}
-.c b{display:block;font-weight:600;font-size:14px}.c small{display:block;margin-top:1px;font-size:12px;color:var(--mu)}
+.c b{display:block;font-weight:600;font-size:14px}.c small{display:block;margin-top:1px;font-size:12px;color:var(--mu)}.c small.nolp{display:inline-block;margin-top:5px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;color:#ff9a9a;background:rgba(229,72,77,.16);border:1px solid rgba(229,72,77,.45)}
 .soon{margin-left:auto;flex:none;font-size:11px;font-weight:600;color:var(--pk-lt);border:1px solid var(--pk);border-radius:999px;padding:2px 8px;background:rgba(var(--pk-rgb),.14);text-shadow:0 0 8px rgba(var(--pk-rgb),.9);box-shadow:0 0 12px rgba(var(--pk-rgb),.6)}
 
 @media(prefers-reduced-motion:reduce){.soon{animation:none}}
@@ -5833,9 +5833,11 @@ function scoutV(){
 }
 const libTabs=()=>`<div class="row wrap" style="gap:8px;margin-bottom:16px" role="group" aria-label="Scouting pages">${[['sct','Opponents',sco.page==='home'],['slm','Match Library',sco.page==='lib'&&sco.kind==='m'],['slr','Round Library',sco.page==='lib'&&sco.kind==='r'],['slv','Vetoes',sco.page==='lib'&&sco.kind==='v']].map(x=>`<button class="ch" data-a="${x[0]}" aria-pressed="${x[2]}">${x[1]}</button>`).join('')}</div>`;
 const scOwn=t=>[t.name,...(t.aliases||[])].some(isOwnName)||t.site_team_id===cur.id,scShown=()=>sco.teams.filter(t=>!scOwn(t));
+// does the team have its Liquipedia page linked
+const scHasLp=t=>!!String(t?.source_ids?.liquipedia||'').trim();
 function homeB(){
  const leagues=[...new Set(scShown().map(t=>t.league).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
- const chips=`<div class="row wrap" style="gap:8px;margin-bottom:12px" role="group" aria-label="League"><button class="ch" data-a="scleague" data-l="" aria-pressed="${!sco.league}">All (${scShown().length})</button>${leagues.map(l=>`<button class="ch" data-a="scleague" data-l="${esc(l)}" aria-pressed="${sco.league===l}">${esc(l)} (${scShown().filter(t=>t.league===l).length})</button>`).join('')}</div>`;
+ const chips=`<div class="row wrap" style="gap:8px;margin-bottom:12px" role="group" aria-label="League"><button class="ch" data-a="scleague" data-l="" aria-pressed="${!sco.league}">All (${scShown().length})</button>${leagues.map(l=>`<button class="ch" data-a="scleague" data-l="${esc(l)}" aria-pressed="${sco.league===l}">${esc(l)} (${scShown().filter(t=>t.league===l).length})</button>`).join('')}</div>${(()=>{const n=scShown().filter(t=>!scHasLp(t)).length;return `<div class="row wrap" style="gap:8px;margin-bottom:12px;align-items:center"><button class="ch" data-a="scnolp" aria-pressed="${!!sco.noLp}"${n?'':' disabled'}>No Liquipedia page (${n})</button><span class="mu" style="font-size:12.5px">${n?sco.noLp?'Only teams without a Liquipedia link. Open one, then Settings, and paste its Liquipedia link so Pull everything can fill it in.':'Teams without a Liquipedia link have a red tag.':'Every team has a Liquipedia page.'}</span></div>`})()}`;
  const evs=(sco.events||[]).filter(e=>scShown().some(t=>evHas(e,t))).sort((a,b)=>a.name.localeCompare(b.name));if(sco.event&&!evs.some(e=>e.id===sco.event))sco.event='';
  const evChips=evs.length?`<div class="row wrap" style="gap:8px;margin-bottom:12px" role="group" aria-label="Event"><span class="mu" style="font-size:13px">Events</span><button class="ch" data-a="scevent" data-id="" aria-pressed="${!sco.event}">All events</button>${evs.map(e=>`<button class="ch" data-a="scevent" data-id="${e.id}" aria-pressed="${sco.event===e.id}">${esc(e.name)} · ${scShown().filter(t=>evHas(e,t)).length}</button>`).join('')}</div>`:'';
  const tracked=new Set(sco.teams.flatMap(t=>[...scKeys(t)]));
@@ -5846,11 +5848,11 @@ function homeB(){
  return `${twinsB()}${hubIssues()}${chips}${evChips}<div style="margin-bottom:12px"><input class="fi" type="search" style="height:38px" data-c="scq" aria-label="Search opponents" placeholder="Search opponents" value="${esc(sco.q)}"></div><div id="scl">${homeCards()}</div>${extra}`;
 }
 function homeCards(){
- const q=norm(sco.q),ev=sco.event&&(sco.events||[]).find(e=>e.id===sco.event),rows=scShown().filter(t=>(!sco.league||t.league===sco.league)&&(!ev||evHas(ev,t))&&(!q||norm(t.name+' '+t.short_name+' '+t.region+' '+t.league).includes(q)));
+ const q=norm(sco.q),ev=sco.event&&(sco.events||[]).find(e=>e.id===sco.event),rows=scShown().filter(t=>(!sco.noLp||!scHasLp(t))&&(!sco.league||t.league===sco.league)&&(!ev||evHas(ev,t))&&(!q||norm(t.name+' '+t.short_name+' '+t.region+' '+t.league).includes(q)));
  if(!rows.length)return '<div class="cd"><p class="mu">No opponents match.</p></div>';
  const regs=[...REG,OTHER_REGION].filter(r=>rows.some(t=>(t.region||OTHER_REGION)===r));
  rows.forEach(t=>{if(!regs.includes(t.region))regs.includes(t.region||OTHER_REGION)||regs.push(t.region)});
- return regs.map(r=>{const l=rows.filter(t=>(t.region||OTHER_REGION)===r);return `<h2 class="hh" style="margin-top:16px">${esc(r)} (${l.length})</h2><div class="g" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))">${l.map(t=>`<button class="c" data-a="sopp" data-id="${t.id}"${teamGlow(t)}>${tile(t,44)}<span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(t.name)}</b><small style="overflow-wrap:anywhere">${esc(t.league||'No league')} · ${plural(scCount(t),'game')}</small></span></button>`).join('')}</div>`}).join('');
+ return regs.map(r=>{const l=rows.filter(t=>(t.region||OTHER_REGION)===r);return `<h2 class="hh" style="margin-top:16px">${esc(r)} (${l.length})</h2><div class="g" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))">${l.map(t=>`<button class="c" data-a="sopp" data-id="${t.id}"${teamGlow(t)}>${tile(t,44)}<span style="min-width:0"><b style="overflow-wrap:anywhere">${esc(t.name)}</b><small style="overflow-wrap:anywhere">${esc(t.league||'No league')} · ${plural(scCount(t),'game')}</small>${scHasLp(t)?'':'<small class="nolp">No Liquipedia page</small>'}</span></button>`).join('')}</div>`}).join('');
 }
 // the page title inside a team's Liquipedia link; '' when it is not one
 const lpKeepOld=(aliases,oldLp,newLp,name,taken)=>{const o=String(oldLp||'').replace(/_/g,' ').trim();if(!o||norm(o)===norm(String(newLp||'').replace(/_/g,' '))||norm(o)===norm(name||'')||aliases.some(a=>norm(a)===norm(o))||taken?.(o))return aliases;return[...aliases,o]};
@@ -8464,7 +8466,7 @@ const A={
  sodel:()=>{const t=sco.teams.find(x=>x.id===sco.form.id);askDel('Stop tracking this opponent?',t.name+' is removed from your opponents. Imported matches, rounds and vetoes stay in your libraries.','sodelyes',t.id)},
  sodelyes:async(d,b)=>{b.disabled=true;const r=await sb.from('scout_teams').delete().eq('id',d.id).select();$('#dlg').close();if(r.error||!r.data.length)return toast(r.error?scErr(r.error):'You do not have permission to make that change.');sdirty=false;sco.teams=sco.teams.filter(t=>t.id!==d.id);sco.form=null;sco.page='home';render();toast('Opponent removed')},
  scnote:(d,b)=>scnSave(b),
- scleague:d=>{sco.league=d.l;render()},
+ scleague:d=>{sco.league=d.l;render()},scnolp:()=>{sco.noLp=!sco.noLp;render()},
  scfclear:()=>{sco.f[sco.kind]={};render()},
  scpick:()=>$('#sccsv').click(),
  scimpx:()=>{sco.imp=null;render()},
