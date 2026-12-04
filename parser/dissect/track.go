@@ -491,6 +491,40 @@ func (r *Reader) buildTracks() {
 			size[r.Header.Teams[p.TeamIndex].Role]++
 		}
 	}
+	// A player who stands still has no positions: someone who waits at spawn is first seen when they move. A team short of
+	// bodies gets the longest-lived ones left over (not drones or gadgets, which are short-lived or also move as drones;
+	// Iana's copy lasts under 20 seconds).
+	if len(rest) > 0 && len(att) > 0 {
+		in := map[uint32]bool{}
+		for _, o := range att {
+			in[o.id] = true
+		}
+		start := att[0].firstT
+		late := make([]*obj, 0)
+		for _, o := range rest {
+			if len(o.points) == 0 || in[o.id] || o.count < 150 || drones[o.id] != nil {
+				continue
+			}
+			if o.firstT > start && o.points[len(o.points)-1].T-o.firstT > 25 {
+				late = append(late, o)
+			}
+		}
+		sort.Slice(late, func(i, j int) bool { return late[i].count > late[j].count })
+		for _, o := range late {
+			if len(att) >= size[Attack] || len(att) >= 5 {
+				break
+			}
+			att = append(att, o)
+		}
+		// until they move they are where they were first seen
+		for _, o := range att {
+			if len(o.points) > 0 && o.firstT > start+1 {
+				p := o.points[0]
+				p.T = start
+				o.points = append([]TrackPoint{p}, o.points...)
+			}
+		}
+	}
 	pick := func(l []*obj, k int) []*obj {
 		sort.Slice(l, func(i, j int) bool { return l[i].count > l[j].count })
 		if k <= 0 || k > 5 {
