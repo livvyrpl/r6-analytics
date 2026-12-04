@@ -3597,7 +3597,7 @@ function rpBar(){
   if(v.util!==false)for(const e of rpEvents(R))if(e.t<=t&&e.t>t0&&(v.team==null||v.team<0||e.team<0||e.team===v.team))l.push([e.t,`<div><span style="color:${e.team>=0?rpTeamCol(e.team):'#ffb020'}">${esc(e.who||e.what)}</span> <span${e.open?' style="color:#ffb300"':' class="mu"'}>${esc(e.open?e.txt+' ('+e.what+')':e.who?e.what:'')}</span></div>`]);
   const col=n=>rpTeamCol(R.players.find(p=>p.username===n)?.teamIndex);for(const k of R.kills||[]){const kt=rpKillT(R,k);if(kt<=t&&kt>t0)l.push([kt,`<div><span style="color:${col(k.killer)}">${esc(k.killer)}</span> <span class="mu">${k.headshot?'⌖':'›'}</span> <span style="color:${col(k.target)}">${esc(k.target)}</span></div>`])}
   const side=!!kf.closest('.rpside'),h=l.sort((x,y)=>x[0]-y[0]).slice(side?-40:-8).map(x=>x[1]).join(''),key=(side?kf.clientHeight:'')+'|'+h;
-  if(kf.dataset.h!==key){kf.innerHTML=h;kf.dataset.h=key;if(side)while(kf.firstChild&&kf.scrollHeight>kf.clientHeight)kf.firstChild.remove()}}
+  if(kf.dataset.h!==key){kf.innerHTML=h;kf.dataset.h=key}if(side)while(kf.firstChild&&kf.scrollHeight>kf.clientHeight)kf.firstChild.remove()}
 }
 // kill time on the round's own clock: the death time the parser worked out, or the timer the kill feed shows
 const rpKillT=(R,k)=>{const d=R.clock?.deaths?.[k.target];if(d!=null)return d;const c=R.clock||{};return (c.actionStart||0)+((c.actionSeconds||180)-(k.time||0))};
