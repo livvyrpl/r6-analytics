@@ -5836,7 +5836,7 @@ function scoutV(){
 const libTabs=()=>`<div class="row wrap" style="gap:8px;margin-bottom:16px" role="group" aria-label="Scouting pages">${[['sct','Opponents',sco.page==='home'],['slm','Match Library',sco.page==='lib'&&sco.kind==='m'],['slr','Round Library',sco.page==='lib'&&sco.kind==='r'],['slv','Vetoes',sco.page==='lib'&&sco.kind==='v']].map(x=>`<button class="ch" data-a="${x[0]}" aria-pressed="${x[2]}">${x[1]}</button>`).join('')}</div>`;
 const scOwn=t=>[t.name,...(t.aliases||[])].some(isOwnName)||t.site_team_id===cur.id,scShown=()=>sco.teams.filter(t=>!scOwn(t));
 // does the team have its Liquipedia page linked
-// LOGOS FROM LIQUIPEDIA: a team with a Liquipedia link and no logo gets its logo (a logo added by hand is never replaced),
+// LOGOS FROM LIQUIPEDIA: a team with no logo gets its logo from Liquipedia, by its link or else its name (a logo added by hand is never replaced),
 // and a team still on the default colour gets the main colour of its logo.
 async function logoColor(blob){
  try{const bm=await createImageBitmap(blob),c=document.createElement('canvas'),S=64;c.width=c.height=S;const x=c.getContext('2d'),k=Math.min(S/bm.width,S/bm.height);x.drawImage(bm,(S-bm.width*k)/2,(S-bm.height*k)/2,bm.width*k,bm.height*k);
@@ -5857,20 +5857,22 @@ async function logoColor(blob){
 const logoDefault=t=>{const h=normHex(t?.color);return !h||h==='#e07cc0'};
 async function lpLogos(b){
  if(lpLogos.on)return toast('Already pulling logos: see Activity.');
- const s=sco,need=scShown().filter(t=>scHasLp(t)&&!logoOk(t.logo_url)),tint=scShown().filter(t=>logoOk(t.logo_url)&&logoDefault(t));
- if(!need.length&&!tint.length)return toast(scShown().some(scHasLp)?'Every team with a Liquipedia link already has a logo and a colour.':'No team has a Liquipedia link yet.');
+ const s=sco,need=scShown().filter(t=>!logoOk(t.logo_url)),tint=scShown().filter(t=>logoOk(t.logo_url)&&logoDefault(t));
+ if(!need.length&&!tint.length)return toast('Every team already has a logo and a colour.');
  lpLogos.on=true;if(b)b.disabled=true;let stop=false,done=0,miss=0,col=0,err='';const n=need.length+tint.length,job=actStart('Logos from Liquipedia',()=>{stop=true}),tick=()=>actSet(job,{detail:(done+miss+col)+' of '+n,pct:Math.round((done+miss+col)/n*100)});
- const lpName=t=>String(t.source_ids.liquipedia).replace(/_/g,' ').trim();
+ // the Liquipedia page, or the team name for a team without a link
+ const lpName=t=>String(scHasLp(t)?t.source_ids.liquipedia:t.name).replace(/_/g,' ').trim();
  try{
-  for(let i=0;i<need.length&&!stop&&!err;i+=20){
-   const part=need.slice(i,i+20);let r;
+  for(let i=0;i<need.length&&!stop&&!err;i+=8){
+   const part=need.slice(i,i+8);let r;
    try{r=await sb.functions.invoke('liquipedia-logos',{body:{pages:part.map(lpName)}})}catch(e){err='The logo service could not be reached. Deploy liquipedia-logos in Supabase, then try again.';break}
    if(r.error||r.data?.error){const m=String(r.data?.error||r.error?.message||r.error);err=/404|not found|failed to send/i.test(m)?'The logo service is not set up yet. Deploy liquipedia-logos in Supabase, then try again.':m;break}
    const got=new Map((r.data?.logos||[]).map(x=>[norm(x.page),x]));
    for(const t of part){if(stop)break;const x=got.get(norm(lpName(t)));if(!x){miss++;tick();continue}
     const type=x.type||'image/png',blob=new Blob([Uint8Array.from(atob(x.data),c=>c.charCodeAt(0))],{type}),ext=/svg/.test(type)?'svg':/jpe?g/.test(type)?'jpg':/webp/.test(type)?'webp':'png',path='lp/'+crypto.randomUUID()+'.'+ext;
     const up=await sb.storage.from('logos').upload(path,blob,{contentType:type});if(up.error){err=/row-level security/i.test(up.error.message)?'Only coaches and assistant coaches can save logos.':up.error.message;break}
-    const row={logo_url:sb.storage.from('logos').getPublicUrl(path).data.publicUrl};if(x.title&&x.title!==lpName(t)&&squash(x.title)===squash(lpName(t)))row.source_ids={...(t.source_ids||{}),liquipedia:x.title};if(logoDefault(t)){const c=await logoColor(blob);if(c)row.color=c}
+    const row={logo_url:sb.storage.from('logos').getPublicUrl(path).data.publicUrl};// the right page under another spelling, or a team without a link whose page was found by its name: the link is saved
+    if(x.title&&(!scHasLp(t)||x.title!==lpName(t))&&squash(x.title)===squash(lpName(t)))row.source_ids={...(t.source_ids||{}),liquipedia:x.title};if(logoDefault(t)){const c=await logoColor(blob);if(c)row.color=c}
     // saved only while the team still has no logo (an old Liquipedia link that cannot show counts as none), so one added by hand in the meantime is kept
     const q0=sb.from('scout_teams').update(row).eq('id',t.id),w=await (t.logo_url?q0.eq('logo_url',t.logo_url):q0.or('logo_url.is.null,logo_url.eq.""')).select('id');if(w.error){err=w.error.message;break}
     if(w.data?.length){Object.assign(t,row);done++}else miss++;tick()}

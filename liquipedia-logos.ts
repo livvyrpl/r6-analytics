@@ -13,15 +13,19 @@ const API = 'https://liquipedia.net/rainbowsix/api.php';
 const HEAD = { 'User-Agent': 'LivAnalytics/1.0 (https://livanalytics.xyz)', 'Accept-Encoding': 'gzip' };
 const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let last = 0;
-async function api(params: Record<string, string>) {
+async function api(params: Record<string, string>, base = API) {
   const wait = last + 2100 - Date.now();
   if (wait > 0) await nap(wait);
   last = Date.now();
-  const r = await fetch(API + '?' + new URLSearchParams({ format: 'json', formatversion: '2', ...params }), { headers: HEAD });
+  const r = await fetch(base + '?' + new URLSearchParams({ format: 'json', formatversion: '2', ...params }), { headers: HEAD });
   if (!r.ok) throw new Error('Liquipedia answered ' + r.status);
   return await r.json();
 }
 const sq = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+// a team's name without the usual extra words, to match a picture to a team with no page: "NineFly Esports darkmode.png" -> "ninefly"
+const core = (s: string) => sq(s.replace(/^File:/i, '').replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' ')
+  .replace(/\b(allmode|darkmode|lightmode|full|logo|std|icon|(19|20)\d\d)\b/gi, ' ').replace(/\b(esports?|gaming|team|club|gg|r6)\b/gi, ' '));
+const COMMONS = 'https://liquipedia.net/commons/api.php';
 
 // the logo's own name from the picture in the team's info box: "FURIA Esports full darkmode.png" -> "furiaesports"
 const stem = (f: string) => sq(f.replace(/^File:/i, '').replace(/\.[a-z0-9]+$/i, '').replace(/\b(full|text|wordmark|horizontal|logo|allmode|darkmode|lightmode|std|icon|(19|20)\d\d)\b/gi, ' '));
@@ -117,6 +121,18 @@ Deno.serve(async (req) => {
     // 2. pick the logo of each
     const chosen = new Map<string, string>();
     for (const w of want) { const t = back.get(w); if (!t) continue; const f = pick(t, imgs.get(t) || [], box.get(t) || []); if (f) chosen.set(w, f); }
+    // a team with no page (or no logo on it): Liquipedia's shared picture library, a logo named exactly like the team
+    const fromCommons = new Set<string>();
+    for (const w of want.filter((x) => !chosen.has(x)).slice(0, 8)) {
+      const c = core(w);
+      if (c.length < 3) continue;
+      // the name without Team / Esports / Gaming around it ("No Pressure", "NineFly", "Cholos")
+      const base = w.replace(/^\s*team\s+/i, '').replace(/\s+(esports?|gaming|club|gg|r6)\s*$/i, '').trim() || w, pre = base.charAt(0).toUpperCase() + base.slice(1);
+      const j = await api({ action: 'query', list: 'allimages', aiprefix: pre.replace(/ /g, '_'), ailimit: '100' }, COMMONS);
+      const files = (j.query?.allimages || []).map((x: { name: string }) => x.name.replace(/_/g, ' ')).filter((f: string) => core(f) === c);
+      const f = pick(w, [], files);
+      if (f) { chosen.set(w, f); fromCommons.add(w); }
+    }
     const files = [...new Set(chosen.values())];
     const info = new Map<string, { url: string; mime: string }>();
     if (files.length) {
@@ -142,7 +158,7 @@ Deno.serve(async (req) => {
       if (!r.ok) { missing.push(w); continue; }
       const buf = new Uint8Array(await r.arrayBuffer());
       if (buf.length > 3 * 1024 * 1024) { missing.push(w); continue; }
-      logos.push({ page: w, title: back.get(w) || w, file: f, type: i.mime || r.headers.get('content-type') || 'image/png', data: b64(buf) });
+      logos.push({ page: w, title: fromCommons.has(w) ? '' : back.get(w) || '', file: f, type: i.mime || r.headers.get('content-type') || 'image/png', data: b64(buf) });
     }
     return out({ logos, missing });
   } catch (e) {
