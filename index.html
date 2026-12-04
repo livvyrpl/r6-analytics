@@ -7072,7 +7072,7 @@ function gapRows(team){
    veto:vetoed.has(r.match_date+'|'+pairOf(r)),
    bans:rows.every(x=>(x.our_atk_ban||x.our_def_ban)&&(x.opp_atk_ban||x.opp_def_ban)),
    // scoreboards load a moment after the page: not counted as missing until they are there
-   board:sco.sb===undefined||rows.every(hasBoard),
+   board:!Array.isArray(sco.sb)||rows.every(hasBoard),
    log:rows.every(x=>rs(x).length>0),
    ops:rows.every(x=>rs(x).some(y=>y.operator_1)),
    vod:rows.every(x=>x.vod_link||x.no_vod),novod:rows.every(x=>x.no_vod||x.vod_link)&&rows.some(x=>x.no_vod&&!x.vod_link),
@@ -7680,7 +7680,9 @@ const dupBtn=(rows,st='')=>{const d=seriesDups(rows);return d?`<button class="no
 // SERIES DETAILS FROM SOURCES (match-bans Edge Function): op bans, the map veto in order and the map order,
 // from the official match page first and siege.gg second
 // SCOREBOARDS: one row per player per map, typed in on the edit page or read from the official match page
-function sbLoad(s){s.sbP=allRows(()=>sb.from('scout_scoreboard').select('*').eq('owner_team_id',s.tid).order('id')).then(b=>{if(sco!==s)return;s.sb=b.error?null:b.data;if(view==='sc'&&['match','gaps','opp'].includes(s.page)&&!sdirty&&!autoPending()&&!$('#dlg')?.open)render()});return s.sbP}
+// SCOREBOARDS load in the background; a failed load (a hiccup on Supabase's side) is tried twice more before giving up
+function sbLoad(s){const get=async()=>{let b;for(const w of [0,1500,4000]){if(w)await new Promise(r=>setTimeout(r,w));if(sco!==s)return{};b=await allRows(()=>sb.from('scout_scoreboard').select('*').eq('owner_team_id',s.tid).order('id')).catch(e=>({error:e}));if(!b.error)return b}return b};
+ s.sbP=get().then(b=>{if(sco!==s||!b)return;s.sbErr=b.error?(b.error.message||String(b.error)):'';s.sb=b.error?null:b.data;if(view==='sc'&&['match','gaps','opp'].includes(s.page)&&!sdirty&&!autoPending()&&!$('#dlg')?.open)render()});return s.sbP}
 const sbFor=x=>{const s=sco;if(!x||!Array.isArray(s?.sb))return[];if(!s._sbi||s._sbi.a!==s.sb){const m=new Map();s.sb.forEach(r=>{(m.get(r.scout_match_id)||m.set(r.scout_match_id,[]).get(r.scout_match_id)).push(r)});s._sbi={a:s.sb,m}}return(s._sbi.m.get(x.id)||[]).slice().sort((a,b)=>a.side-b.side||a.slot-b.slot)};
 // a map counts as having a scoreboard with a replay, typed or read rows, or when marked No data
 const hasBoard=x=>!!x.replay_match_id||!!x.board_none||sbFor(x).length>0;
@@ -7746,7 +7748,7 @@ function sbView(g,T1,T2,c1,c2){
 }
 function sbEdit(g,T1,T2,c1,c2){
  const head=(right='')=>`<div class="row wrap" style="justify-content:space-between;gap:8px"><div style="min-width:0"><h2 style="font-size:15px;font-weight:600">Scoreboard</h2><p class="mu" style="font-size:12.5px">${right}</p></div>`;
- if(!Array.isArray(sco.sb))return `<section class="cd mvc" style="gap:8px;margin-bottom:16px">${head(sco.sb===undefined?'Loading…':'The scoreboard needs a database update. Paste stage40.sql into the Supabase SQL Editor and run it.')}</div></section>`;
+ if(!Array.isArray(sco.sb))return `<section class="cd mvc" style="gap:8px;margin-bottom:16px">${head(sco.sb===undefined?'Loading…':/scout_scoreboard|does not exist|schema cache/i.test(sco.sbErr||'')?'The scoreboard needs a database update. Paste stage40.sql into the Supabase SQL Editor and run it.':`The scoreboards could not be loaded${sco.sbErr?' ('+esc(sco.sbErr)+')':''}. <button class="no" data-a="sbretry" style="margin-left:6px">Try again</button>`)}</div></section>`;
  const vod=/^https?:\/\//i.test(g.vod_link||'')?`<a class="vod" href="${esc(g.vod_link)}" target="_blank" rel="noopener noreferrer">▶ Watch VOD beside this</a>`:'';
  const none=!!g.board_none,noneB='board_none' in g?`<button type="button" class="no" style="height:32px" data-a="sbnone" data-v="${none?'':'1'}">${none?'Undo No data':'No data'}</button>`:'';
  if(none)return `<section class="cd mvc" id="sbsec" style="gap:10px;margin-bottom:16px">${head('Marked as No data, so this map is not flagged for a missing scoreboard.')}${noneB}</div></section>`;
@@ -8792,6 +8794,7 @@ const RG_A={
  rsfill:(d,b)=>rsBackfill(an.tid,b),
  opsort:d=>{if(!pl)return;const o=pl.osort||{k:'n',d:-1};pl.osort=o.k===d.k?{k:d.k,d:-o.d}:{k:d.k,d:d.k==='op'?1:-1};render()},
  phscr:d=>{const x=d.o==='pl'?pl:ros;if(x){x.scr=!x.scr;render()}},phclr:d=>{const x=d.o==='pl'?pl:ros;if(x){x.from=x.to='';render()}},
+ sbretry:()=>{if(!sco)return;sco.sb=undefined;sco.sbErr='';sbLoad(sco);render()},
  rgsb:d=>{const G=RG.get(d.rg);if(!G)return;G.sb=[];rgPaint(G);asSoon('rgsb:'+G.key,()=>G.saveSb(G),300)},
  rgsbx:d=>{const G=RG.get(d.rg);if(!G||!confirm('Remove this map\'s scoreboard?'))return;G.sb=null;rgPaint(G);asSoon('rgsb:'+G.key,()=>G.saveSb(G),100)}
 };
