@@ -2801,9 +2801,9 @@ function asPvBoxH(b,lbl){
 }
 // a track's points on the picture (before zoom), worked out once per picture size
 const asPvPts=new WeakMap();
-function asPvTrack(tr,P,W,H,R0,fk){
- const c=asPvPts.get(tr);if(c&&c.W===W&&c.H===H&&c.img===(P.img||null)&&c.R0===R0&&c.fk===fk)return c.l;
- const l=tr.points.map(q=>{const fl=rpFloorOf(q[3]),[x,y]=P.p(q[1],q[2],fl);return[q[0],x,y,fl]});asPvPts.set(tr,{W,H,img:P.img||null,R0,fk,l});return l;
+function asPvTrack(tr,P,W,H,R0,fk,R){
+ const c=asPvPts.get(tr);if(c&&c.W===W&&c.H===H&&c.img===(P.img||null)&&c.R0===R0&&c.fk===fk)return c.l;const rz=rpRoofZ(R);
+ const l=tr.points.map(q=>{const fl=rpFloorOf(q[3]),[x,y]=P.p(q[1],q[2],fl);return[q[0],x,y,fl,q[3]>rz]});asPvPts.set(tr,{W,H,img:P.img||null,R0,fk,l});return l;
 }
 // each round its own colour. Still: the chosen part of the round, a dot where it starts and a ring where it ends (a cross
 // where they died). Playing: where they are at that moment, with the line of how they got there.
@@ -2816,18 +2816,18 @@ function asPvPaint(b){
   rpv.zoom=z;rpv.panX=st.px;rpv.panY=st.py;rpDraw(cv);const g=cv.getContext('2d'),heads=[];g.lineJoin='round';
   b.part.forEach((o,j)=>{if(st.off.has(o.x.r.id))return;const R=o.s.R,c=R.clock||{},pre=asPvPre(R),win=asPvWin(pre),deaths=c.deaths||{},col=AS_PCOL[j];
    const cross=(x,y,n)=>{g.beginPath();g.moveTo(x-n,y-n);g.lineTo(x+n,y+n);g.moveTo(x+n,y-n);g.lineTo(x-n,y+n);g.stroke()};
-   asPvMine(o).forEach(tr=>{const l=asPvTrack(tr,P1,W,H,R0,fk),die=deaths[tr.username]??1e9;
-    const line=(a,e,al)=>{let first=null,last=null,lf=null;g.strokeStyle=col+al;g.lineWidth=one?2.4:1.6;g.beginPath();for(const q of l){if(q[0]<a)continue;if(q[0]>e)break;const x=X(q[1]),y=Y(q[2]);if(lf!==q[3]){g.moveTo(x,y);lf=q[3]}else g.lineTo(x,y);first=first||q;last=q}return[first,last,lf]};
+   asPvMine(o).forEach(tr=>{const l=asPvTrack(tr,P1,W,H,R0,fk,R),die=deaths[tr.username]??1e9;
+    const line=(a,e,al)=>{let first=null,last=null,lf=null;g.strokeStyle=col+al;g.lineWidth=one?2.4:1.6;g.beginPath();for(const q of l){if(q[0]<a)continue;if(q[0]>e)break;first=first||q;last=q;if(q[4]){lf=null;continue}const x=X(q[1]),y=Y(q[2]);if(lf!==q[3]){g.moveTo(x,y);lf=q[3]}else g.lineTo(x,y)}return[first,last,lf]};
     if(st.t==null){const [a,q]=line(win[0],Math.min(win[1],die),one?'e6':'b0');g.stroke();if(!a||a===q)return;g.fillStyle=col;g.beginPath();g.arc(X(a[1]),Y(a[2]),3.2,0,7);g.fill();g.strokeStyle=col;g.lineWidth=2;g.beginPath();g.arc(X(q[1]),Y(q[2]),5,0,7);g.stroke();if(die<=win[1])cross(X(q[1]),Y(q[2]),4);return}
     const t=st.t+pre,T=Math.min(t,die),m=pv.lines||'far',p=rpAt(tr,T);
     if(m==='whole'){line(win[0],die,'40');g.stroke()}
     const fl=p&&rpFloorOf(p.z),[px,py]=p?P1.p(p.x,p.y,fl):[0,0],[,,lf]=line(m==='10'?Math.max(pre,t-10):pre,T,one?'e6':'b0');if(p&&lf===fl)g.lineTo(X(px),Y(py));g.stroke();
-    if(p)heads.push({x:X(px),y:Y(py),p,fl,col,cross,dead:t>=die,over:t>(tr.points[tr.points.length-1][0]+1.5),op:R.players.find(q=>q.username===tr.username)?.operator||''})})});
+    const rf=p&&p.z>rpRoofZ(R),ra=rf?rpRoofAt(rpProj(cv),W,H,Y(py)):null;if(p)heads.push({rf,x:ra?ra[0]:X(px),y:ra?ra[1]:Y(py),p,fl,col,cross,dead:t>=die,over:t>(tr.points[tr.points.length-1][0]+1.5),op:R.players.find(q=>q.username===tr.username)?.operator||''})})});
   // the players on top of every line, living ones last
   const off=P1.img&&rpIsOff(P1.img.src)&&P1.k?(rpv.ms.floors[0]?.s||10)*P1.k*z:0,r=off?Math.max(8,Math.min(13,off*1.2)):9,P=rpProj(cv);
   heads.sort((a,c)=>c.dead-a.dead).forEach((h,i)=>{const{x,y,col}=h,more=heads.slice(i+1).filter(q=>!q.dead&&Math.hypot(q.x-x,q.y-y)<r).length;
    if(h.dead){g.strokeStyle='#000';g.lineWidth=5;h.cross(x,y,r*.6);g.strokeStyle=col;g.lineWidth=3;h.cross(x,y,r*.6);return}
-   g.globalAlpha=h.over?.5:1;if(h.p.yaw!=null){const a=h.p.yaw*Math.PI/180,[x2,y2]=P.p(h.p.x+Math.cos(a),h.p.y+Math.sin(a),h.fl),an=Math.atan2(y2-y,x2-x);if(x2!==x||y2!==y){g.fillStyle=col;g.beginPath();g.moveTo(x+Math.cos(an)*(r+9),y+Math.sin(an)*(r+9));g.lineTo(x+Math.cos(an+.5)*(r+1),y+Math.sin(an+.5)*(r+1));g.lineTo(x+Math.cos(an-.5)*(r+1),y+Math.sin(an-.5)*(r+1));g.closePath();g.fill()}}
+   g.globalAlpha=h.over?.5:1;if(h.rf){g.font='700 10.5px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='top';g.strokeStyle='rgba(0,0,0,.85)';g.lineWidth=3;g.strokeText('↑ Roof',x,y+r+5);g.fillStyle='#fff';g.fillText('↑ Roof',x,y+r+5)}else if(h.p.yaw!=null){const a=h.p.yaw*Math.PI/180,[x2,y2]=P.p(h.p.x+Math.cos(a),h.p.y+Math.sin(a),h.fl),an=Math.atan2(y2-y,x2-x);if(x2!==x||y2!==y){g.fillStyle=col;g.beginPath();g.moveTo(x+Math.cos(an)*(r+9),y+Math.sin(an)*(r+9));g.lineTo(x+Math.cos(an+.5)*(r+1),y+Math.sin(an+.5)*(r+1));g.lineTo(x+Math.cos(an-.5)*(r+1),y+Math.sin(an-.5)*(r+1));g.closePath();g.fill()}}
    // on the same spot: the ones underneath get a wider ring, so every round's colour shows
    g.fillStyle='#111';g.beginPath();g.arc(x,y,r+2+more*4,0,7);g.fill();g.strokeStyle=col;g.lineWidth=3;g.stroke();const io=rpImage(rpOpUrl(h.op));if(io)g.drawImage(io,x-r*.85,y-r*.85,r*1.7,r*1.7);else{g.fillStyle=col;g.beginPath();g.arc(x,y,r*.5,0,7);g.fill()}g.globalAlpha=1})}finally{rpv=keep}
  const e=k=>document.getElementById(b.id+k),tm=e('-tm'),sk=e('-sk'),pl=e('-pl');
@@ -3216,6 +3216,22 @@ function rpOpen(key,R,title){
  const cnt=ms.floors.map(()=>0);R.tracks.forEach(tr=>{const p=rpAt(tr,rpv.t+20);if(p){const i=rpFloorOf(p.z);if(i>=0)cnt[i]++}});rpv.floor=cnt.indexOf(Math.max(...cnt));if(rpv.floor<0)rpv.floor=0;
 }
 function rpStop(){if(rpv){rpv.playing=false;cancelAnimationFrame(rpv.raf)}}
+// ON THE ROOF: well above where players stand on the top floor (the highest height the defenders spend real time at; a jump
+// or a vault stays under it). On the roof a player is drawn beside the map, not over the rooms below.
+const rpRoofs=new WeakMap();
+function rpRoofZ(R){
+ const f=rpv?.ms?.floors,top=f?.[f.length-1];if(!rpv?.ms?.cal||!top||!R?.tracks)return Infinity;
+ const was=rpRoofs.get(R);if(was&&was.z0===top.z0)return was.z;
+ const di=(R.teams||[]).findIndex(t=>/^def/i.test(t.role||'')),lvl=own=>{const h=new Map();let n=0;R.tracks.forEach(t=>{if(own&&t.teamIndex!==di)return;t.points.forEach(q=>{if(q[3]<top.z0||!own&&q[3]>top.z0+3.5)return;const k=Math.round(q[3]*4);h.set(k,(h.get(k)||0)+1);n++})});if(n<40)return null;let b=null;h.forEach((c,k)=>{if(c>=n*.08&&(b===null||k>b))b=k});return b===null?null:b/4};
+ const l=lvl(true)??lvl(false),z=l===null?top.z0+4.5:l+2.3;let any=false;R.tracks.forEach(t=>{if(!any)any=t.points.some(q=>q[3]>z)});
+ rpRoofs.set(R,{z0:top.z0,z,any});return z;
+}
+const rpRoofAny=R=>{rpRoofZ(R);return!!(rpv?.ms?.cal&&rpRoofs.get(R)?.any)};
+// where a player on the roof goes: outside the picture, level with where they are, on the side nearer the top floor's drawing
+function rpRoofAt(P,W,H,y){
+ const F=rpv.ms.floors[rpv.ms.floors.length-1],c=P.cr,m=P.sheet&&F.crop?(F.crop[0]+F.crop[2])/2:c[0],left=m<=(c[0]+c[2])/2,x=left?P.ox+c[0]*P.k-30:P.ox+c[2]*P.k+30;
+ return[Math.max(26,Math.min(W-26,x)),Math.max(24,Math.min(H-34,y)),left];
+}
 const rpFloorOf=z=>{const f=rpv.ms.floors;for(let i=0;i<f.length;i++)if(z>=f[i].z0&&z<f[i].z1)return i;return z<(f[0]?.z0??0)?0:f.length-1};
 const rpEnd=()=>Math.max(rpv.R.clock?.end||0,...rpv.R.tracks.map(t=>t.points.length?t.points[t.points.length-1][0]:0));
 const rpTeamCol=i=>i===0?'#3d8ef3':'#f0913a';
@@ -3321,7 +3337,7 @@ const RP_GAD={'2D1E3A9A':'Signal Disruptor','2D1AAB9A':'Welcome Mat','D2F8F39A':
  // matched to their operator over 157 pro rounds (always on that operator's team, and in nearly all of that operator's rounds)
  'F69084B2/57FCA816':'Kiba Barrier','F69084B2/2E34C116':'Razorbloom Shell','F69084B2/2D1A4616':'Grzmot Mine','F69084B2/2DDF8416':'F-NATT Dread Mine','133B5172/F69084B2':'Black Eye','133B519A/EF4958B2':'Surya Gate','F69084B2/2D171916':'Mag-NET','F69084B2/8D31C616':'Zoto Canister','F69084B2/2D1C9716':'Rtila Electroclaw','F69084B2/AA483F16':'T.R.I.P. Connector','F3117916':'Gas Grenade','59F6D09A/33C17729':'Defuser'};
 // pictures of each gadget, seen from above (gadgets/)
-const RP_GAD_IMG={'Bulletproof Camera':'bulletproofcam','Impact Grenade':'impactgrenade','Claymore':'claymore','Proximity Alarm':'proximitymine','Prisma':'alibi','Evil Eye':'maestro','Entry Denial Device':'kapkan','Gu Mine':'lesion','Yokai':'echo','Trax Stingers':'traxstingers','Argus Launcher':'zero','Pest Launcher':'mozzie','Drone':'drone','ADS':'jager','Signal Disruptor':'mute','Shock Wire':'bandit','Volcán Canister':'goyo','Nitro Cell':'nitrocell','Kóna Station':'thunderbird','Banshee':'melusibanshee','Black Mirror':'mira','Kiba Barrier':'azamitopdown','Razorbloom Shell':'thorn','Grzmot Mine':'ela','Black Eye':'valkyrie','Surya Gate':'arunigate','Mag-NET':'wamai','Rtila Electroclaw':'kaid','Gas Grenade':'smoke','Deployable Shield':'shieldtopdown','Barbed Wire':'barb','Welcome Mat':'frost','F-NATT Dread Mine':'fnatt','Defuser':'defuser','T.R.I.P. Connector':'trip','Zoto Canister':'zoto'};
+const RP_GAD_IMG={'Bulletproof Camera':'bulletproofcam','Impact Grenade':'impactgrenade','Claymore':'claymore','Proximity Alarm':'proximitymine','Prisma':'alibi','Evil Eye':'maestro','Entry Denial Device':'kapkan','Gu Mine':'lesion','Yokai':'echo','Trax Stingers':'traxstingers','Argus Launcher':'zero','Pest Launcher':'mozzie','Drone':'drone','Shock Drone':'shockdrone','RCE-Ratero':'ratero','ADS':'jager','Signal Disruptor':'mute','Shock Wire':'bandit','Volcán Canister':'goyo','Nitro Cell':'nitrocell','Kóna Station':'thunderbird','Banshee':'melusibanshee','Black Mirror':'mira','Kiba Barrier':'azamitopdown','Razorbloom Shell':'thorn','Grzmot Mine':'ela','Black Eye':'valkyrie','Surya Gate':'arunigate','Mag-NET':'wamai','Rtila Electroclaw':'kaid','Gas Grenade':'smoke','Deployable Shield':'shieldtopdown','Barbed Wire':'barb','Welcome Mat':'frost','F-NATT Dread Mine':'fnatt','Defuser':'defuser','T.R.I.P. Connector':'trip','Zoto Canister':'zoto'};
 const rpGadImg=nm=>{if(!rpGadImg.m){rpGadImg.m={};for(const [k,v] of Object.entries(RP_GAD_IMG))rpGadImg.m[k.toLowerCase()]=v}return rpGadImg.m[String(nm).toLowerCase()]||''};
 // the codes of everyday gadgets differ by operator (00003780 family): placed in prep by the defenders is barbed wire, thrown by them is a nitro cell
 // game item ids to names (game data, as listed by wnc-replay/replay-tool), for the gadgets the replay names by item id
@@ -3369,7 +3385,7 @@ function rpDrawUtil(g,P,o){
  const tm=u=>one>=0&&u.teamIndex>=0&&u.teamIndex!==one;
  // smoke grenades that went off
  for(const gd of R.gadgets||[]){if(tm(gd)||rpGadName(gd,R)!=='Smoke Grenade')continue;const t0=gd.end||gd.t+1.5;if(t<t0||t>t0+RP_CLOUD[0])continue;const fl=rpFloorOf(gd.z+0.3),here=P.sheet||fl===v.floor;if(here||v.others)area(gd.x,gd.y,fl,RP_CLOUD[1],RP_CLOUD[2],here?1:0.3)}
- rpDrawUses(g,P,{v,R,t,one,r0,r1:Math.max(r0*1.6,sz+6),lab,tm,mpp});
+ rpDrawUses(g,P,{W:o.W,H:o.H,v,R,t,one,r0,r1:Math.max(r0*1.6,sz+6),lab,tm,mpp});
  (R.utility||[]).forEach((u,i)=>{
   if(t<u.t0||tm(u))return;const d=RP_USE[u.what]||[''],fl=rpFloorOf(u.z+0.3),here=P.sheet||fl===v.floor;if(!here&&!v.others)return;const a=here?1:0.3,col=u.teamIndex>=0?rpTeamCol(u.teamIndex):'#ffb020';g.globalAlpha=a;
   const [x,y]=P.p(u.x,u.y,fl);
@@ -3409,7 +3425,7 @@ function rpFly(g,x0,y0,x1,y1,k,bend,col){
 const RP_BOOM={'Frag Grenade':[4.5,'255,120,30',3],'Nitro Cell':[0,'255,120,30',4],'Impact Grenade':[1.5,'255,140,40',2],'Stun Grenade':[2,'255,255,235',3],'EMP Grenade':[1.5,'90,160,255',4],'Claymore':[0,'255,120,30',3],'Razorbloom Shell':[0,'255,80,60',3],'Grzmot Mine':[0,'120,255,200',3.2],'Gas Grenade':[0,'190,215,40',2],'Proximity Alarm':[0,'255,230,80',2.5],'F-NATT Dread Mine':[0,'170,60,200',3]};
 function rpDrawUses(g,P,o){
  const {v,R,t,one,r0,r1,lab,tm,mpp}=o,deaths=R.clock?.deaths||{};
- const at=(n,tt)=>{const tr=(R.tracks||[]).find(x=>x.username===n);if(!tr)return null;const q=rpAt(tr,tt);if(!q)return null;const fl=rpFloorOf(q.z),[x,y]=P.p(q.x,q.y,fl);let ang=0;if(q.yaw!=null){const a=q.yaw*Math.PI/180,[x2,y2]=P.p(q.x+Math.cos(a),q.y+Math.sin(a),fl);ang=Math.atan2(y2-y,x2-x)}return{x,y,fl,ang,q,here:P.sheet||fl===v.floor}};
+ const at=(n,tt)=>{const tr=(R.tracks||[]).find(x=>x.username===n);if(!tr)return null;const q=rpAt(tr,tt);if(!q)return null;const fl=rpFloorOf(q.z);let [x,y]=P.p(q.x,q.y,fl);if(q.z>rpRoofZ(R)){[x,y]=rpRoofAt(P,o.W,o.H,y)}let ang=0;if(q.yaw!=null){const a=q.yaw*Math.PI/180,[x2,y2]=P.p(q.x+Math.cos(a),q.y+Math.sin(a),fl);ang=Math.atan2(y2-y,x2-x)}return{x,y,fl,ang,q,here:P.sheet||fl===v.floor}};
  const alive=n=>deaths[n]==null||t<deaths[n];
  const ring=(x,y,r,rgb,a,w)=>{g.strokeStyle=`rgba(${rgb},${Math.max(0,a)})`;g.lineWidth=w||2;g.beginPath();g.arc(x,y,Math.max(0.1,r),0,7);g.stroke()};
  const beam=(x0,y0,x1,y1,rgb,a,k)=>{g.strokeStyle=`rgba(${rgb},${0.35*a})`;g.lineWidth=6;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.strokeStyle=`rgba(${rgb},${a})`;g.lineWidth=2;g.setLineDash([6,5]);g.lineDashOffset=-t*40;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();g.setLineDash([]);if(k!=null&&k<=1){g.fillStyle=`rgba(${rgb},1)`;g.beginPath();g.arc(x0+(x1-x0)*k,y0+(y1-y0)*k,3.5,0,7);g.fill()}};
@@ -3466,9 +3482,9 @@ function rpDrawUses(g,P,o){
 function rpProj(cv){
  const v=rpv,f=v.ms.floors[v.floor],W=cv.clientWidth,H=cv.clientHeight;
  const sheet=v.ms.cal&&v.sheet&&v.ms.floors.every(x=>x.url===f.url);
- if(sheet){const img=rpImage(f.url),iw=img?.naturalWidth||1000,ih=img?.naturalHeight||1000,k=Math.min(W/iw,H/ih)*v.zoom,ox=(W-iw*k)/2+v.panX,oy=(H-ih*k)/2+v.panY;
+ if(sheet){const img=rpImage(f.url),iw=img?.naturalWidth||1000,ih=img?.naturalHeight||1000,k=Math.min((W-(rpRoofAny(v.R)?112:0))/iw,H/ih)*v.zoom,ox=(W-iw*k)/2+v.panX,oy=(H-ih*k)/2+v.panY;
   return{img,iw,ih,k,ox,oy,cr:[0,0,iw,ih],sheet:true,p:(x,y,fi)=>{const F=v.ms.floors[fi??v.floor]||f,rad=(F.r||0)*Math.PI/180,X=F.fx?-x:x,xr=X*Math.cos(rad)-y*Math.sin(rad),yr=X*Math.sin(rad)+y*Math.cos(rad);const [u,w]=rpSnap(img,F.crop,F.tx+F.s*xr,F.ty-F.s*yr);return[ox+u*k,oy+w*k]}}}
- if(v.ms.cal){const img=rpImage(f.url),iw=img?.naturalWidth||1000,ih=img?.naturalHeight||1000,cr=f.crop||[0,0,iw,ih],cw=cr[2]-cr[0]||iw,ch=cr[3]-cr[1]||ih,k=Math.min(W/cw,H/ch)*v.zoom,ox=(W-cw*k)/2-cr[0]*k+v.panX,oy=(H-ch*k)/2-cr[1]*k+v.panY,rad=(f.r||0)*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad);
+ if(v.ms.cal){const img=rpImage(f.url),iw=img?.naturalWidth||1000,ih=img?.naturalHeight||1000,cr=f.crop||[0,0,iw,ih],cw=cr[2]-cr[0]||iw,ch=cr[3]-cr[1]||ih,k=Math.min((W-(rpRoofAny(v.R)?112:0))/cw,H/ch)*v.zoom,ox=(W-cw*k)/2-cr[0]*k+v.panX,oy=(H-ch*k)/2-cr[1]*k+v.panY,rad=(f.r||0)*Math.PI/180,cs=Math.cos(rad),sn=Math.sin(rad);
   return{img,iw,ih,k,ox,oy,cr,p:(x,y)=>{const X=f.fx?-x:x,xr=X*cs-y*sn,yr=X*sn+y*cs;const [u,w]=rpSnap(img,f.crop,f.tx+f.s*xr,f.ty-f.s*yr);return[ox+u*k,oy+w*k]}}}
  if(!v.box){let a=1e9,b=-1e9,c=1e9,d=-1e9;v.R.tracks.forEach(t=>t.points.forEach(p=>{a=Math.min(a,p[1]);b=Math.max(b,p[1]);c=Math.min(c,p[2]);d=Math.max(d,p[2])}));v.box=[a,b,c,d]}
  const [a,b,c,d]=v.box,k=Math.min(W/((b-a)||1),H/((d-c)||1))*0.92*v.zoom,ox=W/2-(a+b)/2*k+v.panX,oy=H/2+(c+d)/2*k+v.panY;
@@ -3530,9 +3546,9 @@ function rpDraw(cvIn){
  else if(v.ms.cal){if(P.img){g.save();g.beginPath();g.rect(P.ox+P.cr[0]*P.k,P.oy+P.cr[1]*P.k,(P.cr[2]-P.cr[0])*P.k,(P.cr[3]-P.cr[1])*P.k);g.clip();g.fillStyle='#fff';g.fillRect(P.ox+P.cr[0]*P.k,P.oy+P.cr[1]*P.k,(P.cr[2]-P.cr[0])*P.k,(P.cr[3]-P.cr[1])*P.k);g.drawImage(P.img,P.ox,P.oy,P.iw*P.k,P.ih*P.k);g.restore()}}
  else{g.strokeStyle='rgba(255,255,255,.05)';g.lineWidth=1;for(let x=0;x<W;x+=40){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(let y=0;y<H;y+=40){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}}
  const op=n=>R.players.find(p=>p.username===n)?.operator||'';v.hits=[];
- const one=v.team>=0?v.team:-1,items=R.tracks.filter(tr=>one<0||tr.teamIndex===one).map(tr=>{const p=rpAt(tr,t);if(!p)return null;const d=deaths[tr.username],dead=d!=null&&t>=d||p.end&&t<end-1.5;return{tr,p,dead,fl:rpFloorOf(p.z)}}).filter(Boolean);
+ const rz=rpRoofZ(R),one=v.team>=0?v.team:-1,items=R.tracks.filter(tr=>one<0||tr.teamIndex===one).map(tr=>{const p=rpAt(tr,t);if(!p)return null;const d=deaths[tr.username],dead=d!=null&&t>=d||p.end&&t<end-1.5;return{tr,p,dead,fl:rpFloorOf(p.z),roof:p.z>rz}}).filter(Boolean);
  // trails: the last 2 seconds, on this floor
- if(v.trail)items.forEach(o=>{if(o.dead)return;const pts=o.tr.points;g.strokeStyle=rpPlCol(R,o.tr.username)+'99';g.lineWidth=2;g.beginPath();let on=false;for(const q of pts){if(q[0]<t-2)continue;if(q[0]>t)break;const qf=rpFloorOf(q[3]);if(!P.sheet&&qf!==v.floor){on=false;continue}if(on!==false&&on!==qf+1)on=false;const [x,y]=P.p(q[1],q[2],qf);on?g.lineTo(x,y):g.moveTo(x,y);on=qf+1}g.stroke()});
+ if(v.trail)items.forEach(o=>{if(o.dead)return;const pts=o.tr.points;g.strokeStyle=rpPlCol(R,o.tr.username)+'99';g.lineWidth=2;g.beginPath();let on=false;for(const q of pts){if(q[0]<t-2)continue;if(q[0]>t)break;const qf=rpFloorOf(q[3]);if(q[3]>rz||!P.sheet&&qf!==v.floor){on=false;continue}if(on!==false&&on!==qf+1)on=false;const [x,y]=P.p(q[1],q[2],qf);on?g.lineTo(x,y):g.moveTo(x,y);on=qf+1}g.stroke()});
  // reinforced walls and hatches, from when they went up
  // holes in walls from when they opened, all as one small red burst (the ones made in prep are the defenders'; later ones
  // show for both teams). On an official picture a hole is where its shots first crossed a breakable (yellow) wall, and it
@@ -3559,22 +3575,25 @@ function rpDraw(cvIn){
   const gimk=nm&&rpGadImg(nm),gim=gimk?rpImage('gadgets/'+gimk+'.png'):null;g.save();g.shadowColor=gc;g.shadowBlur=Math.max(4,h*0.7);if(gim){g.drawImage(gim,x-h,y-h,h*2,h*2);g.shadowBlur=Math.max(2,h*0.3);g.drawImage(gim,x-h,y-h,h*2,h*2)}else{g.fillStyle='#111';if(gd.kind===150){g.fillRect(x-h*0.55,y-h*0.6,h*1.1,h*1.2)}else{g.beginPath();g.arc(x,y,h*0.45,0,7);g.fill()}}g.restore();
   if(v.names&&here&&nm){g.font='600 9px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='top';g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=3;g.strokeText(nm,x,y+h+2);g.fillStyle='#000';g.fillText(nm,x,y+h+2)}
   g.globalAlpha=1}
- rpDrawUtil(g,P,{v,R,t,one,offP,offS,sz});
+ rpDrawUtil(g,P,{v,R,t,one,offP,offS,sz,W,H});
  // drones: a small diamond in the thrower's colour while it is out
- if(v.drones!=='off')for(const [di0,d] of (R.drones||[]).entries()){if(one>=0&&d.teamIndex!==one)continue;const P0=d.points;if(!P0.length||t<P0[0][0]||t>P0[P0.length-1][0])continue;const q=rpAt(d,t);if(!q)continue;const dfl=rpFloorOf(q.z),here=P.sheet||dfl===v.floor;if(!here&&v.drones==='floor')continue;
+ if(v.drones!=='off')for(const [di0,d] of (R.drones||[]).entries()){if(one>=0&&d.teamIndex!==one)continue;const P0=d.points;if(!P0.length||t<P0[0][0]||t>P0[P0.length-1][0])continue;const q=rpAt(d,t);if(!q||q.z>rz+.5)continue;const dfl=rpFloorOf(q.z),here=P.sheet||dfl===v.floor;if(!here&&v.drones==='floor')continue;
   const [x,y]=P.p(q.x,q.y,dfl),s=here?sz*0.6:sz*0.45;g.globalAlpha=here?1:0.35;if(here)v.hits.push({x,y,r:s*2,k:'d'+di0});
   if(q.yaw!=null){const a=q.yaw*Math.PI/180,[x2,y2]=P.p(q.x+Math.cos(a),q.y+Math.sin(a),dfl),ang=Math.atan2(y2-y,x2-x),L=s*3.2,dc=d.owner?rpPlCol(R,d.owner):'#111';g.strokeStyle=dc;g.fillStyle=dc;g.lineWidth=1.5;g.beginPath();g.moveTo(x+Math.cos(ang)*s*1.4,y+Math.sin(ang)*s*1.4);g.lineTo(x+Math.cos(ang)*L,y+Math.sin(ang)*L);g.stroke();g.beginPath();g.moveTo(x+Math.cos(ang)*(L+3),y+Math.sin(ang)*(L+3));g.lineTo(x+Math.cos(ang+2.6)*4+Math.cos(ang)*L,y+Math.sin(ang+2.6)*4+Math.sin(ang)*L);g.lineTo(x+Math.cos(ang-2.6)*4+Math.cos(ang)*L,y+Math.sin(ang-2.6)*4+Math.sin(ang)*L);g.closePath();g.fill()}
-  const dim=rpImage('gadgets/'+(d.kind==='Yokai'?'echo':'drone')+'.png');if(dim){g.save();g.shadowColor=d.teamIndex!=null?rpTeamCol(d.teamIndex):'#fff';g.shadowBlur=Math.max(4,s*1.2);g.drawImage(dim,x-s*1.8,y-s*1.8,s*3.6,s*3.6);g.shadowBlur=Math.max(2,s*0.5);g.drawImage(dim,x-s*1.8,y-s*1.8,s*3.6,s*3.6);g.restore()}else{g.fillStyle='#000';g.strokeStyle='#fff';g.lineWidth=1;g.fillRect(x-s,y-s*0.6,s*2,s*1.2);g.strokeRect(x-s,y-s*0.6,s*2,s*1.2)}
+  const dim=rpImage('gadgets/'+({Yokai:'echo','Shock Drone':'shockdrone','RCE-Ratero':'ratero'}[d.kind]||'drone')+'.png');if(dim){g.save();g.shadowColor=d.teamIndex!=null?rpTeamCol(d.teamIndex):'#fff';g.shadowBlur=Math.max(4,s*1.2);g.drawImage(dim,x-s*1.8,y-s*1.8,s*3.6,s*3.6);g.shadowBlur=Math.max(2,s*0.5);g.drawImage(dim,x-s*1.8,y-s*1.8,s*3.6,s*3.6);g.restore()}else{g.fillStyle='#000';g.strokeStyle='#fff';g.lineWidth=1;g.fillRect(x-s,y-s*0.6,s*2,s*1.2);g.strokeRect(x-s,y-s*0.6,s*2,s*1.2)}
   if(here&&d.owner&&(v.names||v.shown?.has('d'+di0))){g.font='600 9px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='top';g.lineJoin='round';g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=3;const dn=d.kind?d.kind+' · '+d.owner:d.owner+'’s drone';g.strokeText(dn,x,y+s*1.2+2);g.fillStyle='#000';g.fillText(dn,x,y+s*1.2+2)}g.globalAlpha=1}
  // other floors first, faded, then this floor on top
  const order=[...items].sort((a,b)=>(a.fl===v.floor)-(b.fl===v.floor));
+ // the players on the roof, beside the map and not on top of each other
+ {const on=items.filter(o=>o.roof).map(o=>[o,rpRoofAt(P,W,H,P.p(o.p.x,o.p.y,o.fl)[1])]).sort((a,b)=>a[1][1]-b[1][1]),gap=sz*2+24;on.forEach(([o,q],i)=>{if(i&&q[1]<on[i-1][1][1]+gap)q[1]=on[i-1][1][1]+gap;o.at=q});for(let i=on.length-1,lim=H-sz-20;i>=0;i--,lim-=gap){const q=on[i][1];if(q[1]>lim)q[1]=lim;else lim=q[1]}}
  for(const o of order){
   const here=P.sheet||o.fl===v.floor;if(!here&&!v.others)continue;
-  const [x,y]=P.p(o.p.x,o.p.y,o.fl),col=rpPlCol(R,o.tr.username),r=here?sz:sz*0.7;if(here)v.hits.push({x,y,r:r+4,k:o.tr.username});
+  const [x,y]=o.at||P.p(o.p.x,o.p.y,o.fl),col=rpPlCol(R,o.tr.username),r=here?sz:sz*0.7;if(here)v.hits.push({x,y,r:r+4,k:o.tr.username});
   g.globalAlpha=here?1:0.35;
   if(o.dead){g.strokeStyle=col;g.lineWidth=3;g.beginPath();g.moveTo(x-r*0.7,y-r*0.7);g.lineTo(x+r*0.7,y+r*0.7);g.moveTo(x+r*0.7,y-r*0.7);g.lineTo(x-r*0.7,y+r*0.7);g.stroke();g.globalAlpha=1;continue}
+  if(o.at){g.font='700 10.5px Inter,system-ui,sans-serif';g.textAlign='center';g.textBaseline='top';g.lineJoin='round';g.strokeStyle='rgba(0,0,0,.85)';g.lineWidth=3;const ty=y+r+5+(here&&(v.names||v.shown?.has(o.tr.username))?13:0);g.strokeText('↑ Roof',x,ty);g.fillStyle='#fff';g.fillText('↑ Roof',x,ty)}
   // which way they face: a see-through cone (this floor) or a small pointer
-  if(v.fov!=='off'&&o.p.yaw!=null){const a=o.p.yaw*Math.PI/180,[x2,y2]=P.p(o.p.x+Math.cos(a),o.p.y+Math.sin(a),o.fl),ang=Math.atan2(y2-y,x2-x);
+  if(!o.at&&v.fov!=='off'&&o.p.yaw!=null){const a=o.p.yaw*Math.PI/180,[x2,y2]=P.p(o.p.x+Math.cos(a),o.p.y+Math.sin(a),o.fl),ang=Math.atan2(y2-y,x2-x);
    if(v.fov==='cone'&&here){const L=Math.max(40,r*5),w=Math.PI/4,gr=g.createRadialGradient(x,y,r,x,y,L);gr.addColorStop(0,col+'66');gr.addColorStop(1,col+'00');g.fillStyle=gr;g.beginPath();g.moveTo(x,y);g.arc(x,y,L,ang-w,ang+w);g.closePath();g.fill()}
    else{g.fillStyle=col;g.beginPath();g.moveTo(x+Math.cos(ang)*(r+8),y+Math.sin(ang)*(r+8));g.lineTo(x+Math.cos(ang+0.5)*(r+1),y+Math.sin(ang+0.5)*(r+1));g.lineTo(x+Math.cos(ang-0.5)*(r+1),y+Math.sin(ang-0.5)*(r+1));g.closePath();g.fill()}}
   g.fillStyle='#111';g.beginPath();g.arc(x,y,r+2,0,7);g.fill();g.strokeStyle=v.follow===o.tr.username?'#fff':col;g.lineWidth=v.follow===o.tr.username?3:2.5;g.stroke();
