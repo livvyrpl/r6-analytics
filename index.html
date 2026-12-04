@@ -261,6 +261,13 @@ main .no,dialog .no{background:#100e15;border-color:rgba(var(--pk-rgb),.22)}
 main .fi,dialog .fi{border-color:rgba(var(--pk-rgb),.2)}
 main .dc{border-color:rgba(var(--pk-rgb),.16);background:#0f0d14}
 main .ch{border-color:rgba(var(--pk-rgb),.22)}main .ch[aria-pressed=true]{border-color:var(--pk)}
+/* PILL BUTTONS (whole site): soft team-colour glass; the chosen one is filled with the team colour */
+.ch{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 14px;border-radius:999px;border:1px solid rgba(var(--pk-rgb),.28);background:linear-gradient(180deg,rgba(var(--pk-rgb),.10),rgba(var(--pk-rgb),.03)),rgba(12,10,16,.85);color:#d9d2e0;font-weight:600;font-size:12.5px;letter-spacing:.01em;box-shadow:inset 0 1px 0 rgba(255,255,255,.05);transition:background .15s,border-color .15s,box-shadow .15s,color .15s}
+.ch:hover{border-color:rgba(var(--pk-rgb),.7);color:#fff;background:linear-gradient(180deg,rgba(var(--pk-rgb),.20),rgba(var(--pk-rgb),.07)),rgba(12,10,16,.85);box-shadow:0 0 14px -4px rgba(var(--pk-rgb),.7),inset 0 1px 0 rgba(255,255,255,.07)}
+.ch:focus-visible{outline:2px solid rgba(var(--pk-rgb),.8);outline-offset:2px}
+.ch[aria-pressed=true],main .ch[aria-pressed=true]{border-color:rgba(var(--pk-rgb),.95);color:#fff;background:linear-gradient(180deg,rgba(var(--pk-rgb),.62),rgba(var(--pk-rgb),.34));box-shadow:0 0 18px -4px rgba(var(--pk-rgb),.85),inset 0 1px 0 rgba(255,255,255,.22)}
+.ch:disabled{opacity:.45;cursor:default;box-shadow:none}
+.rpmb .ch{height:30px;padding:0 9px;font-size:12px}.pvr .ch{border-radius:8px 0 0 8px}.pvr .ch+.ch{border-radius:0 8px 8px 0}
 main .ic{border-color:rgba(var(--pk-rgb),.35);background:radial-gradient(circle,rgba(var(--pk-rgb),.18),transparent 75%)}
 dialog{border-color:rgba(var(--pk-rgb),.35);background:radial-gradient(ellipse 80% 140px at 50% 0,rgba(var(--pk-rgb),.16),transparent 75%),#0f0d14;box-shadow:0 30px 80px -20px #000}
 .login .cd{border-radius:18px}
