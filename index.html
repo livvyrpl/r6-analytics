@@ -7071,7 +7071,8 @@ function gapRows(team){
    maps:rows.every(x=>parseScore(x.round_score)&&normRes(x.result)),
    veto:vetoed.has(r.match_date+'|'+pairOf(r)),
    bans:rows.every(x=>(x.our_atk_ban||x.our_def_ban)&&(x.opp_atk_ban||x.opp_def_ban)),
-   board:rows.every(hasBoard),
+   // scoreboards load a moment after the page: not counted as missing until they are there
+   board:sco.sb===undefined||rows.every(hasBoard),
    log:rows.every(x=>rs(x).length>0),
    ops:rows.every(x=>rs(x).some(y=>y.operator_1)),
    vod:rows.every(x=>x.vod_link||x.no_vod),novod:rows.every(x=>x.no_vod||x.vod_link)&&rows.some(x=>x.no_vod&&!x.vod_link),
@@ -7679,7 +7680,7 @@ const dupBtn=(rows,st='')=>{const d=seriesDups(rows);return d?`<button class="no
 // SERIES DETAILS FROM SOURCES (match-bans Edge Function): op bans, the map veto in order and the map order,
 // from the official match page first and siege.gg second
 // SCOREBOARDS: one row per player per map, typed in on the edit page or read from the official match page
-function sbLoad(s){s.sbP=allRows(()=>sb.from('scout_scoreboard').select('*').eq('owner_team_id',s.tid).order('id')).then(b=>{if(sco!==s)return;s.sb=b.error?null:b.data;if(view==='sc'&&s.page==='match'&&!sdirty&&!autoPending()&&!$('#dlg')?.open)render()});return s.sbP}
+function sbLoad(s){s.sbP=allRows(()=>sb.from('scout_scoreboard').select('*').eq('owner_team_id',s.tid).order('id')).then(b=>{if(sco!==s)return;s.sb=b.error?null:b.data;if(view==='sc'&&['match','gaps','opp'].includes(s.page)&&!sdirty&&!autoPending()&&!$('#dlg')?.open)render()});return s.sbP}
 const sbFor=x=>{const s=sco;if(!x||!Array.isArray(s?.sb))return[];if(!s._sbi||s._sbi.a!==s.sb){const m=new Map();s.sb.forEach(r=>{(m.get(r.scout_match_id)||m.set(r.scout_match_id,[]).get(r.scout_match_id)).push(r)});s._sbi={a:s.sb,m}}return(s._sbi.m.get(x.id)||[]).slice().sort((a,b)=>a.side-b.side||a.slot-b.slot)};
 // a map counts as having a scoreboard with a replay, typed or read rows, or when marked No data
 const hasBoard=x=>!!x.replay_match_id||!!x.board_none||sbFor(x).length>0;
