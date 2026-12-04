@@ -2910,17 +2910,19 @@ function dpBody(here){
  if(ms.cal)ms.floors.forEach(F=>{if(F.url&&!rpImage(F.url)&&!dpWait.has(F.url)){dpWait.add(F.url);rpcImgReady(F.url).then(()=>{if(view==='prep'&&prep?.kind==='drone')render()})}});
  const read=here.filter(x=>Array.isArray(x.r.facts?.pd)),withRp=here.filter(x=>prepMatch(x)?.replay_match_id),old=withRp.filter(x=>!Array.isArray(x.r.facts?.pd));
  const fl=z=>{const f=ms.floors;let i=f.findIndex(e=>z>=e.z0&&z<e.z1);if(i<0)i=z<(f[0]?.z0??0)?0:f.length-1;return f.length>1?(f[i]?.name||''):''};
- const all=[];read.forEach(x=>x.r.facts.pd.forEach((d,i)=>{const room=RM?rpRoomAt(RM,ms,d[0],d[1],d[2]):'';all.push({x,d,i,room})}));
+ // drones outside the building (not on or next to a painted room) are left out
+ let outN=0;const all=[];read.forEach(x=>x.r.facts.pd.forEach((d,i)=>{const room=RM?rpRoomAt(RM,ms,d[0],d[1],d[2]):'';if(RM&&!room&&rpRoomOut(RM,ms,d[0],d[1],d[2])){outN++;return}all.push({x,d,i,room})}));
  // drones not on a named room are grouped by spot
  const named=new Map(),loose=[];all.forEach(o=>{if(o.room)(named.get(o.room)||named.set(o.room,[]).get(o.room)).push(o);else loose.push(o)});
  const groups=[...named].map(([k,l])=>({k:'r:'+k,name:k,l}));
  dpSpots(loose).forEach((c,i)=>{const f=fl(c.z);groups.push({k:'s:'+Math.round(c.x)+','+Math.round(c.y)+','+Math.round(c.z),fl:f,l:c.l,loose:true})});
  groups.forEach(g=>{g.rounds=new Set(g.l.map(o=>o.x.r.id)).size});
  groups.sort((a,b)=>b.rounds-a.rounds||b.l.length-a.l.length||(a.loose?1:0)-(b.loose?1:0)||String(a.name).localeCompare(String(b.name)));
- {let n=0;groups.forEach(g=>{if(g.loose)g.name=(painted?'Spot outside the named rooms':'Spot '+(++n))+(g.fl?' · '+g.fl:'')})}
+ {let n=0;groups.forEach(g=>{if(g.loose)g.name=(painted?'Spot inside, not in a named room':'Spot '+(++n))+(g.fl?' · '+g.fl:'')})}
  const N=read.length,tot=all.length,note=[];
  if(!painted)note.push('Rooms are not named on this map yet, so drones are grouped by spot. Name the rooms in Admin, Replay maps, Rooms, and they are listed by room.');
  else if(!ms.cal)note.push('This map is not lined up with its floor plans yet, so rooms can’t be read. Line it up in Admin, Replay maps.');
+ if(outN)note.push(plural(outN,'drone')+' outside the building '+(outN===1?'is':'are')+' left out.');
  if(old.length)note.push(plural(old.length,'round')+' here '+(old.length===1?'was':'were')+' read before drones were tracked this way. Run Refresh from replays on the Parse page to add '+(old.length===1?'it':'them')+'.');
  const sum=N?plural(N,'attack round')+' · '+plural(tot,'drone')+' not shot in prep ('+(tot/N).toFixed(1)+' a round). Open a room to see each drone, the round it was in and when it got there.':'No attack round on this map has drone data yet.';
  const top='<section class="cd" style="gap:6px;margin-bottom:12px"><h3 class="oph">Drones still up when prep ends</h3><p class="mu" style="font-size:12.5px">'+sum+'</p>'+note.map(t=>'<p class="mu" style="font-size:12.5px;margin:0">'+esc(t)+'</p>').join('')+'</section>';
@@ -3516,13 +3518,28 @@ async function rpRoomsReady(map){
 }
 // the room at a spot of a lined-up round (ms from rpMapSetup), or '' when not on a named room; a spot a little off a room
 // (against its wall) counts for the nearest room within a few pixels
-function rpRoomAt(RM,ms,x,y,z){
+// a room's name with tidy capitals: each word starts with a capital (small joining words stay small), short
+// abbreviations like CCTV and 2F stay in capitals
+const ROOM_UP=new Set(['cctv','vip','bbq','atm','pc','it','tv','ac','dj','ceo','ups','r&d','wc','1f','2f','3f','b1','b2','eob']);
+const ROOM_LO=new Set(['of','the','and','to','in','on','at','by','for','an','or']);
+const roomCap=t=>String(t||'').trim().split(/\s+/).map((w,i)=>w.split('/').map(p=>p.split('-').map(q=>{const l=q.toLowerCase();if(!l)return q;if(ROOM_UP.has(l)||l.length===1)return l.toUpperCase();if(i>0&&ROOM_LO.has(l))return l;return l.charAt(0).toUpperCase()+l.slice(1)}).join('-')).join('/')).join(' ');
+function rpRoomAt(RM,ms,x,y,z){const r=rpRoomAt0(RM,ms,x,y,z);return r?roomCap(r):''}
+function rpRoomAt0(RM,ms,x,y,z){
  if(!RM||!ms?.cal)return '';const f=ms.floors;let F=f.find(e=>z>=e.z0&&z<e.z1)||(z<f[0].z0?f[0]:f[f.length-1]);if(F.id!==RM.bp&&F.bp!==RM.bp&&!f.some(e=>e.id===RM.bp))return '';
  const img=rpImage(F.url);if(!img)return '';const k=RM.W/img.naturalWidth,rad=(F.r||0)*Math.PI/180,X=F.fx?-x:x,u=(F.tx+F.s*(X*Math.cos(rad)-y*Math.sin(rad)))*k,v=(F.ty-F.s*(X*Math.sin(rad)+y*Math.cos(rad)))*k;
  const at=(i,j)=>{if(i<0||j<0||i>=RM.W||j>=RM.H)return '';const q=(j*RM.W+i)*4,d=RM.d;if(d[q+3]<128)return '';let best='',bd=30;for(const r of RM.list){const e=Math.abs(d[q]-r.c[0])+Math.abs(d[q+1]-r.c[1])+Math.abs(d[q+2]-r.c[2]);if(e<bd){bd=e;best=r.name}}return best};
  const i0=Math.round(u),j0=Math.round(v);let r0=at(i0,j0);if(r0)return r0;const D=Math.max(3,Math.round(RM.W*0.004));
  for(let rr=1;rr<=D;rr++)for(let dy=-rr;dy<=rr;dy++)for(let dx=-rr;dx<=rr;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==rr)continue;r0=at(i0+dx,j0+dy);if(r0)return r0}
  return '';
+}
+// outside the building, going by the painted rooms: on the roof (above the top floor), or not on any painted room and
+// with no painted room within 1.5 m (a small unpainted gap inside, like a doorway, is still inside)
+function rpRoomOut(RM,ms,x,y,z){
+ if(!RM||!ms?.cal)return false;const f=ms.floors;if(z>=f[f.length-1].z1)return true;let F=f.find(e=>z>=e.z0&&z<e.z1)||f[0];if(F.id!==RM.bp&&F.bp!==RM.bp&&!f.some(e=>e.id===RM.bp))return false;
+ const img=rpImage(F.url);if(!img)return false;const k=RM.W/img.naturalWidth,rad=(F.r||0)*Math.PI/180,X=F.fx?-x:x,u=Math.round((F.tx+F.s*(X*Math.cos(rad)-y*Math.sin(rad)))*k),v=Math.round((F.ty-F.s*(X*Math.sin(rad)+y*Math.cos(rad)))*k);
+ const R=Math.min(80,Math.max(3,Math.ceil(1.5*F.s*k))),d=RM.d;
+ for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){if(dx*dx+dy*dy>R*R)continue;const i=u+dx,j=v+dy;if(i<0||j<0||i>=RM.W||j>=RM.H)continue;if(d[(j*RM.W+i)*4+3]>=128)return false}
+ return true;
 }
 // player position at time t (seconds since prep start): the points either side, blended
 function rpAt(tr,t){
