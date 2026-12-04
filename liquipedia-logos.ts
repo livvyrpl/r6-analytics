@@ -23,17 +23,24 @@ async function api(params: Record<string, string>) {
 }
 const sq = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
 
-// the team's own logo among the pictures on its page: named after the team, the square logo before the one with the name written out,
-// dark-mode version first, newest year first
-function pick(page: string, files: string[]) {
+// the logo's own name from the picture in the team's info box: "FURIA Esports full darkmode.png" -> "furiaesports"
+const stem = (f: string) => sq(f.replace(/^File:/i, '').replace(/\.[a-z0-9]+$/i, '').replace(/\b(full|text|wordmark|horizontal|logo|allmode|darkmode|lightmode|std|icon|(19|20)\d\d)\b/gi, ' '));
+// the team's own logo among the pictures on its page: named after the team (or like the info box picture),
+// the square logo before the one with the name written out, dark-mode version first, newest year first
+function pick(page: string, files: string[], box: string[] = []) {
   const p = sq(page.replace(/\(.*?\)/g, '')), words = page.toLowerCase().replace(/\(.*?\)/g, '').split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+  const stems = box.map(stem).filter((x) => x.length > 1), inBox = new Set(box.map((x) => sq(x.replace(/^File:/i, ''))));
+  // the info box pictures count even when the page's picture list leaves them out
+  const all = [...new Set([...files, ...box.map((x) => 'File:' + x.replace(/^File:/i, ''))])];
   let best = '', bs = -1;
-  for (const t of files) {
+  for (const t of all) {
     const f = t.replace(/^File:/i, '');
     if (!/\.(png|svg|jpe?g|webp)$/i.test(f)) continue;
-    const n = sq(f.replace(/\.[a-z0-9]+$/i, ''));
-    if (!(p && n.includes(p)) && !(words.length && words.every((w) => n.includes(sq(w))))) continue;
+    const n = sq(f.replace(/\.[a-z0-9]+$/i, '')), box1 = inBox.has(sq(f));
+    if (!box1 && !(p && n.includes(p)) && !(words.length && words.every((w) => n.includes(sq(w)))) && !stems.some((x) => n.startsWith(x))) continue;
     let s = 10;
+    if (box1) s += 2;
+    if (/notext/i.test(f)) s += 4;
     if (/darkmode/i.test(f)) s += 6; else if (/allmode/i.test(f)) s += 5; else if (/lightmode/i.test(f)) s += 2; else s += 3;
     if (/logo/i.test(f)) s += 1;
     if (/icon|small|banner|roster|player|jersey|lineup|squad|photo|trophy/i.test(f)) s -= 5;
@@ -61,18 +68,45 @@ Deno.serve(async (req) => {
     const { pages } = await req.json().catch(() => ({}));
     const want: string[] = [...new Set((Array.isArray(pages) ? pages : []).map((x: unknown) => String(x || '').replace(/_/g, ' ').trim()).filter(Boolean))].slice(0, 20) as string[];
     if (!want.length) return out({ logos: [], missing: [] });
-    // 1. the pictures on each team page (following renames)
-    const imgs = new Map<string, string[]>(), back = new Map<string, string>();
-    want.forEach((w) => back.set(w, w));
-    let cont: Record<string, string> = {};
-    for (let i = 0; i < 12; i++) {
-      const j = await api({ action: 'query', titles: want.join('|'), prop: 'images', imlimit: 'max', redirects: '1', ...cont });
-      for (const x of [...(j.query?.normalized || []), ...(j.query?.redirects || [])]) {
-        const from = [...back.entries()].find(([, v]) => v === x.from)?.[0] ?? x.from;
-        back.set(from, x.to);
-      }
+    // 1. each team page (following renames) and the picture in its info box
+    const back = new Map<string, string>(), box = new Map<string, string[]>();
+    const look = async (titles: Map<string, string>) => {
+      const j = await api({ action: 'query', titles: [...titles.keys()].join('|'), prop: 'revisions', rvprop: 'content', rvslots: 'main', redirects: '1' });
+      const to = new Map<string, string>();
+      for (const x of [...(j.query?.normalized || []), ...(j.query?.redirects || [])]) to.set(x.from, to.get(x.to) ?? x.to);
+      const fin = (t: string) => { let x = t; for (let i = 0; i < 4 && to.has(x); i++) x = to.get(x)!; return x; };
+      const found = new Set<string>();
       for (const pg of j.query?.pages || []) {
         if (pg.missing) continue;
+        found.add(pg.title);
+        const c = String(pg.revisions?.[0]?.slots?.main?.content || '');
+        const get = (k: string) => (c.match(new RegExp('^\\s*\\|\\s*' + k + '\\s*=\\s*([^|\\n}]+)', 'im'))?.[1] || '').trim();
+        box.set(pg.title, [get('imagedark'), get('image'), get('imagelight')].filter(Boolean));
+      }
+      for (const [t, w] of titles) { const f = fin(t); if (found.has(f) && !back.has(w)) back.set(w, f); }
+    };
+    await look(new Map(want.map((w) => [w, w])));
+    // a page not found: the same name in capitals or with each word capitalised (Tyloo -> TYLOO)
+    const retry = new Map<string, string>();
+    for (const w of want) {
+      if (back.has(w)) continue;
+      for (const v of [w.toUpperCase(), w.replace(/\b\w/g, (c) => c.toUpperCase()), w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()]) if (v !== w && !retry.has(v)) retry.set(v, w);
+    }
+    if (retry.size) await look(retry);
+    // still not found: Liquipedia's search, taking only a page with the same name apart from capitals and spaces (Edward Gaming -> EDward Gaming)
+    const hits = new Map<string, string>();
+    for (const w of want.filter((x) => !back.has(x)).slice(0, 6)) {
+      const j = await api({ action: 'query', list: 'search', srsearch: w, srnamespace: '0', srlimit: '5' });
+      const t = (j.query?.search || []).map((x: { title: string }) => x.title).find((t: string) => sq(t) === sq(w));
+      if (t) hits.set(t, w);
+    }
+    if (hits.size) await look(hits);
+    // the pictures on each page found
+    const pagesFound = [...new Set(back.values())], imgs = new Map<string, string[]>();
+    let cont: Record<string, string> = {};
+    for (let i = 0; i < 12 && pagesFound.length; i++) {
+      const j = await api({ action: 'query', titles: pagesFound.join('|'), prop: 'images', imlimit: 'max', ...cont });
+      for (const pg of j.query?.pages || []) {
         const l = imgs.get(pg.title) || [];
         (pg.images || []).forEach((m: { title: string }) => l.push(m.title));
         imgs.set(pg.title, l);
@@ -82,7 +116,7 @@ Deno.serve(async (req) => {
     }
     // 2. pick the logo of each
     const chosen = new Map<string, string>();
-    for (const w of want) { const t = back.get(w) || w, f = pick(t, imgs.get(t) || []); if (f) chosen.set(w, f); }
+    for (const w of want) { const t = back.get(w); if (!t) continue; const f = pick(t, imgs.get(t) || [], box.get(t) || []); if (f) chosen.set(w, f); }
     const files = [...new Set(chosen.values())];
     const info = new Map<string, { url: string; mime: string }>();
     if (files.length) {
@@ -108,7 +142,7 @@ Deno.serve(async (req) => {
       if (!r.ok) { missing.push(w); continue; }
       const buf = new Uint8Array(await r.arrayBuffer());
       if (buf.length > 3 * 1024 * 1024) { missing.push(w); continue; }
-      logos.push({ page: w, file: f, type: i.mime || r.headers.get('content-type') || 'image/png', data: b64(buf) });
+      logos.push({ page: w, title: back.get(w) || w, file: f, type: i.mime || r.headers.get('content-type') || 'image/png', data: b64(buf) });
     }
     return out({ logos, missing });
   } catch (e) {

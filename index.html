@@ -5870,7 +5870,7 @@ async function lpLogos(b){
    for(const t of part){if(stop)break;const x=got.get(norm(lpName(t)));if(!x){miss++;tick();continue}
     const type=x.type||'image/png',blob=new Blob([Uint8Array.from(atob(x.data),c=>c.charCodeAt(0))],{type}),ext=/svg/.test(type)?'svg':/jpe?g/.test(type)?'jpg':/webp/.test(type)?'webp':'png',path='lp/'+crypto.randomUUID()+'.'+ext;
     const up=await sb.storage.from('logos').upload(path,blob,{contentType:type});if(up.error){err=/row-level security/i.test(up.error.message)?'Only coaches and assistant coaches can save logos.':up.error.message;break}
-    const row={logo_url:sb.storage.from('logos').getPublicUrl(path).data.publicUrl};if(logoDefault(t)){const c=await logoColor(blob);if(c)row.color=c}
+    const row={logo_url:sb.storage.from('logos').getPublicUrl(path).data.publicUrl};if(x.title&&x.title!==lpName(t)&&squash(x.title)===squash(lpName(t)))row.source_ids={...(t.source_ids||{}),liquipedia:x.title};if(logoDefault(t)){const c=await logoColor(blob);if(c)row.color=c}
     // saved only while the team still has no logo (an old Liquipedia link that cannot show counts as none), so one added by hand in the meantime is kept
     const q0=sb.from('scout_teams').update(row).eq('id',t.id),w=await (t.logo_url?q0.eq('logo_url',t.logo_url):q0.or('logo_url.is.null,logo_url.eq.""')).select('id');if(w.error){err=w.error.message;break}
     if(w.data?.length){Object.assign(t,row);done++}else miss++;tick()}
