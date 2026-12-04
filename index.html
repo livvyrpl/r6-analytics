@@ -3523,16 +3523,28 @@ async function rpRoomsReady(map){
 const ROOM_UP=new Set(['cctv','vip','bbq','atm','pc','it','tv','ac','dj','ceo','ups','r&d','wc','1f','2f','3f','b1','b2','eob']);
 const ROOM_LO=new Set(['of','the','and','to','in','on','at','by','for','an','or']);
 const roomCap=t=>String(t||'').trim().split(/\s+/).map((w,i)=>w.split('/').map(p=>p.split('-').map(q=>{const l=q.toLowerCase();if(!l)return q;if(ROOM_UP.has(l)||l.length===1)return l.toUpperCase();if(i>0&&ROOM_LO.has(l))return l;return l.charAt(0).toUpperCase()+l.slice(1)}).join('-')).join('/')).join(' ');
-function rpRoomAt(RM,ms,x,y,z){const r=rpRoomAt0(RM,ms,x,y,z);return r?roomCap(r):''}
+function rpRoomAt(RM,ms,x,y,z){const r=rpRoomAt0(RM,ms,x,y,z);if(!r)return '';let c=rpCapC.get(r);if(c==null){c=roomCap(r);rpCapC.set(r,c)}return c}
+const rpCapC=new Map(),rpRoomIx=new WeakMap();
+// worked out once per rooms picture: for every pixel, the nearest painted room and how far away it is (in pixels), so
+// looking up a spot is instant instead of searching the picture around it each time
+function rpRoomIndex(RM){
+ let o=rpRoomIx.get(RM);if(o)return o;const W=RM.W,H=RM.H,N=W*H,d=RM.d,near=new Int16Array(N).fill(-1),dist=new Uint16Array(N).fill(65535),col=new Map(),q=new Int32Array(N);let qe=0;
+ for(let p=0;p<N;p++){const j=p*4;if(d[j+3]<128)continue;const key=(d[j]<<16)|(d[j+1]<<8)|d[j+2];let ix=col.get(key);
+  if(ix===undefined){ix=-1;let bd=30;RM.list.forEach((r,n)=>{const e=Math.abs(d[j]-r.c[0])+Math.abs(d[j+1]-r.c[1])+Math.abs(d[j+2]-r.c[2]);if(e<bd){bd=e;ix=n}});col.set(key,ix)}
+  if(ix>=0){near[p]=ix;dist[p]=0;q[qe++]=p}}
+ for(let h=0;h<qe;h++){const p=q[h],x=p%W,y=(p-x)/W,nd=dist[p]+1;if(nd>200)continue;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;const t=Y*W+X;if(dist[t]>nd){dist[t]=nd;near[t]=near[p];q[qe++]=t}}}
+ o={near,dist};rpRoomIx.set(RM,o);return o;
+}
+// where a spot lands on the rooms picture: [pixel index, pixels per metre] or null
+function rpRoomPx(RM,F,x,y){const img=rpImage(F.url);if(!img)return null;const k=RM.W/img.naturalWidth,rad=(F.r||0)*Math.PI/180,X=F.fx?-x:x,u=Math.round((F.tx+F.s*(X*Math.cos(rad)-y*Math.sin(rad)))*k),v=Math.round((F.ty-F.s*(X*Math.sin(rad)+y*Math.cos(rad)))*k);
+ if(u<0||v<0||u>=RM.W||v>=RM.H)return[-1,(F.s||0)*k];return[v*RM.W+u,(F.s||0)*k]}
 function rpRoomAt0(RM,ms,x,y,z){
  if(!RM||!ms?.cal)return '';const f=ms.floors;let F=f.find(e=>z>=e.z0&&z<e.z1)||(z<f[0].z0?f[0]:f[f.length-1]);if(F.id!==RM.bp&&F.bp!==RM.bp&&!f.some(e=>e.id===RM.bp))return '';
- const img=rpImage(F.url);if(!img)return '';const k=RM.W/img.naturalWidth,rad=(F.r||0)*Math.PI/180,X=F.fx?-x:x,u=(F.tx+F.s*(X*Math.cos(rad)-y*Math.sin(rad)))*k,v=(F.ty-F.s*(X*Math.sin(rad)+y*Math.cos(rad)))*k;
- const at=(i,j)=>{if(i<0||j<0||i>=RM.W||j>=RM.H)return '';const q=(j*RM.W+i)*4,d=RM.d;if(d[q+3]<128)return '';let best='',bd=30;for(const r of RM.list){const e=Math.abs(d[q]-r.c[0])+Math.abs(d[q+1]-r.c[1])+Math.abs(d[q+2]-r.c[2]);if(e<bd){bd=e;best=r.name}}return best};
- const i0=Math.round(u),j0=Math.round(v);let r0=at(i0,j0);if(r0)return r0;
+ const P=rpRoomPx(RM,F,x,y);if(!P||P[0]<0)return '';const I=rpRoomIndex(RM),p=P[0];
  // the nearest room within 1.5 m: rooms are not always painted right up to the walls
- const D=Math.min(80,Math.max(3,Math.round(RM.W*0.004),Math.ceil(1.5*(F.s||0)*k)));
- for(let rr=1;rr<=D;rr++)for(let dy=-rr;dy<=rr;dy++)for(let dx=-rr;dx<=rr;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==rr)continue;r0=at(i0+dx,j0+dy);if(r0)return r0}
- return '';
+ const D=Math.max(3,Math.round(RM.W*0.004),Math.ceil(1.5*P[1]));
+ return I.near[p]>=0&&I.dist[p]<=D?RM.list[I.near[p]].name:'';
 }
 // outside the building, going by the painted rooms: no painted room within 3 m on its floor (or, close to where two
 // floors meet, on the floor above or below). Forgiving on purpose: stairs and spots the painter did not quite fill
@@ -3541,10 +3553,8 @@ function rpRoomOut(RM,ms,x,y,z){
  if(!RM||!ms?.cal)return false;const f=ms.floors;if(!f.some(e=>e.id===RM.bp||e.bp===RM.bp))return false;
  let fi=f.findIndex(e=>z>=e.z0&&z<e.z1);if(fi<0)fi=z<f[0].z0?0:f.length-1;
  const look=[fi];if(fi>0&&z-f[fi].z0<1.5)look.push(fi-1);if(fi<f.length-1&&f[fi].z1-z<1.5)look.push(fi+1);
- for(const n of look){const F=f[n],img=rpImage(F.url);if(!img)return false;
-  const k=RM.W/img.naturalWidth,rad=(F.r||0)*Math.PI/180,X=F.fx?-x:x,u=Math.round((F.tx+F.s*(X*Math.cos(rad)-y*Math.sin(rad)))*k),v=Math.round((F.ty-F.s*(X*Math.sin(rad)+y*Math.cos(rad)))*k);
-  const R=Math.min(120,Math.max(4,Math.ceil(3*F.s*k))),d=RM.d;
-  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){if(dx*dx+dy*dy>R*R)continue;const i=u+dx,j=v+dy;if(i<0||j<0||i>=RM.W||j>=RM.H)continue;if(d[(j*RM.W+i)*4+3]>=128)return false}}
+ const I=rpRoomIndex(RM);
+ for(const n of look){const P=rpRoomPx(RM,f[n],x,y);if(!P)return false;if(P[0]>=0&&I.dist[P[0]]<=Math.max(4,Math.ceil(3*P[1])))return false}
  return true;
 }
 // player position at time t (seconds since prep start): the points either side, blended
