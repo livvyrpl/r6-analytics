@@ -3528,17 +3528,23 @@ function rpRoomAt0(RM,ms,x,y,z){
  if(!RM||!ms?.cal)return '';const f=ms.floors;let F=f.find(e=>z>=e.z0&&z<e.z1)||(z<f[0].z0?f[0]:f[f.length-1]);if(F.id!==RM.bp&&F.bp!==RM.bp&&!f.some(e=>e.id===RM.bp))return '';
  const img=rpImage(F.url);if(!img)return '';const k=RM.W/img.naturalWidth,rad=(F.r||0)*Math.PI/180,X=F.fx?-x:x,u=(F.tx+F.s*(X*Math.cos(rad)-y*Math.sin(rad)))*k,v=(F.ty-F.s*(X*Math.sin(rad)+y*Math.cos(rad)))*k;
  const at=(i,j)=>{if(i<0||j<0||i>=RM.W||j>=RM.H)return '';const q=(j*RM.W+i)*4,d=RM.d;if(d[q+3]<128)return '';let best='',bd=30;for(const r of RM.list){const e=Math.abs(d[q]-r.c[0])+Math.abs(d[q+1]-r.c[1])+Math.abs(d[q+2]-r.c[2]);if(e<bd){bd=e;best=r.name}}return best};
- const i0=Math.round(u),j0=Math.round(v);let r0=at(i0,j0);if(r0)return r0;const D=Math.max(3,Math.round(RM.W*0.004));
+ const i0=Math.round(u),j0=Math.round(v);let r0=at(i0,j0);if(r0)return r0;
+ // the nearest room within 1.5 m: rooms are not always painted right up to the walls
+ const D=Math.min(80,Math.max(3,Math.round(RM.W*0.004),Math.ceil(1.5*(F.s||0)*k)));
  for(let rr=1;rr<=D;rr++)for(let dy=-rr;dy<=rr;dy++)for(let dx=-rr;dx<=rr;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==rr)continue;r0=at(i0+dx,j0+dy);if(r0)return r0}
  return '';
 }
-// outside the building, going by the painted rooms: on the roof (above the top floor), or not on any painted room and
-// with no painted room within 1.5 m (a small unpainted gap inside, like a doorway, is still inside)
+// outside the building, going by the painted rooms: no painted room within 3 m on its floor (or, close to where two
+// floors meet, on the floor above or below). Forgiving on purpose: stairs and spots the painter did not quite fill
+// are often left blank, and a drone there is still inside.
 function rpRoomOut(RM,ms,x,y,z){
- if(!RM||!ms?.cal)return false;const f=ms.floors;if(z>=f[f.length-1].z1)return true;let F=f.find(e=>z>=e.z0&&z<e.z1)||f[0];if(F.id!==RM.bp&&F.bp!==RM.bp&&!f.some(e=>e.id===RM.bp))return false;
- const img=rpImage(F.url);if(!img)return false;const k=RM.W/img.naturalWidth,rad=(F.r||0)*Math.PI/180,X=F.fx?-x:x,u=Math.round((F.tx+F.s*(X*Math.cos(rad)-y*Math.sin(rad)))*k),v=Math.round((F.ty-F.s*(X*Math.sin(rad)+y*Math.cos(rad)))*k);
- const R=Math.min(80,Math.max(3,Math.ceil(1.5*F.s*k))),d=RM.d;
- for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){if(dx*dx+dy*dy>R*R)continue;const i=u+dx,j=v+dy;if(i<0||j<0||i>=RM.W||j>=RM.H)continue;if(d[(j*RM.W+i)*4+3]>=128)return false}
+ if(!RM||!ms?.cal)return false;const f=ms.floors;if(!f.some(e=>e.id===RM.bp||e.bp===RM.bp))return false;
+ let fi=f.findIndex(e=>z>=e.z0&&z<e.z1);if(fi<0)fi=z<f[0].z0?0:f.length-1;
+ const look=[fi];if(fi>0&&z-f[fi].z0<1.5)look.push(fi-1);if(fi<f.length-1&&f[fi].z1-z<1.5)look.push(fi+1);
+ for(const n of look){const F=f[n],img=rpImage(F.url);if(!img)return false;
+  const k=RM.W/img.naturalWidth,rad=(F.r||0)*Math.PI/180,X=F.fx?-x:x,u=Math.round((F.tx+F.s*(X*Math.cos(rad)-y*Math.sin(rad)))*k),v=Math.round((F.ty-F.s*(X*Math.sin(rad)+y*Math.cos(rad)))*k);
+  const R=Math.min(120,Math.max(4,Math.ceil(3*F.s*k))),d=RM.d;
+  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){if(dx*dx+dy*dy>R*R)continue;const i=u+dx,j=v+dy;if(i<0||j<0||i>=RM.W||j>=RM.H)continue;if(d[(j*RM.W+i)*4+3]>=128)return false}}
  return true;
 }
 // player position at time t (seconds since prep start): the points either side, blended
