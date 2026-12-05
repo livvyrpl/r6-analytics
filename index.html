@@ -6508,11 +6508,13 @@ function dkOpen(){
 }
 let pptxLoad=null;
 const loadPptx=()=>window.PptxGenJS?Promise.resolve():pptxLoad=pptxLoad||new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';s.onload=ok;s.onerror=()=>{pptxLoad=null;no()};document.head.appendChild(s)});
-// the slide background: grey in the middle, fading to black at the edges. Drawn here, so no image file is needed.
-function dkBg(){
+// the slide background: dark grey fading to black, with the team's logo large and faint in the middle (when the browser
+// may read the logo). Drawn here, so no image file is needed.
+function dkBg(logo){
  const c=document.createElement('canvas');c.width=1600;c.height=900;const g=c.getContext('2d'),r=g.createRadialGradient(800,450,0,800,450,918);
- r.addColorStop(0,'#424242');r.addColorStop(1,'#010101');g.fillStyle=r;g.fillRect(0,0,1600,900);
- return c.toDataURL('image/png');
+ r.addColorStop(0,'#2e2e2e');r.addColorStop(1,'#050505');g.fillStyle=r;g.fillRect(0,0,1600,900);
+ if(!logo)return Promise.resolve(c.toDataURL('image/png'));
+ return new Promise(ok=>{const i=new Image();i.onload=()=>{const s=Math.min(760/i.width,760/i.height),w=i.width*s,h=i.height*s;g.globalAlpha=.07;g.drawImage(i,800-w/2,450-h/2,w,h);g.globalAlpha=1;ok(c.toDataURL('image/png'))};i.onerror=()=>ok(c.toDataURL('image/png'));i.src=logo.data});
 }
 // the opponent's logo, if the browser is allowed to read it. A logo that can't be read is replaced by the team's initials.
 function dkLogo(t){
@@ -6524,38 +6526,36 @@ function dkFormula(f){
  return 'Power rating = '+terms.map((x,i)=>`${i?(x[0]<0?' − ':' + '):x[0]<0?'−':''}${Math.abs(x[0])} ${x[1]}`).join('')+' (× map weight).';
 }
 // THE COACH'S DECK. Most important first: takeaways, maps and veto, sides and sites, openings and round play, players,
-// operators, site setups; the round-by-round lists come last. Tables are dark with the team's colour on top and win rates
-// shaded from red to green; the round lists sit on a light panel.
+// operators; then each map: its name big with the operators on each site, followed by one slide per site of its rounds.
+// Plain dark tables, bold where it matters; the team's logo faint in the background.
 function dkBuild(t,s,img){
- const F='Oswald',R1='0F0F1A',R2='1A1A2E',LN='2A2A3E',MUTE='A3A3B8',G='4ADE80',RD='F87171';
+ const F='Oswald',T0='0A0A0A',TH='1F1F1F',R1='131313',R2='1A1A1A',LN='2E2E2E',TX='EDEDED',MUTE='9A9A9A',FADE='6E6E6E';
  const mix=(a,b,p)=>[0,2,4].map(i=>Math.round(parseInt(a.substr(i,2),16)*p+parseInt(b.substr(i,2),16)*(1-p)).toString(16).padStart(2,'0')).join('').toUpperCase(),lm=h=>lum(hexRgb('#'+h));
  let ACC=(normHex(t.color)||'#fb2338').slice(1).toUpperCase();for(let i=0;i<12&&lm(ACC)<.12;i++)ACC=mix(ACC,'FFFFFF',.85);
- const ink=h=>lm(h)>.32?'14101A':'FFFFFF',HEAD=mix(ACC,'FFFFFF',.72),HINK=lm(HEAD)>.3?mix(ACC,'000000',.42):'FFFFFF';
- // win rate shading: dark red at 25% or less, plain at 50%, green at 75% or more
- const heat=p=>{const k=Math.max(-1,Math.min(1,(p-50)/25));return k>=0?mix('1F9D55','2B2B45',k):mix('B03A48','2B2B45',-k)};
  const pres=new PptxGenJS();pres.layout='LAYOUT_16x9';pres.title=`${t.name} scouting`;pres.author='Liv Analytics';pres.company='Liv Analytics';
  pres.defineSlideMaster({title:'DECK',background:img.bg?{data:img.bg}:{color:'111111'}});
  const add=()=>pres.addSlide({masterName:'DECK'});
  const bd=c=>[0,1,2,3].map(()=>({type:'solid',pt:.5,color:c}));
- const cell=(text,o={})=>{const sz=o.size||9,col=o.color||'FFFFFF';return{text:o.url?[{text:String(text),options:{hyperlink:{url:o.url,tooltip:'Watch the VOD'},color:o.link||'1D4ED8',fontFace:F,fontSize:sz,bold:true,underline:{style:'sng'}}}]:String(text),options:{fill:{color:o.fill||R1},color:col,fontFace:F,fontSize:sz,bold:!!o.bold,align:o.align||'center',valign:'middle',margin:[1.5,3,1.5,3],...(o.span?{colspan:o.span}:{}),border:bd(o.line||LN)}}};
- // a value in a dark table: a plain value, or {text, heat, n} for a shaded win rate (faded when under 5 rounds)
- const val=(v,fill,sz)=>{if(v==null||typeof v!=='object')return cell(v==null?'—':v,{fill,size:sz});const o={fill,size:sz,...v};if(v.heat!=null){if(v.n>=5){o.fill=heat(v.heat);o.bold=true}else o.color='8A8AA0'}return cell(v.text,o)};
+ const cell=(text,o={})=>{const sz=o.size||9;return{text:o.url?[{text:String(text),options:{hyperlink:{url:o.url,tooltip:'Watch the VOD'},color:'FFFFFF',fontFace:F,fontSize:sz,bold:true,underline:{style:'sng'}}}]:String(text),options:{fill:{color:o.fill||R1,transparency:o.clear??12},color:o.color||TX,fontFace:F,fontSize:sz,bold:!!o.bold,align:o.align||'center',valign:'middle',margin:[1.5,4,1.5,4],...(o.span?{colspan:o.span}:{}),border:bd(LN)}}};
+ // a value: plain, or {text, n, ...} for a win rate (bold, faded when under 5 rounds)
+ const val=(v,fill,sz)=>{if(v==null||typeof v!=='object')return cell(v==null||v===''?(v===''?'':'—'):v,{fill,size:sz});const o={fill,size:sz,...v};if(v.n!=null){if(v.n>=5)o.bold=true;else o.color=FADE}return cell(v.text,o)};
  const table=(sl,o)=>{const sz=o.size||9,w=o.colW.reduce((a,b)=>a+b,0),rows=[];
-  if(o.title)rows.push([cell(o.title,{fill:ACC,color:ink(ACC),bold:true,size:sz+2,span:o.colW.length})]);
-  if(o.heads)rows.push(o.heads.map(h=>cell(h,{fill:HEAD,color:HINK,bold:true,size:sz})));
+  if(o.title)rows.push([cell(o.title,{fill:T0,color:'FFFFFF',bold:true,size:sz+2,span:o.colW.length,clear:0})]);
+  if(o.heads)rows.push(o.heads.map(h=>cell(h,{fill:TH,color:'C4C4C4',bold:true,size:sz,clear:0})));
   o.rows.forEach((r,i)=>rows.push(r.map(v=>val(v,i%2?R2:R1,sz))));
   sl.addTable(rows,{x:o.x,y:o.y,w,colW:o.colW,rowH:o.rowH||.24,autoPage:false});return o.y+rows.length*(o.rowH||.24)};
  const tag=(sl,text)=>sl.addText(text,{shape:pres.ShapeType.rect,x:0,y:0,w:Math.max(1.6,text.length*.13+.4),h:.42,fill:{color:'000000'},line:{color:'000000',width:0},color:ACC,fontFace:'Impact',fontSize:18,valign:'middle',margin:[10,0,0,0],objectName:'Title'});
- const corner=(sl,text)=>sl.addText(text,{shape:pres.ShapeType.rect,x:6.4,y:0,w:3.6,h:.42,fill:{color:'000000'},line:{color:'000000',width:0},color:'FFFFFF',fontFace:F,fontSize:11,align:'right',valign:'middle',margin:[0,10,0,0]});
+ const corner=(sl,text)=>sl.addText(text,{shape:pres.ShapeType.rect,x:5.4,y:0,w:4.6,h:.42,fill:{color:'000000'},line:{color:'000000',width:0},color:'FFFFFF',fontFace:F,fontSize:11,align:'right',valign:'middle',margin:[0,10,0,0]});
  const note=(sl,text,y)=>sl.addText(text,{x:.3,y,w:9.4,h:.28,color:MUTE,fontFace:F,fontSize:8,margin:0,valign:'middle',isTextBox:true});
  const pc=(w,g)=>g?Math.round(w/g*100):null,pct=(w,g)=>g?Math.round(w/g*100)+'%':'—',dash=n=>n||'—';
  const W=l=>{const w=l.filter(q=>q.res==='W').length,n=l.filter(q=>q.res==='W'||q.res==='L').length;return{w,l:n-w,n,p:pc(w,n)}};
- const wc=w=>({text:w.n?w.p+'%':'—',heat:w.n?w.p:null,n:w.n}),wcl=w=>({text:w.n?`${w.p}%  (${w.w}-${w.l})`:'—',heat:w.n?w.p:null,n:w.n});
- const name=t.name.toUpperCase(),list=mapPower(t,s.games,s.vetoes);
+ const wc=w=>({text:w.n?w.p+'%':'—',n:w.n}),wcl=w=>({text:w.n?`${w.p}%  (${w.w}-${w.l})`:'—',n:w.n});
+ const name=t.name.toUpperCase(),list=mapPower(t,s.games,s.vetoes),inPool=m=>MAP_POOL.some(x=>x[0]===m);
  // the veto numbers Map Ranks doesn't already count, per map
  const vx=new Map(),vget=m=>{const n=mapCanon(m);if(!vx.has(n))vx.set(n,{first:0,pAgainst:0,dec:0});return vx.get(n)};
  s.vetoes.forEach(v=>{new Set([v.t1_ban_1,v.t1_ban_2].filter(Boolean).map(mapCanon)).forEach(m=>vget(m).first++);[v.t2_pick,v.t2_pick_2].forEach(m=>{if(m)vget(m).pAgainst++});if(v.decider)vget(v.decider).dec++});
- const none={first:0,pAgainst:0,dec:0},vv=e=>vx.get(e.name)||none,ranked=list.filter(e=>e.W+e.L+e.D+e.by+e.against+e.picked+vv(e).dec+vv(e).pAgainst).sort((a,b)=>a.rank-b.rank);
+ // maps out of the active pool (Consulate and the like) are left off the ranking
+ const none={first:0,pAgainst:0,dec:0},vv=e=>vx.get(e.name)||none,allMaps=list.filter(e=>e.W+e.L+e.D+e.by+e.against+e.picked+vv(e).dec+vv(e).pAgainst).sort((a,b)=>a.rank-b.rank),ranked=allMaps.filter(e=>inPool(e.name));
  const order=[];s.games.forEach(x=>{const m=mapCanon(x.map);if(!order.includes(m))order.push(m)});s.rounds.forEach(x=>{if(x.map&&!order.includes(x.map))order.push(x.map)});
  const sides=new Map(order.map(m=>[m,{aw:0,al:0,dw:0,dl:0}])),all={aw:0,al:0,dw:0,dl:0};
  s.games.forEach(x=>{const o=oppSide(x),e=sides.get(mapCanon(x.map));if(o&&e)for(const f of ['aw','al','dw','dl']){e[f]+=o[f];all[f]+=o[f]}});
@@ -6563,8 +6563,8 @@ function dkBuild(t,s,img){
  // every round with a side, with what the replay says about it (openings, plant, advantage, drones)
  const cn=rosCanonOf(plRows(t).map((x,i)=>({id:'o'+i,name:x.name,aliases:x.aka||[],kind:'player'}))),nm=n=>n?plBare(cn(n)):'';
  const opsOf=x=>[1,2,3,4,5].flatMap(i=>opNames(x.r['operator_'+i]));
- const RV=s.rounds.filter(x=>x.side).map(x=>{const f=x.r.facts||null,sd=x.side,od=sd==='attack'?'defense':'attack';let open='',ow='',tr=null,at=null;if(f&&f.os){open=f.os===sd?'k':'d';ow=nm(open==='k'?f.ok:f.od);tr=!!f.tr;at=f.at??null}
-  return{x,sd,res:x.res,map:x.map,site:x.site,fx:!!f,open,ow,tr,at,pl:f?!!f.pl:null,two:f?.two?(f.two===sd?'us':'them'):'',up:f?.up?f.up[sd]:null,down:f?.up?f.up[od]:null,dn:Array.isArray(f?.pd)?f.pd.length:null,ops:opsOf(x).map(dkOp)}});
+ const RV=s.rounds.filter(x=>x.side).map(x=>{const f=x.r.facts||null,sd=x.side,od=sd==='attack'?'defense':'attack';let open='',ow='',tr=null;if(f&&f.os){open=f.os===sd?'k':'d';ow=nm(open==='k'?f.ok:f.od);tr=!!f.tr}
+  return{x,sd,res:x.res,map:x.map,site:x.site,fx:!!f,open,ow,tr,pl:f?!!f.pl:null,two:f?.two?(f.two===sd?'us':'them'):'',up:f?.up?f.up[sd]:null,down:f?.up?f.up[od]:null,dn:Array.isArray(f?.pd)?f.pd.length:null,ops:opsOf(x).map(dkOp)}});
  const side=(l,sd)=>sd?l.filter(q=>q.sd===sd):l,K=RV.filter(q=>q.open==='k'),D=RV.filter(q=>q.open==='d');
  const best=(groups,min=5,gap=10)=>{const l=[...groups].map(([k,q])=>({k,w:W(q)})).filter(q=>q.k&&q.w.n>=min).sort((a,b)=>b.w.p-a.w.p||b.w.n-a.w.n);return l.length>1&&l[0].w.p-l[l.length-1].w.p>=gap?{hi:l[0],lo:l[l.length-1]}:null};
  const grp=(l,f)=>{const m=new Map();l.forEach(q=>[].concat(f(q)).forEach(k=>{if(k)(m.get(k)||m.set(k,[]).get(k)).push(q)}));return m};
@@ -6577,52 +6577,53 @@ function dkBuild(t,s,img){
 
  // 1. title
  let sl=add();
- if(img.logo){const box=1.7,sc=box/Math.max(img.logo.w,img.logo.h),w=img.logo.w*sc,h=img.logo.h*sc;sl.addImage({data:img.logo.data,x:5-w/2,y:.85+(box-h)/2,w,h,altText:`${t.name} logo`})}
- else sl.addText((t.short_name||t.name).slice(0,3).toUpperCase(),{shape:pres.ShapeType.roundRect,rectRadius:.15,x:4.15,y:.85,w:1.7,h:1.7,fill:{color:ACC},color:ink(ACC),fontFace:F,fontSize:44,bold:true,align:'center',valign:'middle',margin:0});
- sl.addText(name,{x:.5,y:2.75,w:9,h:.8,color:'FFFFFF',fontFace:F,fontSize:name.length>30?26:name.length>20?32:40,bold:true,align:'center',valign:'middle',margin:0,isTextBox:true,objectName:'Title'});
- sl.addText('SCOUTING REPORT',{x:.5,y:3.5,w:9,h:.4,color:ACC,fontFace:'Impact',fontSize:16,align:'center',valign:'middle',margin:0,isTextBox:true,charSpacing:2});
- sl.addText(`${s.games[0].date} to ${s.games[s.games.length-1].date}  ·  ${plural(s.games.length,'game')}  ·  ${plural(s.total,'round')}  ·  ${s.vetoes.length} ${s.vetoes.length===1?'veto':'vetos'}`,{x:.5,y:3.95,w:9,h:.35,color:MUTE,fontFace:F,fontSize:12,align:'center',valign:'middle',margin:0,isTextBox:true});
+ if(img.logo){const box=1.9,sc=box/Math.max(img.logo.w,img.logo.h),w=img.logo.w*sc,h=img.logo.h*sc;sl.addImage({data:img.logo.data,x:5-w/2,y:.8+(box-h)/2,w,h,altText:`${t.name} logo`})}
+ else sl.addText((t.short_name||t.name).slice(0,3).toUpperCase(),{shape:pres.ShapeType.roundRect,rectRadius:.15,x:4.05,y:.8,w:1.9,h:1.9,fill:{color:ACC},color:lm(ACC)>.32?'14101A':'FFFFFF',fontFace:F,fontSize:44,bold:true,align:'center',valign:'middle',margin:0});
+ sl.addText(name,{x:.5,y:2.9,w:9,h:.8,color:'FFFFFF',fontFace:F,fontSize:name.length>30?26:name.length>20?32:40,bold:true,align:'center',valign:'middle',margin:0,isTextBox:true,objectName:'Title'});
+ sl.addText('SCOUTING REPORT',{x:.5,y:3.65,w:9,h:.4,color:ACC,fontFace:'Impact',fontSize:16,align:'center',valign:'middle',margin:0,isTextBox:true,charSpacing:2});
 
- // 2. key takeaways: big numbers, then what stands out in plain words
- sl=add();tag(sl,'KEY TAKEAWAYS');corner(sl,`${t.name}  ·  ${plural(s.games.length,'game')}`);
+ // 2. key takeaways: big numbers, then what stands out as labelled cards
+ sl=add();tag(sl,'KEY TAKEAWAYS');corner(sl,`${s.games[0].date} to ${s.games[s.games.length-1].date}`);
  const mw=ranked.reduce((a,e)=>({W:a.W+e.W,L:a.L+e.L,D:a.D+e.D}),{W:0,L:0,D:0}),okd=sw(K.length,D.length),dK=W(K),dD=W(D);
  const tiles=[['MAPS WON',sw(mw.W,mw.L+mw.D)],['ATTACK ROUNDS',AT],['DEFENSE ROUNDS',DF],...(RV.some(q=>q.fx)?[['OPENING DUELS',okd],['WON AFTER OPK',dK],['WON AFTER OPD',dD]]:[])];
  const tw=(9.4-(tiles.length-1)*.12)/tiles.length;
- tiles.forEach(([l,v],i)=>{const x=.3+i*(tw+.12);sl.addShape(pres.ShapeType.roundRect,{x,y:.65,w:tw,h:1.15,rectRadius:.06,fill:{color:'14141F'},line:{color:LN,width:.75}});
+ tiles.forEach(([l,v],i)=>{const x=.3+i*(tw+.12);sl.addShape(pres.ShapeType.roundRect,{x,y:.65,w:tw,h:1.15,rectRadius:.06,fill:{color:'141414',transparency:10},line:{color:LN,width:.75}});
   sl.addText(l,{x,y:.72,w:tw,h:.26,color:MUTE,fontFace:F,fontSize:9,bold:true,align:'center',margin:0,isTextBox:true});
-  sl.addText(v.n?v.p+'%':'—',{x,y:.98,w:tw,h:.5,color:v.n<5?'FFFFFF':v.p>=55?G:v.p<=45?RD:'FFFFFF',fontFace:F,fontSize:26,bold:true,align:'center',valign:'middle',margin:0,isTextBox:true});
+  sl.addText(v.n?v.p+'%':'—',{x,y:.98,w:tw,h:.5,color:'FFFFFF',fontFace:F,fontSize:26,bold:true,align:'center',valign:'middle',margin:0,isTextBox:true});
   sl.addText(v.n?`${v.w}-${v.l}`:'No data',{x,y:1.48,w:tw,h:.24,color:MUTE,fontFace:F,fontSize:9,align:'center',margin:0,isTextBox:true})});
+ // each finding: [label, the thing, the numbers]
  const T=[];
  {const g=ranked.filter(e=>e.W+e.L+e.D>=2).map(e=>({e,p:pc(e.W,e.W+e.L+e.D)})).sort((a,b)=>b.p-a.p||(b.e.W+b.e.L)-(a.e.W+a.e.L));
-  if(g.length>1&&g[0].p-g[g.length-1].p>=15){T.push([G,`Best map: **${dkMapName(g[0].e.name)}**, ${g[0].e.W}-${g[0].e.L+g[0].e.D} (${g[0].p}%).`],[RD,`Weakest map: **${dkMapName(g[g.length-1].e.name)}**, ${g[g.length-1].e.W}-${g[g.length-1].e.L+g[g.length-1].e.D} (${g[g.length-1].p}%).`])}}
- {const n=s.vetoes.length,b=[...vx.entries()].sort((a,c)=>c[1].first-a[1].first)[0];if(n>=3&&b&&b[1].first)T.push([ACC,`They ban **${dkMapName(b[0])}** with one of their first two bans in ${pct(b[1].first,n)} of series (${b[1].first} of ${n}).`])}
- if(AT.n>=10&&DF.n>=10&&Math.abs(AT.p-DF.p)>=5){const a=AT.p>DF.p;T.push([ACC,`Stronger on **${a?'attack':'defense'}** (${a?AT.p:DF.p}% of rounds) than ${a?'defense':'attack'} (${a?DF.p:AT.p}%).`])}
- for(const sd of ['defense','attack']){const b=best(grp(side(RV,sd),q=>q.site?dkMapName(q.map)+' '+q.site:''));if(b)T.push([G,`Strongest ${sd} site: **${b.hi.k}** (${b.hi.w.p}%, ${b.hi.w.w}-${b.hi.w.l}).`],[RD,`Weakest ${sd} site: **${b.lo.k}** (${b.lo.w.p}%, ${b.lo.w.w}-${b.lo.w.l}).`])}
+  if(g.length>1&&g[0].p-g[g.length-1].p>=15){const a=g[0],z=g[g.length-1];T.push(['BEST MAP',dkMapName(a.e.name),`${a.e.W}-${a.e.L+a.e.D}  ·  ${a.p}% of maps won`],['WEAKEST MAP',dkMapName(z.e.name),`${z.e.W}-${z.e.L+z.e.D}  ·  ${z.p}% of maps won`])}}
+ {const n=s.vetoes.length,b=[...vx.entries()].filter(([m])=>inPool(m)).sort((a,c)=>c[1].first-a[1].first)[0];if(n>=3&&b&&b[1].first)T.push(['USUAL FIRST BAN',dkMapName(b[0]),`first two bans in ${pct(b[1].first,n)} of series (${b[1].first}/${n})`])}
+ if(AT.n>=10&&DF.n>=10&&Math.abs(AT.p-DF.p)>=5){const a=AT.p>DF.p;T.push(['STRONGER SIDE',a?'Attack':'Defense',`${a?AT.p:DF.p}% of rounds won, ${a?DF.p:AT.p}% on ${a?'defense':'attack'}`])}
+ for(const sd of ['defense','attack']){const b=best(grp(side(RV,sd),q=>q.site?dkMapName(q.map)+' '+q.site:''));if(b)T.push([`STRONGEST ${sd.toUpperCase()} SITE`,b.hi.k,`${b.hi.w.p}%  ·  ${b.hi.w.w}-${b.hi.w.l}`],[`WEAKEST ${sd.toUpperCase()} SITE`,b.lo.k,`${b.lo.w.p}%  ·  ${b.lo.w.w}-${b.lo.w.l}`])}
  {const Q=[...grp(RV.filter(q=>q.open&&q.ow),q=>q.ow)].map(([n,q])=>({n,k:q.filter(x=>x.open==='k').length,d:q.filter(x=>x.open==='d').length})).filter(q=>q.k+q.d>=5);
-  if(Q.length){const a=[...Q].sort((x,y)=>y.k-x.k)[0],b=[...Q].sort((x,y)=>y.d-x.d)[0];T.push([ACC,`**${a.n}** takes the most opening kills: ${a.k} won, ${a.d} lost.`]);if(b!==a&&b.d)T.push([ACC,`**${b.n}** dies first most often: ${plural(b.d,'opening death')}.`])}}
- if(dK.n>=5&&dK.p<60)T.push([RD,`Even with the opening kill they only win **${dK.p}%** of rounds.`]);if(dD.n>=5&&dD.p>=45)T.push([G,`They still win **${dD.p}%** of rounds after losing the opening duel.`]);
- {const dt=D.filter(q=>q.tr!=null);if(dt.length>=8){const p=pc(dt.filter(q=>q.tr).length,dt.length);T.push([p>=40?G:p<=25?RD:ACC,`**${p}%** of their opening deaths get traded.`])}}
- {const A=side(RV,'attack').filter(q=>q.pl!=null),y=W(A.filter(q=>q.pl)),n=W(A.filter(q=>!q.pl));if(y.n>=5&&n.n>=5)T.push([ACC,`On attack they win **${y.p}%** when they plant and ${n.p}% when they don't (planted in ${pct(y.n,y.n+n.n)} of attack rounds).`])}
- {const d=side(RV,'defense').filter(q=>q.dn!=null&&q.res),lo=W(d.filter(q=>q.dn<=2)),hi=W(d.filter(q=>q.dn>=4));if(lo.n>=4&&hi.n>=4&&Math.abs(lo.p-hi.p)>=10)T.push([ACC,`On defense they win **${lo.p}%** when the attackers keep 2 or fewer prep drones, ${hi.p}% with 4 or more.${lo.p>hi.p?' Shooting drones works for them.':''}`])}
- for(const [sd,l] of [['attack','attacker'],['defense','defender']]){const b=best(grp(side(RV,sd),q=>[...new Set(q.ops.filter(o=>!opSide(o)||opSide(o)===sd))]),6,15);if(b)T.push([G,`Best ${l}: **${b.hi.k}**, ${b.hi.w.p}% of rounds won (${b.hi.w.n} rounds).`])}
- const said=T.slice(0,9);
- if(said.length){sl.addText('WHAT STANDS OUT',{x:.3,y:2.0,w:9.4,h:.3,color:ACC,fontFace:'Impact',fontSize:14,margin:0,isTextBox:true});
-  const lh=Math.min(.38,3.2/said.length);
-  said.forEach(([c,txt],i)=>{const y=2.4+i*lh;sl.addShape(pres.ShapeType.ellipse,{x:.35,y:y+lh/2-.05,w:.1,h:.1,fill:{color:c},line:{color:c,width:0}});
-   sl.addText(txt.split(/\*\*(.+?)\*\*/).map((p,j)=>({text:p,options:{bold:j%2===1,color:j%2?'FFFFFF':'E4E4EE'}})).filter(r=>r.text),{x:.58,y,w:9.1,h:lh,fontFace:F,fontSize:12,valign:'middle',margin:0,isTextBox:true})})}
+  if(Q.length){const a=[...Q].sort((x,y)=>y.k-x.k)[0],b=[...Q].sort((x,y)=>y.d-x.d)[0];T.push(['MOST OPENING KILLS',a.n,`${a.k} opening kills, ${a.d} opening deaths`]);if(b!==a&&b.d)T.push(['DIES FIRST MOST',b.n,plural(b.d,'opening death')])}}
+ {const dt=D.filter(q=>q.tr!=null);if(dt.length>=8)T.push(['OPENING DEATHS TRADED',pct(dt.filter(q=>q.tr).length,dt.length),`of ${dt.length} opening deaths`])}
+ {const A=side(RV,'attack').filter(q=>q.pl!=null),y=W(A.filter(q=>q.pl)),n=W(A.filter(q=>!q.pl));if(y.n>=5&&n.n>=5)T.push(['PLANTS',`${y.p}% won with a plant`,`${n.p}% without  ·  planted in ${pct(y.n,y.n+n.n)} of attack rounds`])}
+ if(dK.n>=5&&dK.p<60)T.push(['AFTER THE OPENING KILL',`${dK.p}% won`,'they often fail to close out the advantage']);if(dD.n>=5&&dD.p>=45)T.push(['AFTER THE OPENING DEATH',`${dD.p}% won`,'they still recover often']);
+ {const d=side(RV,'defense').filter(q=>q.dn!=null&&q.res),lo=W(d.filter(q=>q.dn<=2)),hi=W(d.filter(q=>q.dn>=4));if(lo.n>=4&&hi.n>=4&&Math.abs(lo.p-hi.p)>=10)T.push(['PREP DRONES ON DEFENSE',`${lo.p}% won when attackers keep 2 or fewer`,`${hi.p}% with 4 or more`])}
+ for(const [sd,l] of [['attack','BEST ATTACKER'],['defense','BEST DEFENDER']]){const b=best(grp(side(RV,sd),q=>[...new Set(q.ops.filter(o=>!opSide(o)||opSide(o)===sd))]),6,15);if(b)T.push([l,b.hi.k,`${b.hi.w.p}% of rounds won  ·  ${b.hi.w.n} rounds`])}
+ const said=T.slice(0,10);
+ if(said.length){const cw2=4.64,ch=.56;
+  said.forEach(([l,v,d],i)=>{const x=.3+(i%2)*(cw2+.12),y=2.0+Math.floor(i/2)*(ch+.1);
+   sl.addShape(pres.ShapeType.roundRect,{x,y,w:cw2,h:ch,rectRadius:.05,fill:{color:'141414',transparency:10},line:{color:LN,width:.75}});
+   sl.addText(l,{x:x+.15,y:y+.05,w:cw2-.3,h:.2,color:MUTE,fontFace:F,fontSize:8,bold:true,margin:0,isTextBox:true});
+   sl.addText([{text:v,options:{bold:true,color:'FFFFFF',fontSize:12.5}},{text:'   '+d,options:{color:'BDBDBD',fontSize:9.5}}],{x:x+.15,y:y+.24,w:cw2-.3,h:.28,fontFace:F,fontSize:12.5,valign:'middle',margin:0,isTextBox:true,fit:'shrink'})})}
  else note(sl,'Not enough rounds yet for takeaways. They need replay data and a few games.',2.1);
 
  // 3. maps: ranking and results on the left, the veto on the right
  sl=add();tag(sl,'MAPS AND VETO');
- const gp=mw.W+mw.L+mw.D,sum=f=>ranked.reduce((a,e)=>a+f(e),0),b={bold:true},n=s.vetoes.length;
- table(sl,{x:.3,y:.6,colW:[.5,1.15,.75,.7,.8],title:'MAP RANKING',heads:['Rank','Map','W-L','Win%','Power'],rows:[...ranked.map((e,i)=>{const g=e.W+e.L+e.D;return[i+1,dkMapName(e.name),g?`${e.W}-${e.L+e.D}`:'—',g?{text:pct(e.W,g),heat:pc(e.W,g),n:g>=2?5:1}:'—',e.power]}),['',{text:'OVERALL',...b},{text:`${mw.W}-${mw.L+mw.D}`,...b},{text:pct(mw.W,gp),...b},'']],rowH:.28});
- table(sl,{x:4.4,y:.6,colW:[1.05,.65,.75,.75,.65,.75,.7],title:'VETO',heads:['Map','Banned','1st-2 Ban %','Banned vs','Picked','Picked vs','Decider'],rows:[...ranked.map(e=>[dkMapName(e.name),dash(e.by),pct(vv(e).first,n),dash(e.against),dash(e.picked),dash(vv(e).pAgainst),dash(vv(e).dec)]),[{text:'TOTAL',...b},{text:sum(e=>e.by),...b},{text:plural(n,'series'),...b},{text:sum(e=>e.against),...b},{text:sum(e=>e.picked),...b},{text:sum(e=>vv(e).pAgainst),...b},{text:sum(e=>vv(e).dec),...b}]],rowH:.28});
- note(sl,dkFormula(rateCfg().f)+' Banned and Picked are this team’s own choices; “vs” is what opponents did against them.',5.2);
+ const gp=mw.W+mw.L+mw.D,sum=f=>ranked.reduce((a,e)=>a+f(e),0),b={bold:true},n=s.vetoes.length,rk=[...ranked].sort((a,c)=>c.power-a.power||a.rank-c.rank);
+ table(sl,{x:.3,y:.6,colW:[.5,1.15,.75,.7,.8],title:'MAP RANKING',heads:['Rank','Map','W-L','Win%','Power'],rows:[...rk.map((e,i)=>{const g=e.W+e.L+e.D;return[i+1,{text:dkMapName(e.name),bold:true},g?`${e.W}-${e.L+e.D}`:'—',g?{text:pct(e.W,g),n:g>=2?5:1}:'—',e.power]}),['',{text:'OVERALL',...b},{text:`${mw.W}-${mw.L+mw.D}`,...b},{text:pct(mw.W,gp),...b},'']],rowH:.28});
+ table(sl,{x:4.4,y:.6,colW:[1.0,.6,.85,.75,.6,.75,.75],title:'VETO',heads:['Map','Banned','1st-2 Ban %','Banned vs','Picked','Picked vs','Decider'],rows:[...rk.map(e=>[{text:dkMapName(e.name),bold:true},dash(e.by),pct(vv(e).first,n),dash(e.against),dash(e.picked),dash(vv(e).pAgainst),dash(vv(e).dec)]),[{text:'TOTAL',...b},{text:sum(e=>e.by),...b},{text:plural(n,'series'),...b},{text:sum(e=>e.against),...b},{text:sum(e=>e.picked),...b},{text:sum(e=>vv(e).pAgainst),...b},{text:sum(e=>vv(e).dec),...b}]],rowH:.28});
+ note(sl,dkFormula(rateCfg().f)+' Banned and Picked are this team’s own choices; “vs” is what opponents did against them. Only maps in the active pool.',5.2);
 
  // 4. sides and sites
  sl=add();tag(sl,'SIDES AND SITES');corner(sl,`Attack ${AT.n?AT.p+'%':'—'}  ·  Defense ${DF.n?DF.p+'%':'—'}`);
  const played=[...sides.entries()].filter(([,e])=>e.aw+e.al+e.dw+e.dl);
- const srow=(l,a,d,bo)=>[bo?{text:l,bold:true}:l,`${a.w}-${a.l}`,{...wc(a),n:a.n},`${d.w}-${d.l}`,{...wc(d),n:d.n}];
+ const srow=(l,a,d,bo)=>[{text:l,bold:true},`${a.w}-${a.l}`,wc(a),`${d.w}-${d.l}`,wc(d)];
  table(sl,{x:.3,y:.6,colW:[1.3,.7,.65,.7,.65],title:'SIDE SPLIT',heads:['Map','ATK W-L','ATK %','DEF W-L','DEF %'],rows:[srow('OVERALL',AT,DF,1),...played.map(([m,e])=>srow(dkMapName(m),sw(e.aw,e.al),sw(e.dw,e.dl)))]});
  const siteT=(sd,y,max)=>{const l=[...grp(side(RV,sd),q=>q.site?dkMapName(q.map)+' · '+q.site:'')].map(([k,q])=>({k,w:W(q)})).filter(q=>q.w.n>=3).sort((a,c)=>c.w.n-a.w.n).slice(0,max);
   return l.length?table(sl,{x:4.6,y,colW:[2.9,.9,1.3],title:sd==='defense'?'DEFENSE SITES':'ATTACK SITES',heads:['Site','Rounds','Win%'],rows:l.map(q=>[{text:q.k,align:'left'},q.w.n,wcl(q.w)]),rowH:.21,size:8.5}):y};
@@ -6633,21 +6634,20 @@ function dkBuild(t,s,img){
  // 5. openings and round play: opening duels, plants, man advantage, drones
  if(RV.some(q=>q.fx)){
   sl=add();tag(sl,'OPENINGS AND ROUND PLAY');corner(sl,`${plural(RV.filter(q=>q.fx).length,'round')} with replay data`);
-  table(sl,{x:.3,y:.6,colW:[1.0,1.2,1.2,1.2],title:'OPENING DUELS',heads:['Side','Openings won','Won after OPK','Won after OPD'],rows:[['','All'],['defense','Defense'],['attack','Attack']].map(([sd,l])=>{const k=side(K,sd),d=side(D,sd);return[l,wcl(sw(k.length,d.length)),wcl(W(k)),wcl(W(d))]}).concat([[{text:'OPD traded',bold:true},...['','defense','attack'].map(sd=>{const q=side(D,sd).filter(x=>x.tr!=null);return q.length?pct(q.filter(x=>x.tr).length,q.length):'—'})]]),size:8.5});
+  table(sl,{x:.3,y:.6,colW:[1.0,1.2,1.2,1.2],title:'OPENING DUELS',heads:['Side','Openings won','Won after OPK','Won after OPD'],rows:[['','All'],['defense','Defense'],['attack','Attack']].map(([sd,l])=>{const k=side(K,sd),d=side(D,sd);return[{text:l,bold:true},wcl(sw(k.length,d.length)),wcl(W(k)),wcl(W(d))]}).concat([[{text:'OPD traded',bold:true},...['','defense','attack'].map(sd=>{const q=side(D,sd).filter(x=>x.tr!=null);return q.length?pct(q.filter(x=>x.tr).length,q.length):'—'})]]),size:8.5});
   const PK=RV.filter(q=>q.pl!=null),A=side(PK,'attack'),B=side(PK,'defense');
   table(sl,{x:5.1,y:.6,colW:[2.4,.9,1.3],title:'PLANTS',heads:['Situation','Rounds','Won'],rows:[['Planted on attack',A.filter(q=>q.pl)],['Attacked, no plant',A.filter(q=>!q.pl)],['Defended, opponent planted',B.filter(q=>q.pl)],['Defended, no plant',B.filter(q=>!q.pl)]].map(([l,q])=>[{text:l,align:'left'},q.length,wcl(W(q))]),size:8.5});
   const F2=RV.filter(q=>q.fx);
   table(sl,{x:.3,y:2.85,colW:[1.9,.9,.9,.9],title:'MAN ADVANTAGE',heads:['Situation','All','Defense','Attack'],rows:[['A player up',q=>q.up>=1],['First two players up',q=>q.two==='us'],['Three or more up',q=>q.up>=3],['Opponent first two up',q=>q.two==='them'],['Two or more down',q=>q.down>=2]].map(([l,f])=>{const q=F2.filter(f);return[{text:l,align:'left'},wc(W(q)),wc(W(side(q,'defense'))),wc(W(side(q,'attack')))]}),size:8.5});
   const dd=RV.filter(q=>q.dn!=null&&q.res);
-  table(sl,{x:5.1,y:2.85,colW:[1.5,1.55,1.55],title:'PREP DRONES STILL UP',heads:['Drones up','Attack (their own)','Defense (attackers’)'],rows:[['0–1',0,1],['2',2,2],['3',3,3],['4',4,4],['5 or more',5,99]].map(([l,a,c])=>{const q=dd.filter(x=>x.dn>=a&&x.dn<=c);return[l,wcl(W(side(q,'attack'))),wcl(W(side(q,'defense')))]}),size:8.5});
+  table(sl,{x:5.1,y:2.85,colW:[1.5,1.55,1.55],title:'PREP DRONES STILL UP',heads:['Drones up','Attack (their own)','Defense (attackers’)'],rows:[['0–1',0,1],['2',2,2],['3',3,3],['4',4,4],['5 or more',5,99]].map(([l,a,c])=>{const q=dd.filter(x=>x.dn>=a&&x.dn<=c);return[{text:l,bold:true},wcl(W(side(q,'attack'))),wcl(W(side(q,'defense')))]}),size:8.5});
   note(sl,'Win rate of the rounds in each situation. Faded numbers are from fewer than 5 rounds. OPK/OPD: their player got the opening kill / died first. Drones: prep drones not shot when the action phase started.',5.2);
  }
 
  // 6. players
  if(P.length){
   sl=add();tag(sl,'PLAYERS');corner(sl,'From the game replays');
-  const kd=v=>({text:v.toFixed(2),color:v>=1.1?G:v<=.9?RD:'FFFFFF',bold:true});
-  table(sl,{x:.3,y:.6,colW:[1.4,.65,.8,.7,.7,.65,.95,.95,.95,.95,.7],heads:['Player','Rounds','Win%','K/D','KOST','HS%','Openings','Openings won','Won after OPK','Won after OPD','Traded'],rows:P.map(p=>[{text:p.n,bold:true,align:'left'},p.rounds,wc(p.w),kd(p.kd),p.kost==null?'—':p.kost+'%',p.hs==null?'—':p.hs+'%',`${p.ok}-${p.od}`,wc(sw(p.ok,p.od)),wc(p.okw),wc(p.odw),p.tr==null?'—':p.tr+'%']),rowH:.36});
+  table(sl,{x:.3,y:.6,colW:[1.4,.65,.8,.7,.7,.65,.95,.95,.95,.95,.7],heads:['Player','Rounds','Win%','K/D','KOST','HS%','Openings','Openings won','Won after OPK','Won after OPD','Traded'],rows:P.map(p=>[{text:p.n,bold:true,align:'left'},p.rounds,wc(p.w),{text:p.kd.toFixed(2),bold:true},p.kost==null?'—':p.kost+'%',p.hs==null?'—':p.hs+'%',`${p.ok}-${p.od}`,wc(sw(p.ok,p.od)),wc(p.okw),wc(p.odw),p.tr==null?'—':p.tr+'%']),rowH:.36});
   note(sl,'Win% is the team’s rounds with that player in. Openings: opening kills-opening deaths. Traded: how often their deaths were traded.',5.2);
  }
 
@@ -6665,51 +6665,46 @@ function dkBuild(t,s,img){
   note(sl,'Rounds played, then the round win rate with that operator.',5.2);
  }
 
- // 8. site setups: the operators on each site, two maps a slide
+ // 8. each map: its name big with the operators on each site, then one slide per site (and side) of its rounds
  const sitesOf=rs=>{const m=new Map();rs.forEach(x=>{const key=norm(x.site),e=m.get(key)||{name:x.site||'Site not recorded',rows:[]};e.name=betterName(e.name,x.site||e.name);e.rows.push(x);m.set(key,e)});return[...m.values()].sort((a,c)=>c.rows.length-a.rows.length)};
- const withRounds=[...ranked.map(e=>e.name),...order.filter(m=>!ranked.some(e=>e.name===m))].filter(m=>RV.some(q=>q.map===m));
- const setups=withRounds.map(m=>({m,sites:sitesOf(RV.filter(q=>q.map===m&&q.site)).slice(0,4)})).filter(e=>e.sites.length);
- for(let i=0;i<setups.length;i+=2){
-  sl=add();tag(sl,'SITE SETUPS');let y=.6;
-  setups.slice(i,i+2).forEach(({m,sites})=>{
-   const w=9.4/(sites.length*2),tops=sites.flatMap(e=>['defense','attack'].map(sd=>topCount(side(e.rows,sd).flatMap(q=>q.ops)).slice(0,6)));
-   const hd=e=>{const d=W(side(e.rows,'defense')),a=W(side(e.rows,'attack'));return `${e.name}   ·   D ${d.n?d.p+'%':'—'}  ·  A ${a.n?a.p+'%':'—'}`};
-   const rows=[[cell(dkMapName(m).toUpperCase(),{fill:ACC,color:ink(ACC),bold:true,size:11,span:sites.length*2})],sites.map(e=>cell(hd(e),{fill:HEAD,color:HINK,bold:true,size:8.5,span:2})),sites.flatMap(()=>['Defense','Attack'].map(x=>cell(x,{fill:'24243A',bold:true,size:8}))),...Array.from({length:6},(_,r)=>tops.map(c=>cell(c[r]?`${c[r].name} (${c[r].n})`:'—',{fill:r%2?R2:R1,size:8})))];
-   sl.addTable(rows,{x:.3,y,w:9.4,colW:tops.map(()=>w),rowH:.2,autoPage:false});y+=rows.length*.2+.3});
-  note(sl,'Most played sites. D and A: their round win rate on that site on defense and attack. Each operator with how many rounds they played it there.',5.2);
- }
-
- // 9. round by round, last: each map, attack then defense, grouped by site
- const foeName=v=>{const f=sco.teams.find(x=>scKeys(x).has(norm(v))),o=String(f?.short_name||f?.name||v||'');return o.length>16?o.slice(0,15)+'…':o};
+ const withRounds=[...ranked.map(e=>e.name),...order.filter(m=>!ranked.some(e=>e.name===m))].filter(m=>s.rounds.some(x=>x.map===m&&x.side));
+ const foeName=v=>{const f=sco.teams.find(x=>scKeys(x).has(norm(v))),o=String(f?.short_name||f?.name||v||'');return o.length>18?o.slice(0,17)+'…':o};
  const rowOf=(x,atk)=>{const raw=x.g?.r,same=x.g?.same,mine=x.g?(atk?x.g.def:x.g.atk):x.r.ban_1,theirs=x.g?(atk?(same?raw.opp_atk_ban:raw.our_atk_ban):(same?raw.opp_def_ban:raw.our_def_ban)):x.r.ban_2;
-  return[{text:foeName(x.g?.foe||x.r.opponent),url:dkVod(raw)},dkOps(mine),dkOps(theirs),x.res==='W'?{text:'WIN',color:'15803D',bold:true}:x.res==='L'?{text:'LOSS',color:'C62E3E',bold:true}:'—',opsOf(x).map(dkOp).join(' '),dkOps(x.r.opponent_operators)]};
- const LIM=24,LT='C9C9D2';
+  return[{text:foeName(x.g?.foe||x.r.opponent),url:dkVod(raw)},dkOps(mine)||'—',dkOps(theirs)||'—',x.res==='W'?{text:'WIN',bold:true,color:'FFFFFF'}:x.res==='L'?{text:'LOSS',color:MUTE}:'—',opsOf(x).map(dkOp).join(' ')||'—',dkOps(x.r.opponent_operators)||'—'];
+ };
+ const LIM=20;
  withRounds.forEach(m=>{
-  const label=dkMapName(m).toUpperCase(),rs=s.rounds.filter(x=>x.map===m&&x.side),items=[];
-  ['attack','defense'].forEach(sd=>{const q=rs.filter(x=>x.side===sd);if(!q.length)return;const w=W(q);items.push({k:'side',text:`${sd==='attack'?'ATTACK':'DEFENSE'}   ·   Winrate ${w.n?w.p+'%':'—'}  (${w.w}-${w.l})`});
-   sitesOf(q).forEach(e=>{const v=W(e.rows);items.push({k:'site',text:`${e.name}   ·   ${v.n?v.p+'%':'—'}  (${v.w}-${v.l})`});e.rows.forEach(x=>items.push({k:'row',x,atk:sd==='attack'}))})});
-  const pages=[[]];let ls=null,lt=null;
-  items.forEach(it=>{let pg=pages[pages.length-1];const need=it.k==='side'?3:it.k==='site'?2:1;
-   if(pg.length&&pg.length+need>LIM){pages.push(pg=[]);if(it.k!=='side')pg.push({...ls,cont:1});if(it.k==='row')pg.push({...lt,cont:1})}
-   if(it.k==='side')ls=it;if(it.k==='site')lt=it;pg.push(it)});
-  const a=W(rs.filter(x=>x.side==='attack')),d=W(rs.filter(x=>x.side==='defense'));
-  pages.forEach((pg,i)=>{
-   const sl3=add(),sz=7.5,rows=[['Opp.','Team Bans','Opponent Bans','W/L','Operators','Opp. Operators'].map(x=>cell(x,{fill:'111111',bold:true,size:sz,line:'111111'}))];let z=0;
-   tag(sl3,`ROUNDS - ${label}${pages.length>1?` (${i+1}/${pages.length})`:''}`);corner(sl3,`Attack ${a.n?a.p+'%':'—'}  ·  Defense ${d.n?d.p+'%':'—'}`);
-   pg.forEach(it=>{const tx=it.text+(it.cont?'   (continued)':'');
-    if(it.k==='side'){z=0;rows.push([cell(tx,{fill:ACC,color:ink(ACC),bold:true,size:sz+.5,align:'left',span:6,line:LT})])}
-    else if(it.k==='site'){z=0;rows.push([cell(tx,{fill:'D9D9E0',color:'1A1A24',bold:true,size:sz,align:'left',span:6,line:LT})])}
-    else{const fill=z++%2?'EEEEF2':'FFFFFF';rows.push(rowOf(it.x,it.atk).map(v=>{const o={fill,size:sz,color:'1A1A24',line:LT};return v&&typeof v==='object'?cell(v.text,{...o,...v}):cell(v||'—',o)}))}});
-   sl3.addTable(rows,{x:.3,y:.55,w:9.4,colW:[1,1.35,1.35,.5,2.6,2.6],rowH:.19,autoPage:false});
-  });
+  const label=dkMapName(m).toUpperCase(),rs=s.rounds.filter(x=>x.map===m&&x.side),a=W(rs.filter(x=>x.side==='attack')),d=W(rs.filter(x=>x.side==='defense'));
+  // the map's own slide
+  sl=add();
+  sl.addText(label,{x:.5,y:.25,w:9,h:1.05,color:'FFFFFF',fontFace:'Impact',fontSize:label.length>10?48:60,align:'center',valign:'middle',margin:0,isTextBox:true,objectName:'Title',charSpacing:3});
+  sl.addText([{text:'ATTACK ',options:{color:MUTE}},{text:a.n?`${a.p}%  (${a.w}-${a.l})`:'—',options:{bold:true,color:'FFFFFF'}},{text:'        DEFENSE ',options:{color:MUTE}},{text:d.n?`${d.p}%  (${d.w}-${d.l})`:'—',options:{bold:true,color:'FFFFFF'}}],{x:.5,y:1.28,w:9,h:.36,fontFace:F,fontSize:13,align:'center',valign:'middle',margin:0,isTextBox:true});
+  const sites=sitesOf(RV.filter(q=>q.map===m&&q.site)).slice(0,4);
+  if(sites.length){
+   const w=9.4/(sites.length*2),tops=sites.flatMap(e=>['defense','attack'].map(sd=>topCount(side(e.rows,sd).flatMap(q=>q.ops)).slice(0,8)));
+   const hd=e=>{const dd=W(side(e.rows,'defense')),aa=W(side(e.rows,'attack'));return `${e.name}   ·   D ${dd.n?dd.p+'%':'—'}  ·  A ${aa.n?aa.p+'%':'—'}`};
+   const rows=[sites.map(e=>cell(hd(e),{fill:T0,color:'FFFFFF',bold:true,size:9,span:2,clear:0})),sites.flatMap(()=>['Defense','Attack'].map(x=>cell(x,{fill:TH,color:'C4C4C4',bold:true,size:8.5,clear:0}))),...Array.from({length:8},(_,r)=>tops.map(c=>cell(c[r]?`${c[r].name} (${c[r].n})`:'—',{fill:r%2?R2:R1,size:8.5})))];
+   sl.addTable(rows,{x:.3,y:1.9,w:9.4,colW:tops.map(()=>w),rowH:.25,autoPage:false});
+   note(sl,'Most played sites. D and A: their round win rate on that site on defense and attack. Each operator with how many rounds they played it there.',5.2);
+  }
+  // one slide per site and side: attack sites first, then defense, most played first
+  ['attack','defense'].forEach(sd=>sitesOf(rs.filter(x=>x.side===sd)).forEach(e=>{
+   const v=W(e.rows),parts=[];for(let i=0;i<e.rows.length;i+=LIM)parts.push(e.rows.slice(i,i+LIM));
+   parts.forEach((part,i)=>{
+    const sl3=add(),sz=8.5,rows=[['Opp.','Team Bans','Opponent Bans','W/L','Operators','Opp. Operators'].map(x=>cell(x,{fill:TH,color:'C4C4C4',bold:true,size:sz,clear:0}))];
+    tag(sl3,`${sd==='attack'?'ATTACK':'DEFENSE'} - ${e.name.toUpperCase()}${parts.length>1?` (${i+1}/${parts.length})`:''}`);corner(sl3,`${label}   ·   Winrate ${v.n?v.p+'%':'—'}  (${v.w}-${v.l})`);
+    part.forEach((x,j)=>rows.push(rowOf(x,sd==='attack').map(c=>c&&typeof c==='object'?cell(c.text,{fill:j%2?R2:R1,size:sz,...c}):cell(c,{fill:j%2?R2:R1,size:sz}))));
+    sl3.addTable(rows,{x:.3,y:.6,w:9.4,colW:[1.15,1.3,1.3,.55,2.55,2.55],rowH:.23,autoPage:false});
+   });
+  }));
  });
  return pres;
 }
-// PowerPoint colors links from the file's theme, so the link color is set there (dark blue, readable on the light round lists)
+// PowerPoint colors links from the file's theme, so the link color is set there (white, readable on the dark slides)
 async function dkLinkColor(blob){
  if(!window.JSZip)return blob;
  const zip=await JSZip.loadAsync(blob),names=Object.keys(zip.files).filter(n=>/^ppt\/theme\/theme\d+\.xml$/.test(n));
- for(const n of names){const x=await zip.file(n).async('string');zip.file(n,x.replace(/<a:hlink>.*?<\/a:hlink>/s,'<a:hlink><a:srgbClr val="1D4ED8"/></a:hlink>').replace(/<a:folHlink>.*?<\/a:folHlink>/s,'<a:folHlink><a:srgbClr val="1D4ED8"/></a:folHlink>'))}
+ for(const n of names){const x=await zip.file(n).async('string');zip.file(n,x.replace(/<a:hlink>.*?<\/a:hlink>/s,'<a:hlink><a:srgbClr val="FFFFFF"/></a:hlink>').replace(/<a:folHlink>.*?<\/a:folHlink>/s,'<a:folHlink><a:srgbClr val="FFFFFF"/></a:folHlink>'))}
  return zip.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
 }
 // the opponent's player rows from the replays of these games (kills, KOST, openings), for the Players slide
@@ -6723,7 +6718,7 @@ async function dkGo(b){
  const label=b.textContent;b.disabled=true;b.textContent='Building…';
  try{
   try{await loadPptx()}catch{return toast('The slide tool could not load. Check your connection and try again.')}
-  const [logo,ps]=await Promise.all([dkLogo(t),s.rounds.length?dkPlayers(t,s):[]]),pres=dkBuild(t,s,{bg:dkBg(),logo,ps}),blob=await dkLinkColor(await pres.write({outputType:'blob'}));
+  const [logo,ps]=await Promise.all([dkLogo(t),s.rounds.length?dkPlayers(t,s):[]]),pres=dkBuild(t,s,{bg:await dkBg(logo),logo,ps}),blob=await dkLinkColor(await pres.write({outputType:'blob'}));
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`liv-coach-deck-${t.name.replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'opponent'}-${today()}.pptx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
   $('#dlg').close();toast('Deck downloaded');
  }catch(e){console.error(e);toast('The deck could not be built. Please try again.')}
