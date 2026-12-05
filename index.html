@@ -103,7 +103,24 @@ label,.lb{display:block;margin:0 0 6px;font-size:13px;color:#a59dad}
 .ic{width:32px;height:32px;border-radius:10px;border:1px solid var(--bd2);display:flex;align-items:center;justify-content:center;color:var(--pk);flex:none}
 .c b{display:block;font-weight:600;font-size:14px}.c small{display:block;margin-top:1px;font-size:12px;color:var(--mu)}.tmenu{position:relative}.tmenu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px}.tmenu>summary::-webkit-details-marker{display:none}.tmenu>summary::after{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);opacity:.7}.tmenu[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}.tmenu-b{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:4px;min-width:230px;padding:6px;border-radius:14px;background:#15111b;border:1px solid rgba(var(--pk-rgb),.35);box-shadow:0 12px 32px rgba(0,0,0,.55)}.tmenu-b>button{justify-content:flex-start!important;text-align:left;width:100%;border-color:transparent!important;background:transparent!important}.tmenu-b>button:hover{background:rgba(var(--pk-rgb),.12)}
 .scg{grid-auto-rows:1fr;gap:10px}main .scc{align-items:center;min-height:78px}.scc>span:last-child{min-width:0;flex:1}main .scc b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.scc small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dph{display:grid;grid-template-columns:minmax(0,1fr) auto 120px 42px;align-items:center;gap:12px;flex:1;min-width:0}.dph b{font-weight:600;overflow-wrap:anywhere}.dpn{font-size:12.5px;color:var(--mu);white-space:nowrap}.dpb{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}.dpb i{display:block;height:100%;background:rgb(var(--pk-rgb))}.dpp{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}.dpo{display:grid;grid-template-columns:110px minmax(0,auto) minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--bd);font-size:13px}.dpo.on{background:rgba(var(--pk-rgb),.06)}.dpo .mu{font-size:12.5px}.dpw{color:var(--mu);font-size:12.5px;white-space:nowrap}.dpv{white-space:nowrap}.dpwr{font-size:13px;margin:0 0 8px}.dpfig{margin:0 0 10px}.dpfig canvas{display:block;width:100%;max-width:640px;height:auto;border-radius:10px;background:#0b0b10}.dpfig figcaption{font-size:12px;margin-top:4px}@media (max-width:700px){.dph{grid-template-columns:minmax(0,1fr) 42px}.dpn,.dpb{display:none}.dpo{grid-template-columns:1fr;gap:4px}}
+.dph{display:grid;grid-template-columns:28px minmax(0,1fr) auto 110px 44px 82px;align-items:center;gap:12px;flex:1;min-width:0}
+.dpk{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgba(var(--pk-rgb),.14);color:var(--pk-lt,var(--pk));font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.dpg:nth-child(-n+3) .dpk{background:rgb(var(--pk-rgb));color:#0b0b10}
+.dpnm{display:flex;align-items:baseline;gap:8px;min-width:0;flex-wrap:wrap}.dpnm b{font-family:Manrope,Inter,system-ui,sans-serif;font-weight:700;font-size:15.5px;overflow-wrap:anywhere}.dpnm small{font-size:11.5px;color:var(--mu);font-weight:500;padding:1px 7px;border:1px solid var(--bd);border-radius:999px}
+.dpn{font-size:12.5px;color:var(--mu);white-space:nowrap}.dpb{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}.dpb i{display:block;height:100%;background:rgb(var(--pk-rgb))}
+.dpp{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}.dpwin{font-size:12px;color:var(--mu);text-align:right;white-space:nowrap}.dpwin b{font-size:13px;font-variant-numeric:tabular-nums}
+.dpl{display:flex;flex-direction:column;gap:8px}.dpl .dpg{margin:0}
+.dpt{margin-bottom:10px;grid-template-columns:repeat(auto-fit,minmax(min(46%,170px),1fr))}.dpt .stat b{overflow-wrap:anywhere;font-family:Manrope,Inter,system-ui,sans-serif}
+.dpnote{font-size:12px;color:var(--mu);margin:0 0 14px;opacity:.85}
+.dprh{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:6px 0 10px}.dprh .mu{font-size:12.5px}
+.dpbar{margin-bottom:14px}
+.dpin{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}.dpin.one{grid-template-columns:minmax(0,1fr)}
+.dpo{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--bd);font-size:13px}.dpo:first-of-type{border-top:0}
+.dpv{overflow-wrap:anywhere}.dpv .mu{font-size:12px;margin-left:4px}.dpd{font-size:12px;margin-top:2px;overflow-wrap:anywhere}
+.dpwr{font-size:13px;margin:0 0 8px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.035)}
+.dpfig{margin:0}.dpfig canvas{display:block;width:100%;height:auto;border-radius:10px;background:#0b0b10}.dpfig figcaption{font-size:12px;margin-top:6px}
+@media (max-width:900px){.dpin{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px){.dph{grid-template-columns:28px minmax(0,1fr) 44px}.dpn,.dpb,.dpwin{display:none}}
 .c small.nolp{display:inline-block;margin-top:5px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;color:#ff9a9a;background:rgba(229,72,77,.16);border:1px solid rgba(229,72,77,.45)}
 .soon{margin-left:auto;flex:none;font-size:11px;font-weight:600;color:var(--pk-lt);border:1px solid var(--pk);border-radius:999px;padding:2px 8px;background:rgba(var(--pk-rgb),.14);text-shadow:0 0 8px rgba(var(--pk-rgb),.9);box-shadow:0 0 12px rgba(var(--pk-rgb),.6)}
 
@@ -2944,22 +2961,26 @@ function dpBody(here){
  else if(!ms.cal)note.push('This map is not lined up with its floor plans yet, so rooms can’t be read. Line it up in Admin, Replay maps.');
  if(outN)note.push(plural(outN,'drone')+' outside the building '+(outN===1?'is':'are')+' left out.');
  if(old.length)note.push(plural(old.length,'round')+' here '+(old.length===1?'was':'were')+' read before drones were tracked this way. Run Refresh from replays on the Parse page to add '+(old.length===1?'it':'them')+'.');
- const sum=N?plural(N,'attack round')+' · '+plural(tot,'drone')+' not shot in prep ('+(tot/N).toFixed(1)+' a round). Open a room to see each drone, the round it was in and when it got there.':'No attack round on this map has drone data yet.';
- const top='<section class="cd" style="gap:6px;margin-bottom:12px"><h3 class="oph">Drones still up when prep ends</h3><p class="mu" style="font-size:12.5px">'+sum+'</p>'+note.map(t=>'<p class="mu" style="font-size:12.5px;margin:0">'+esc(t)+'</p>').join('')+'</section>';
- if(!N)return top;
+ const notes=note.length?'<p class="dpnote">'+note.map(esc).join(' ')+'</p>':'';
+ if(!N)return '<section class="cd" style="gap:6px;margin-bottom:12px"><p>No attack round here has drone data yet.</p>'+notes+'</section>';
+ // the takeaways first: how many drones they keep, their favourite room, and how they do on attack here
+ const g0=groups[0],tw=rdW(read),st=(l,v,s,c)=>`<div class="stat"><span class="mu">${l}</span><b${c?` style="color:${c}"`:''}>${v}</b><span class="mu" style="font-size:12px">${s}</span></div>`;
+ const top=`<div class="tiles dpt">${st('Drones still up',(tot/N).toFixed(1),'a round, after prep')}${st('Rounds read',N,plural(tot,'drone')+' not shot')}${g0?st('Favourite spot',esc(g0.name),'in '+Math.round(g0.rounds/N*100)+'% of rounds'):''}${st('Attack win rate',tw.n?tw.p+'%':'—',tw.n?tw.w+'-'+tw.l+' in these rounds':'no results',tw.n?rdColr(tw.p):'')}</div>${notes}
+ <div class="dprh"><h3 class="oph">Rooms</h3><span class="mu">% = share of rounds with a drone there · Won = their win rate in those rounds. Open a room for its picture and each drone.</span></div>`;
  const open=prep.dpOpen||{};prep.dpImg={};
  const row=(o,spot)=>{const m=prepMatch(o.x),f=o.x.r.facts,at=dpClk(f,o.d[3]);
-  return `<div class="dpo"><span class="dpw">${o.x.date?esc(fmtD(o.x.date)):'—'}</span><span class="dpv">R${o.x.r.round_number} vs ${esc(o.x.foe||'—')} ${resTag(o.x.res)}</span><span class="mu">${spot?esc(spot)+' · ':''}${o.d[4]?esc(o.d[4])+' · ':''}${o.d[5]?esc(o.d[5])+' · ':''}set at ${at}</span>${m?.replay_match_id?`<button class="no" style="height:30px" data-a="dprp" data-id="${o.x.r.id}" data-t="${o.d[3]}" title="Opens this round in Anti-Strat at ${at}">2D Replay</button>`:''}</div>`};
+  return `<div class="dpo"><div style="min-width:0"><div class="dpv"><b>R${o.x.r.round_number} vs ${esc(o.x.foe||'—')}</b> ${resTag(o.x.res)} <span class="mu">${o.x.date?esc(fmtD(o.x.date)):''}</span></div><div class="mu dpd">${spot?esc(spot)+' · ':''}${o.d[4]?esc(o.d[4])+' · ':''}${o.d[5]?esc(o.d[5])+' · ':''}set at ${at}</div></div>${m?.replay_match_id?`<button class="no" style="height:30px" data-a="dprp" data-id="${o.x.r.id}" data-t="${o.d[3]}" title="Opens this round in Anti-Strat at ${at}">2D Replay</button>`:''}</div>`};
  const lt=i=>String.fromCharCode(65+i);
- const body=groups.map(g=>{const pct=Math.round(g.rounds/N*100),S=g.loose?[{l:g.l}]:dpSpots(g.l);
+ const body=groups.map((g,gi)=>{const pct=Math.round(g.rounds/N*100),S=g.loose?[{l:g.l}]:dpSpots(g.l);
   const spots=!g.loose&&S.length>1?'<p class="mu" style="font-size:12.5px;margin:0 0 6px">'+S.map((c,i)=>'Spot '+lt(i)+': '+plural(c.l.length,'time')).join(' · ')+' (drones within 3 m of each other count as one spot)</p>':'';
   const list=S.map((c,i)=>c.l.slice().sort((a,b)=>(b.x.date||'').localeCompare(a.x.date||'')||a.x.r.round_number-b.x.r.round_number).map(o=>row(o,S.length>1&&!g.loose?'Spot '+lt(i):'')).join('')).join('');
   const fc=new Map();g.l.forEach(o=>{const i=dpFloorI(ms,o.d[2]);fc.set(i,(fc.get(i)||0)+1)});const fi=[...fc].sort((a,b)=>b[1]-a[1])[0]?.[0]??0,onF=g.l.filter(o=>dpFloorI(ms,o.d[2])===fi);
   const pic=ms.cal&&ms.floors[fi]?.url?(prep.dpImg[g.k]={fi,pts:onF.map(o=>[o.d[0],o.d[1]])},`<figure class="dpfig"><canvas class="dpimg" data-dpimg="${esc(g.k)}" role="img" aria-label="${esc(g.name)}: where the drones were${ms.floors.length>1?', '+esc(ms.floors[fi].name||''):''}"></canvas><figcaption class="mu">${ms.floors.length>1&&ms.floors[fi].name?esc(ms.floors[fi].name)+' · ':''}${onF.length===g.l.length?(g.l.length===1?'the drone':'all '+g.l.length+' drones'):onF.length+' of '+g.l.length+' drones (the rest are on another floor)'}</figcaption></figure>`):'';
   const inR=new Set(g.l.map(o=>o.x.r.id)),wi=rdW(read.filter(x=>inR.has(x.r.id))),wo=rdW(read.filter(x=>!inR.has(x.r.id)));
   const wr=wi.n?`<p class="dpwr">Rounds with a drone here: won <b style="color:${rdColr(wi.p)}">${wi.p}%</b> (${wi.w}-${wi.l})${wo.n?` · without one: won <b style="color:${rdColr(wo.p)}">${wo.p}%</b> (${wo.w}-${wo.l})`:''}${wi.n<5?' <span class="mu">(few rounds)</span>':''}</p>`:'';
-  return `<details class="cd rdfd dpg" data-dpf="${esc(g.k)}"${open[g.k]?' open':''}><summary><span class="dph"><b>${esc(g.name)}</b><span class="dpn">${plural(g.l.length,'drone')} · in ${g.rounds} of ${N} rounds</span><span class="dpb" aria-hidden="true"><i style="width:${pct}%"></i></span><span class="dpp">${pct}%</span></span><span class="rdfc" aria-hidden="true"></span></summary><div class="rdfb">${wr}${pic}${spots}${list}</div></details>`}).join('');
- prep.dpMs=ms;return top+body;
+  const flN=!g.loose&&ms.floors.length>1?ms.floors[fi]?.name||'':'';
+  return `<details class="cd rdfd dpg" data-dpf="${esc(g.k)}"${open[g.k]?' open':''}><summary><span class="dph"><span class="dpk" aria-hidden="true">${gi+1}</span><span class="dpnm"><b>${esc(g.name)}</b>${flN?`<small>${esc(flN)}</small>`:''}</span><span class="dpn">${plural(g.l.length,'drone')} · ${g.rounds} of ${N} rounds</span><span class="dpb" aria-hidden="true"><i style="width:${pct}%"></i></span><span class="dpp">${pct}%</span><span class="dpwin"${wi.n?` title="Won ${wi.w}, lost ${wi.l} in rounds with a drone here"`:''}>${wi.n?`Won <b style="color:${rdColr(wi.p)}">${wi.p}%</b>`:'—'}</span></span><span class="rdfc" aria-hidden="true"></span></summary><div class="rdfb"><div class="dpin${pic?'':' one'}">${pic?`<div>${pic}</div>`:''}<div style="min-width:0">${wr}${spots}${list}</div></div></div></details>`}).join('');
+ prep.dpMs=ms;return top+'<div class="dpl">'+body+'</div>';
 }
 // which floor a height is on
 function dpFloorI(ms,z){const f=ms.floors;let i=f.findIndex(e=>z>=e.z0&&z<e.z1);if(i<0)i=z<(f[0]?.z0??0)?0:f.length-1;return i}
@@ -3003,9 +3024,10 @@ function prepV(){
  const onMap=rows.filter(x=>x.map===prep.map),sites=prepCount(onMap.map(x=>[x.site||'Site not known']));
  if(prep.dpSite&&!sites.some(s=>s.name===prep.dpSite))prep.dpSite='';
  const here=onMap.filter(x=>!prep.dpSite||(x.site||'Site not known')===prep.dpSite);
- const siteBtns=`<div class="row wrap" style="gap:6px;margin-bottom:12px" role="group" aria-label="Site"><button class="ch" style="height:32px" data-a="dpsite" data-k="" aria-pressed="${!prep.dpSite}">All sites (${onMap.length})</button>${sites.map(s=>`<button class="ch" style="height:32px" data-a="dpsite" data-k="${esc(s.name)}" aria-pressed="${prep.dpSite===s.name}">${esc(s.name)} (${s.n})</button>`).join('')}</div>`;
- const mapHead=`<div class="row" style="gap:12px;margin-bottom:10px">${mapPhoto(prep.map,'t')}<h2 style="font-size:19px;font-weight:600;min-width:0;overflow-wrap:anywhere">${esc(prep.map)} · Attack${prep.dpSite?' · '+esc(prep.dpSite):''}</h2></div>`;
- const out=head+crumb+range+mapHead+siteBtns+dpBody(here);
+ const siteBtns=`<div class="row wrap" style="gap:6px" role="group" aria-label="Site"><button class="ch" style="height:32px" data-a="dpsite" data-k="" aria-pressed="${!prep.dpSite}">All sites (${onMap.length})</button>${sites.map(s=>`<button class="ch" style="height:32px" data-a="dpsite" data-k="${esc(s.name)}" aria-pressed="${prep.dpSite===s.name}">${esc(s.name)} (${s.n})</button>`).join('')}</div>`;
+ const mp=mapImg(prep.map,640);
+ const mapHead=`<section class="cd asbar dpbar" style="display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:14px">${mp?`<img class="asbi" src="${esc(mp)}" alt="">`:''}<div style="min-width:0;flex:1 1 260px;display:flex;flex-direction:column;align-items:flex-start;gap:10px"><div><p class="lb" style="margin:0">Attack · drones after prep</p><h2 style="font-size:22px;font-weight:600;overflow-wrap:anywhere">${esc(prep.map)}${prep.dpSite?' <span class="mu" style="font-weight:500">· '+esc(prep.dpSite)+'</span>':''}</h2></div>${siteBtns}</div></section>`;
+ const out=head+crumb+range+mapHead+dpBody(here);
  return out;
 }
 // ---------- ANTI-STRAT: team, then map, then side (and site), then their strats, then one strat ----------
