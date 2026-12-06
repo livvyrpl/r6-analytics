@@ -8085,18 +8085,24 @@ async function banPullAll(){
  const say='Read '+l.length+' series'+': '+got+' series'+' got details ('+plural(n,'detail')+')'+(same?', '+same+' had nothing new':'')+(lost?', '+lost+' not on the official calendar':'')+(errs.length?', '+errs.length+' could not be read':'')+'.';
  s.banBusy=null;s.banSay=say;actEnd(job,errs.length?'warn':'ok',say+(notes.length?' '+notes.slice(0,3).join('; ')+'.':'')+(errs.length?' Not read: '+errs.slice(0,3).join('; '):''));toast(say+(notes.length?' '+notes[0]+'.':''));if(view==='sc'&&!sdirty)render();
 }
-// on its own: every series with an official or siege.gg match ID that is missing op bans, its veto or its map order
-// reads them, once per match while the site is open; stops if the reader is not set up
+// on its own: series from the last 30 days with an official or siege.gg match ID that are missing op bans, their veto or
+// their map order. A series whose pages had nothing new is not read again for a week (older series: the button on
+// Missing data still reads everything). Stops if the reader is not set up.
 const banTried=new Set();let banOff=false;
+const banMem=(()=>{let m={};try{m=JSON.parse(localStorage.getItem('liv.ban1')||'{}')}catch{}const now=Date.now();for(const k in m)if(now-m[k]>7*864e5)delete m[k];return{has:k=>!!m[k],add:k=>{m[k]=Date.now();try{localStorage.setItem('liv.ban1',JSON.stringify(m))}catch{}}}})();
 async function banAuto(s){
  if(!s||banOff||s.banBusy||!canEditS()||!Array.isArray(s.m))return;
- if(s.sbP)await s.sbP;if(sco!==s)return;
- const g=new Map();s.m.forEach(r=>{const k=mgKey(r);(g.get(k)||g.set(k,[]).get(k)).push(r)});
- const fk=rows=>'f'+mgKey(rows[0]),l=[...g.values()].filter(rows=>srcKey(rows)?banNeed(rows)&&!banTried.has(srcKey(rows)):findable(rows)&&!banTried.has(fk(rows))&&!findMem.has(fk(rows)));if(!l.length)return;
- s.banBusy=true;const job=actStart('Reading series from official and siege.gg pages');let n=0;
- try{for(const [i,rows] of l.entries()){if(sco!==s)break;const has=!!srcKey(rows);banTried.add(has?srcKey(rows):fk(rows));actSet(job,{detail:(i+1)+' of '+l.length,pct:Math.round(i/l.length*100)});
-  let r=has?await banPull(rows):await srcFind(rows);if(r&&typeof r==='object')r=r.n;if(typeof r==='number')n+=r;else if(/not set up|could not be reached/.test(r)){banOff=true;actEnd(job,'warn',r);return}}}
+ s.banBusy=true;let job=null,n=0;
+ try{
+  if(s.sbP)await s.sbP;if(sco!==s)return;
+  const g=new Map(),lo=dayShift(today(),-30);s.m.forEach(r=>{const k=mgKey(r);(g.get(k)||g.set(k,[]).get(k)).push(r)});
+  const fk=rows=>'f'+mgKey(rows[0]),recent=rows=>rows.some(r=>String(r.match_date||'')>=lo);
+  const l=[...g.values()].filter(rows=>recent(rows)&&(srcKey(rows)?banNeed(rows)&&!banTried.has(srcKey(rows))&&!banMem.has(srcKey(rows)):findable(rows)&&!banTried.has(fk(rows))&&!findMem.has(fk(rows))));if(!l.length)return;
+  job=actStart('Reading series from official and siege.gg pages');
+  for(const [i,rows] of l.entries()){if(sco!==s)break;const has=!!srcKey(rows);banTried.add(has?srcKey(rows):fk(rows));actSet(job,{detail:(i+1)+' of '+l.length,pct:Math.round(i/l.length*100)});
+   let r=has?await banPull(rows):await srcFind(rows);if(r&&typeof r==='object')r=r.n;if(has&&!r)banMem.add(srcKey(rows));if(typeof r==='number')n+=r;else if(/not set up|could not be reached/.test(r)){banOff=true;actEnd(job,'warn',r);return}}}
  finally{s.banBusy=false}
+ if(!job)return;
  actEnd(job,'ok','Filled in '+plural(n,'detail')+' (op bans, map veto, map order) from official and siege.gg pages');
  if(n){toast('Filled in op bans, map vetoes and map order from official and siege.gg pages.');if(view==='sc'&&!sdirty&&!autoPending()&&!$('#dlg')?.open)render()}
 }
