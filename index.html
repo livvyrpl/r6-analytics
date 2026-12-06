@@ -6742,7 +6742,7 @@ async function dkGo(b){
  try{
   try{await loadPptx()}catch{return toast('The slide tool could not load. Check your connection and try again.')}
   const [logo,ps]=await Promise.all([dkLogo(t),s.rounds.length?dkPlayers(t,s):[]]),pres=dkBuild(t,s,{bg:await dkBg(logo),bg0:await dkBg(null),logo,ps}),blob=await dkLinkColor(await pres.write({outputType:'blob'}));
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`liv-coach-deck-${t.name.replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'opponent'}-${today()}.pptx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${String(t.short_name||t.name||'').replace(/[\\/:*?"<>|]+/g,'').trim()||'Opponent'}.pptx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
   $('#dlg').close();toast('Deck downloaded');
  }catch(e){console.error(e);toast('The deck could not be built. Please try again.')}
  finally{b.textContent=label;b.disabled=false}
