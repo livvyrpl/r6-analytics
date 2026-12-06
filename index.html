@@ -6457,8 +6457,16 @@ function dkSel(t){
  const own=new Map();
  sco.r.forEach(r=>{const mine=k.has(norm(r.team));if(!mine&&!k.has(norm(r.opponent)))return;const id=norm(r.match_id)+'|'+r.round_number,res=normRes(r.result);if(mine||!own.has(id))own.set(id,{r:mine?r:flipRound(r),res:mine?res:{W:'L',L:'W'}[res]||res,g:byId.get(norm(r.match_id))})});
  const rounds=[...own.values()].filter(x=>x.g?keep.has(x.g):inR(x.r.round_date,x.r.league)).map(x=>({...x,date:x.g?.date||x.r.round_date||'',side:startNorm(x.r.side),map:mapCanon(x.r.map||x.g?.map||''),site:String(x.r.site||'').trim()})).sort((a,b)=>a.date.localeCompare(b.date)||String(a.r.match_id).localeCompare(String(b.r.match_id))||a.r.round_number-b.r.round_number);
+ // scrims against them in the date range: their bans, operators and rounds (their side, their result)
+ const sc=d.scr&&!d.scr.busy&&!d.out.has('#scrim')?d.scr:null,inD=v=>(!d.from||v>=d.from)&&(!d.to||v<=d.to),scrims=sc?sc.list.filter(x=>inD(x.scrim_date)):[],sById=new Map(scrims.map(x=>[x.id,x]));
+ const ok=v=>!!String(v||'').trim()&&!isNA(v),ops=a=>(Array.isArray(a)?a:opNames(a)).filter(ok).map(v=>opCanon(String(v).trim())),usName=(teams.find(x=>x.id===sco.tid)||{}).name||'Us';
+ const resOf=(id,m)=>(sc?.res||[]).find(x=>x.scrim_id===id&&norm(mapCanon(x.map))===norm(mapCanon(m)))||{};
+ const sbans=scrims.flatMap(c=>(sc.res||[]).filter(x=>x.scrim_id===c.id&&x.map).map(x=>({map:mapCanon(x.map),def:ops(x.their_def_bans),atk:ops(x.their_atk_bans)})));
+ const srounds=sc?sc.rr.filter(x=>sById.has(x.scrim_id)&&x.map).map(x=>{const c=sById.get(x.scrim_id),b=resOf(x.scrim_id,x.map),th=ops(x.their_ops),res=normRes(x.result||''),j=s=>s.map(dkOp).join(' ');
+  const rr={match_id:'scrim-'+x.scrim_id,round_number:x.round_number,opponent:usName,facts:null,opponent_operators:ops(x.our_ops).join(' ')};th.slice(0,5).forEach((o,i)=>{rr['operator_'+(i+1)]=o});
+  return{r:rr,res:res==='W'?'L':res==='L'?'W':'',g:null,date:c.scrim_date,side:startNorm(flipSide(x.side||'')),map:mapCanon(x.map),site:String(siteCanon(x.map,x.site||'')||'').trim(),scr:{date:c.scrim_date,vod:dkVod(b),atkMine:j(ops(b.their_def_bans)),defMine:j(ops(b.their_atk_bans)),atkTheirs:j(ops(b.our_atk_bans)),defTheirs:j(ops(b.our_def_bans))}}}).sort((a,c)=>a.date.localeCompare(c.date)||a.r.match_id.localeCompare(c.r.match_id)||a.r.round_number-c.r.round_number):[];
  const roundsOf=x=>{const p=parseScore(x.score);return p?p.a+p.b:+x.r.total_rounds||0};
- return{games,vetoes,rounds,total:games.reduce((n,x)=>n+roundsOf(x),0),blank:games.filter(x=>DK_CELLS.some(c=>!String(x.r[c[0]]??'').trim())).length,noVod:games.filter(x=>!dkVod(x.r)),noSide:rounds.filter(x=>!x.side).length};
+ return{games,vetoes,rounds,scrims,srounds,sbans,scrAll:sc?sc.list.filter(x=>inD(x.scrim_date)).length:0,total:games.reduce((n,x)=>n+roundsOf(x),0),blank:games.filter(x=>DK_CELLS.some(c=>!String(x.r[c[0]]??'').trim())).length,noVod:games.filter(x=>!dkVod(x.r)),noSide:rounds.filter(x=>!x.side).length};
 }
 // everything in the selection with something missing: one row per game, plus vetoes and rounds that have no game to belong to
 function dkMissing(s){
@@ -6484,6 +6492,7 @@ function dkSum(){
  document.querySelectorAll('[data-a="dkquick"]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===d.quick));
  const warn=m=>`<p class="over" style="font-weight:500"><span aria-hidden="true">⚠</span> ${m}</p>`,miss=dkMissing(s);
  el.innerHTML=`<p style="font-weight:600;font-size:15px">${s.games.length?`The deck will cover ${plural(s.games.length,'game')} (${plural(s.total,'round')}, ${esc(s.games[0].date)} to ${esc(s.games[s.games.length-1].date)})`:'No games match these dates and events, so there is nothing to put in a deck yet.'}</p>
+ ${d.scr?.busy?'<p class="mu">Looking for scrims against them…</p>':(d.scr?.list||[]).filter(x=>(!d.from||x.scrim_date>=d.from)&&(!d.to||x.scrim_date<=d.to)).length?(()=>{const n=(d.scr.list||[]).filter(x=>(!d.from||x.scrim_date>=d.from)&&(!d.to||x.scrim_date<=d.to)).length,off=d.out.has('#scrim');return `<div><p style="font-size:14px">${off?'Scrims are left out.':`Plus <b>${plural(n,'scrim')}</b> against them (${plural(s.srounds.length,'round')}): their bans, operators and rounds go on the operator, map and round-by-round slides.`}</p><label class="row" style="gap:8px;color:var(--tx);margin:4px 0 0;font-size:14px"><input type="checkbox" data-c="dkout" data-k="#scrim"${off?' checked':''}>Leave out scrims</label></div>`})():''}
  ${s.games.length&&!s.rounds.length?`<p style="color:var(--pk-lt)">${DK_NOROUNDS}</p>`:''}
  ${s.blank?warn(`${plural(s.blank,'game')} ${s.blank===1?'has':'have'} blank cells (league, starting side, score, split, result or bans).`):''}
  ${s.noSide?warn(`${plural(s.noSide,'round')} ${s.noSide===1?'has':'have'} no side, so ${s.noSide===1?'it is':'they are'} left off the operator and site slides.`):''}
@@ -6504,7 +6513,16 @@ function dkOpen(){
  <div><span class="lb">Leave out events</span>${events.length?`<div style="max-height:150px;overflow-y:auto">${events.map(e=>`<label class="row" style="gap:8px;color:var(--tx);margin:0;padding:3px 0;font-size:14px"><input type="checkbox" data-c="dkout" data-k="${esc(e.k)}"${sco.deck.out.has(e.k)?' checked':''}><span style="overflow-wrap:anywhere;min-width:0">${esc(e.name)} <span class="mu">(${plural(e.n,'game')})</span></span></label>`).join('')}</div>`:'<p class="mu">No games for this opponent yet.</p>'}</div>
  <div id="dksum" aria-live="polite" style="display:flex;flex-direction:column;gap:10px;padding-top:14px;border-top:1px solid var(--bd)"></div>
  <div class="row wrap" style="justify-content:flex-end"><button type="button" class="no" data-a="close">Cancel</button><button type="button" class="go" id="dkgo" data-a="dkgo">Download the deck</button></div></div>`;
- d.showModal();dkSum();
+ d.showModal();sco.deck.scr=null;dkSum();dkScrLoad(t);
+}
+// the scrims we played against this team (not in the future), with their bans and rounds, for the deck
+async function dkScrLoad(t){
+ const d=sco.deck,none={t:t.id,list:[],res:[],rr:[]};if(!d)return;d.scr={...none,busy:1};
+ const k=scKeys(t),hit=n=>!!n&&(k.has(norm(n))||sameName(n,t.name));
+ try{const a=await sb.from('scrims').select('id,opponent,scrim_date').eq('team_id',sco.tid);const list=(a.data||[]).filter(x=>hit(x.opponent)&&x.scrim_date&&x.scrim_date<=today());
+  if(!list.length)d.scr=none;else{const ids=list.map(x=>x.id),[m,q]=await Promise.all([sb.from('scrim_map_results').select('*').in('scrim_id',ids),allRows(()=>sb.from('scrim_rounds').select('*').in('scrim_id',ids).order('id'))]);d.scr={t:t.id,list,res:m.data||[],rr:(q.data||[]).filter(x=>x.round_number>0)}}}
+ catch{d.scr=none}
+ if(sco.deck===d&&$('#dksum'))dkSum();
 }
 let pptxLoad=null;
 const loadPptx=()=>window.PptxGenJS?Promise.resolve():pptxLoad=pptxLoad||new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';s.onload=ok;s.onerror=()=>{pptxLoad=null;no()};document.head.appendChild(s)});
@@ -6559,15 +6577,16 @@ function dkBuild(t,s,img){
  s.vetoes.forEach(v=>{new Set([v.t1_ban_1,v.t1_ban_2].filter(Boolean).map(mapCanon)).forEach(m=>vget(m).first++);[v.t2_pick,v.t2_pick_2].forEach(m=>{if(m)vget(m).pAgainst++});if(v.decider)vget(v.decider).dec++});
  // maps out of the active pool (Consulate and the like) are left off the ranking
  const none={first:0,pAgainst:0,dec:0},vv=e=>vx.get(e.name)||none,allMaps=list.filter(e=>e.W+e.L+e.D+e.by+e.against+e.picked+vv(e).dec+vv(e).pAgainst).sort((a,b)=>a.rank-b.rank),ranked=allMaps.filter(e=>inPool(e.name));
- const order=[];s.games.forEach(x=>{const m=mapCanon(x.map);if(!order.includes(m))order.push(m)});s.rounds.forEach(x=>{if(x.map&&!order.includes(x.map))order.push(x.map)});
+ const order=[];s.games.forEach(x=>{const m=mapCanon(x.map);if(!order.includes(m))order.push(m)});s.rounds.forEach(x=>{if(x.map&&!order.includes(x.map))order.push(x.map)});[...(s.srounds||[]),...(s.sbans||[])].forEach(x=>{if(x.map&&!order.includes(x.map))order.push(x.map)});
  const sides=new Map(order.map(m=>[m,{aw:0,al:0,dw:0,dl:0}])),all={aw:0,al:0,dw:0,dl:0};
  s.games.forEach(x=>{const o=oppSide(x),e=sides.get(mapCanon(x.map));if(o&&e)for(const f of ['aw','al','dw','dl']){e[f]+=o[f];all[f]+=o[f]}});
  const sw=(w,l)=>({w,l,n:w+l,p:pc(w,w+l)}),AT=sw(all.aw,all.al),DF=sw(all.dw,all.dl);
  // every round with a side, with what the replay says about it (openings, plant, advantage, drones)
  const cn=rosCanonOf(plRows(t).map((x,i)=>({id:'o'+i,name:x.name,aliases:x.aka||[],kind:'player'}))),nm=n=>n?plBare(cn(n)):'';
  const opsOf=x=>[1,2,3,4,5].flatMap(i=>opNames(x.r['operator_'+i]));
- const RV=s.rounds.filter(x=>x.side).map(x=>{const f=x.r.facts||null,sd=x.side,od=sd==='attack'?'defense':'attack';let open='',ow='',tr=null;if(f&&f.os){open=f.os===sd?'k':'d';ow=nm(open==='k'?f.ok:f.od);tr=!!f.tr}
-  return{x,sd,res:x.res,map:x.map,site:x.site,fx:!!f,open,ow,tr,pl:f?!!f.pl:null,two:f?.two?(f.two===sd?'us':'them'):'',up:f?.up?f.up[sd]:null,down:f?.up?f.up[od]:null,dn:Array.isArray(f?.pd)?f.pd.length:null,ops:opsOf(x).map(dkOp)}});
+ // RV: game rounds (all the stats); RVS: scrim rounds against them (only operators, site setups and the round lists); RVA: both
+ const rvOf=x=>{const f=x.r.facts||null,sd=x.side,od=sd==='attack'?'defense':'attack';let open='',ow='',tr=null;if(f&&f.os){open=f.os===sd?'k':'d';ow=nm(open==='k'?f.ok:f.od);tr=!!f.tr}
+  return{x,sd,res:x.res,map:x.map,site:x.site,fx:!!f,open,ow,tr,pl:f?!!f.pl:null,two:f?.two?(f.two===sd?'us':'them'):'',up:f?.up?f.up[sd]:null,down:f?.up?f.up[od]:null,dn:Array.isArray(f?.pd)?f.pd.length:null,ops:opsOf(x).map(dkOp)}},RV=s.rounds.filter(x=>x.side).map(rvOf),RVS=(s.srounds||[]).filter(x=>x.side).map(rvOf),RVA=RV.concat(RVS);
  const side=(l,sd)=>sd?l.filter(q=>q.sd===sd):l,K=RV.filter(q=>q.open==='k'),D=RV.filter(q=>q.open==='d');
  const best=(groups,min=5,gap=10)=>{const l=[...groups].map(([k,q])=>({k,w:W(q)})).filter(q=>q.k&&q.w.n>=min).sort((a,b)=>b.w.p-a.w.p||b.w.n-a.w.n);return l.length>1&&l[0].w.p-l[l.length-1].w.p>=gap?{hi:l[0],lo:l[l.length-1]}:null};
  const grp=(l,f)=>{const m=new Map();l.forEach(q=>[].concat(f(q)).forEach(k=>{if(k)(m.get(k)||m.set(k,[]).get(k)).push(q)}));return m};
@@ -6632,7 +6651,7 @@ function dkBuild(t,s,img){
   return l.length?table(sl,{x:4.6,y,colW:[2.9,.9,1.3],title:sd==='defense'?'DEFENSE SITES':'ATTACK SITES',heads:['Site','Rounds','Win%'],rows:l.map(q=>[{text:q.k,align:'left'},q.w.n,wcl(q.w)]),rowH:.21,size:8.5}):y};
  if(RV.length){const y=siteT('defense',.6,8);siteT('attack',y+.15,8);note(sl,'Sites with at least 3 rounds, most played first. Side split counts every game; sites count the rounds with a site filled in.',5.2)}
  else note(sl,DK_NOROUNDS,5.2);
- if(!s.rounds.length)return pres;
+ if(!s.rounds.length&&!RVS.length)return pres;
 
  // 5. openings and round play: opening duels, plants, man advantage, drones
  if(RV.some(q=>q.fx)){
@@ -6655,40 +6674,41 @@ function dkBuild(t,s,img){
  }
 
  // 7. operators: bans, then what they play (with the win rate), defense on top and attack below
- const opMaps=order.filter(m=>s.games.some(x=>mapCanon(x.map)===m)||RV.some(q=>q.map===m)),cw=opMaps.map(()=>9.4/Math.max(1,opMaps.length));
+ const opMaps=order.filter(m=>s.games.some(x=>mapCanon(x.map)===m)||RVA.some(q=>q.map===m)||(s.sbans||[]).some(b=>b.map===m)),cw=opMaps.map(()=>9.4/Math.max(1,opMaps.length));
  const gamesOn=m=>s.games.filter(x=>mapCanon(x.map)===m),N=8;
  const opT=(sl2,title,y,col)=>table(sl2,{x:.3,y,colW:cw,title,heads:opMaps.map(dkMapName),rows:Array.from({length:N},(_,i)=>col.map(c=>c[i]||'—')),rowH:.2,size:8});
  if(opMaps.length){
   sl=add();tag(sl,'OPERATOR BANS');
-  const bans=f=>opMaps.map(m=>topCount(gamesOn(m).flatMap(f).map(dkOp)).slice(0,N).map(c=>`${c.name} (${c.n})`));
-  const y=opT(sl,'DEFENSE BANS · TOP 8 BY MAP',.6,bans(x=>opNames(x.def)));opT(sl,'ATTACK BANS · TOP 8 BY MAP',y+.2,bans(x=>opNames(x.atk)));
+  const bans=(f,k)=>opMaps.map(m=>topCount([...gamesOn(m).flatMap(f),...(s.sbans||[]).filter(b=>b.map===m).flatMap(b=>b[k])].map(dkOp)).slice(0,N).map(c=>`${c.name} (${c.n})`));
+  const y=opT(sl,'DEFENSE BANS · TOP 8 BY MAP',.6,bans(x=>opNames(x.def),'def'));opT(sl,'ATTACK BANS · TOP 8 BY MAP',y+.2,bans(x=>opNames(x.atk),'atk'));
   sl=add();tag(sl,'OPERATORS PLAYED');
-  const pl=sd=>opMaps.map(m=>{const q=RV.filter(x=>x.map===m&&x.sd===sd),c=topCount(q.flatMap(x=>x.ops)).slice(0,N);return c.map(o=>{const w=W(q.filter(x=>x.ops.some(v=>norm(v)===norm(o.name))));return `${o.name} ${o.n}${w.n?' · '+w.p+'%':''}`})});
+  const pl=sd=>opMaps.map(m=>{const q=RVA.filter(x=>x.map===m&&x.sd===sd),c=topCount(q.flatMap(x=>x.ops)).slice(0,N);return c.map(o=>{const w=W(q.filter(x=>x.ops.some(v=>norm(v)===norm(o.name))));return `${o.name} ${o.n}${w.n?' · '+w.p+'%':''}`})});
   const y2=opT(sl,'DEFENSE OPERATORS · TOP 8 BY MAP',.6,pl('defense'));opT(sl,'ATTACK OPERATORS · TOP 8 BY MAP',y2+.2,pl('attack'));
-  note(sl,'Rounds played, then the round win rate with that operator.',5.2);
+  note(sl,'Rounds played, then the round win rate with that operator.'+(RVS.length||(s.sbans||[]).length?' Includes scrims against them.':''),5.2);
  }
 
  // 8. each map: its name big with the operators on each site, then one slide per site (and side) of its rounds
  const sitesOf=rs=>{const m=new Map();rs.forEach(x=>{const key=norm(x.site),e=m.get(key)||{name:x.site||'Site not recorded',rows:[]};e.name=betterName(e.name,x.site||e.name);e.rows.push(x);m.set(key,e)});return[...m.values()].sort((a,c)=>c.rows.length-a.rows.length)};
- const withRounds=[...ranked.map(e=>e.name),...order.filter(m=>!ranked.some(e=>e.name===m))].filter(m=>s.rounds.some(x=>x.map===m&&x.side));
+ const withRounds=[...ranked.map(e=>e.name),...order.filter(m=>!ranked.some(e=>e.name===m))].filter(m=>RVA.some(q=>q.map===m));
  const foeName=v=>{const f=sco.teams.find(x=>scKeys(x).has(norm(v))),o=String(f?.short_name||f?.name||v||'');return o.length>18?o.slice(0,17)+'…':o};
- const rowOf=(x,atk)=>{const raw=x.g?.r,same=x.g?.same,mine=x.g?(atk?x.g.def:x.g.atk):x.r.ban_1,theirs=x.g?(atk?(same?raw.opp_atk_ban:raw.our_atk_ban):(same?raw.opp_def_ban:raw.our_def_ban)):x.r.ban_2;
+ const rowOf=(x,atk)=>{if(x.scr){const c=x.scr;return[{text:'Scrim · '+fmtD(c.date).replace(/,? \d{4}$/,''),url:c.vod},(atk?c.atkMine:c.defMine)||'—',(atk?c.atkTheirs:c.defTheirs)||'—',x.res==='W'?{text:'WIN',bold:true,color:G}:x.res==='L'?{text:'LOSS',bold:true,color:RD}:'—',opsOf(x).map(dkOp).join(' ')||'—',dkOps(x.r.opponent_operators)||'—']}
+  const raw=x.g?.r,same=x.g?.same,mine=x.g?(atk?x.g.def:x.g.atk):x.r.ban_1,theirs=x.g?(atk?(same?raw.opp_atk_ban:raw.our_atk_ban):(same?raw.opp_def_ban:raw.our_def_ban)):x.r.ban_2;
   return[{text:foeName(x.g?.foe||x.r.opponent),url:dkVod(raw)},dkOps(mine)||'—',dkOps(theirs)||'—',x.res==='W'?{text:'WIN',bold:true,color:G}:x.res==='L'?{text:'LOSS',bold:true,color:RD}:'—',opsOf(x).map(dkOp).join(' ')||'—',dkOps(x.r.opponent_operators)||'—'];
  };
  const LIM=20;
  withRounds.forEach(m=>{
-  const label=dkMapName(m).toUpperCase(),rs=s.rounds.filter(x=>x.map===m&&x.side),a=W(rs.filter(x=>x.side==='attack')),d=W(rs.filter(x=>x.side==='defense'));
+  const label=dkMapName(m).toUpperCase(),rs=[...s.rounds,...(s.srounds||[])].filter(x=>x.map===m&&x.side).sort((p,q)=>String(p.date).localeCompare(String(q.date))),a=W(rs.filter(x=>x.side==='attack')),d=W(rs.filter(x=>x.side==='defense'));
   // the map's own slide
   sl=add();
   sl.addText(label,{x:.5,y:.25,w:9,h:1.05,color:'FFFFFF',fontFace:'Impact',fontSize:label.length>10?48:60,align:'center',valign:'middle',margin:0,isTextBox:true,objectName:'Title',charSpacing:3});
   sl.addText([{text:'ATTACK ',options:{color:MUTE}},{text:a.n?`${a.p}%  (${a.w}-${a.l})`:'—',options:{bold:true,color:'FFFFFF'}},{text:'        DEFENSE ',options:{color:MUTE}},{text:d.n?`${d.p}%  (${d.w}-${d.l})`:'—',options:{bold:true,color:'FFFFFF'}}],{x:.5,y:1.28,w:9,h:.36,fontFace:F,fontSize:13,align:'center',valign:'middle',margin:0,isTextBox:true});
-  const sites=sitesOf(RV.filter(q=>q.map===m&&q.site)).slice(0,4);
+  const sites=sitesOf(RVA.filter(q=>q.map===m&&q.site)).slice(0,4);
   if(sites.length){
    const w=9.4/(sites.length*2),tops=sites.flatMap(e=>['defense','attack'].map(sd=>topCount(side(e.rows,sd).flatMap(q=>q.ops)).slice(0,8)));
    const hd=e=>{const dd=W(side(e.rows,'defense')),aa=W(side(e.rows,'attack'));return `${e.name}   ·   D ${dd.n?dd.p+'%':'—'}  ·  A ${aa.n?aa.p+'%':'—'}`};
    const rows=[sites.map(e=>cell(hd(e),{fill:T0,color:'FFFFFF',bold:true,size:9,span:2,clear:0})),sites.flatMap(()=>['Defense','Attack'].map(x=>cell(x,{fill:TH,color:'C4C4C4',bold:true,size:8.5,clear:0}))),...Array.from({length:8},(_,r)=>tops.map(c=>cell(c[r]?`${c[r].name} (${c[r].n})`:'—',{fill:r%2?R2:R1,size:8.5})))];
    sl.addTable(rows,{x:.3,y:1.9,w:9.4,colW:tops.map(()=>w),rowH:.25,autoPage:false});
-   note(sl,'Most played sites. D and A: their round win rate on that site on defense and attack. Each operator with how many rounds they played it there.',5.2);
+   note(sl,'Most played sites. D and A: their round win rate on that site on defense and attack. Each operator with how many rounds they played it there.'+(RVS.some(q=>q.map===m)?' Includes scrims against them.':''),5.2);
   }
   // one slide per site and side: attack sites first, then defense, most played first
   ['attack','defense'].forEach(sd=>sitesOf(rs.filter(x=>x.side===sd)).forEach(e=>{
