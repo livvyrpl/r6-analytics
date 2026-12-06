@@ -6534,6 +6534,8 @@ function dkBuild(t,s,img){
  let ACC=(normHex(t.color)||'#fb2338').slice(1).toUpperCase();for(let i=0;i<12&&lm(ACC)<.12;i++)ACC=mix(ACC,'FFFFFF',.85);
  const pres=new PptxGenJS();pres.layout='LAYOUT_16x9';pres.title=`${t.name} scouting`;pres.author='Liv Analytics';pres.company='Liv Analytics';
  pres.defineSlideMaster({title:'DECK',background:img.bg?{data:img.bg}:{color:'111111'}});
+ // the title slide already shows the logo, so its background has none
+ pres.defineSlideMaster({title:'TITLE',background:img.bg0?{data:img.bg0}:img.bg?{data:img.bg}:{color:'111111'}});
  const add=()=>pres.addSlide({masterName:'DECK'});
  const bd=c=>[0,1,2,3].map(()=>({type:'solid',pt:.5,color:c}));
  const cell=(text,o={})=>{const sz=o.size||9;return{text:o.url?[{text:String(text),options:{hyperlink:{url:o.url,tooltip:'Watch the VOD'},color:'FFFFFF',fontFace:F,fontSize:sz,bold:true,underline:{style:'sng'}}}]:String(text),options:{fill:{color:o.fill||R1,transparency:o.clear??12},color:o.color||TX,fontFace:F,fontSize:sz,bold:!!o.bold,align:o.align||'center',valign:'middle',margin:[1.5,4,1.5,4],...(o.span?{colspan:o.span}:{}),border:bd(LN)}}};
@@ -6577,7 +6579,7 @@ function dkBuild(t,s,img){
   const top=Math.max(0,...L.map(p=>p.rounds));return L.filter(p=>p.rounds>=Math.max(5,top*.1)).sort((a,b)=>b.rounds-a.rounds).slice(0,10)})();
 
  // 1. title
- let sl=add();
+ let sl=pres.addSlide({masterName:'TITLE'});
  if(img.logo){const box=1.9,sc=box/Math.max(img.logo.w,img.logo.h),w=img.logo.w*sc,h=img.logo.h*sc;sl.addImage({data:img.logo.data,x:5-w/2,y:.8+(box-h)/2,w,h,altText:`${t.name} logo`})}
  else sl.addText((t.short_name||t.name).slice(0,3).toUpperCase(),{shape:pres.ShapeType.roundRect,rectRadius:.15,x:4.05,y:.8,w:1.9,h:1.9,fill:{color:ACC},color:lm(ACC)>.32?'14101A':'FFFFFF',fontFace:F,fontSize:44,bold:true,align:'center',valign:'middle',margin:0});
  sl.addText(name,{x:.5,y:2.9,w:9,h:.8,color:'FFFFFF',fontFace:F,fontSize:name.length>30?26:name.length>20?32:40,bold:true,align:'center',valign:'middle',margin:0,isTextBox:true,objectName:'Title'});
@@ -6719,7 +6721,7 @@ async function dkGo(b){
  const label=b.textContent;b.disabled=true;b.textContent='Building…';
  try{
   try{await loadPptx()}catch{return toast('The slide tool could not load. Check your connection and try again.')}
-  const [logo,ps]=await Promise.all([dkLogo(t),s.rounds.length?dkPlayers(t,s):[]]),pres=dkBuild(t,s,{bg:await dkBg(logo),logo,ps}),blob=await dkLinkColor(await pres.write({outputType:'blob'}));
+  const [logo,ps]=await Promise.all([dkLogo(t),s.rounds.length?dkPlayers(t,s):[]]),pres=dkBuild(t,s,{bg:await dkBg(logo),bg0:await dkBg(null),logo,ps}),blob=await dkLinkColor(await pres.write({outputType:'blob'}));
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`liv-coach-deck-${t.name.replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'')||'opponent'}-${today()}.pptx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
   $('#dlg').close();toast('Deck downloaded');
  }catch(e){console.error(e);toast('The deck could not be built. Please try again.')}
