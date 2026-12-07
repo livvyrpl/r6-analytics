@@ -103,6 +103,50 @@ label,.lb{display:block;margin:0 0 6px;font-size:13px;color:#a59dad}
 .ic{width:32px;height:32px;border-radius:10px;border:1px solid var(--bd2);display:flex;align-items:center;justify-content:center;color:var(--pk);flex:none}
 .c b{display:block;font-weight:600;font-size:14px}.c small{display:block;margin-top:1px;font-size:12px;color:var(--mu)}.tmenu{position:relative}.tmenu>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px}.tmenu>summary::-webkit-details-marker{display:none}.tmenu>summary::after{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);opacity:.7}.tmenu[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}.tmenu-b{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;gap:4px;min-width:230px;padding:6px;border-radius:14px;background:#15111b;border:1px solid rgba(var(--pk-rgb),.35);box-shadow:0 12px 32px rgba(0,0,0,.55)}.tmenu-b>button{justify-content:flex-start!important;text-align:left;width:100%;border-color:transparent!important;background:transparent!important}.tmenu-b>button:hover{background:rgba(var(--pk-rgb),.12)}
 .scg{grid-auto-rows:1fr;gap:10px}main .scc{align-items:center;min-height:78px}.scc>span:last-child{min-width:0;flex:1}main .scc b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.scc small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mkhd{gap:18px;margin-bottom:16px}
+.mkvs{display:flex;align-items:center;justify-content:center;gap:28px;flex-wrap:wrap}
+.mktm{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:140px;text-align:center}
+.mktm b{font-family:Manrope,Inter,system-ui,sans-serif;font-size:17px;font-weight:700}
+.mkx{font-family:Manrope,Inter,system-ui,sans-serif;font-size:22px;font-weight:800;color:var(--mu);letter-spacing:.08em}
+.mkqs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+.mkq{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--bd);border-radius:12px;background:rgba(255,255,255,.02)}
+.mkq.ok{border-color:rgba(var(--pk-rgb),.45);background:rgba(var(--pk-rgb),.06)}
+.mkqn{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:rgba(255,255,255,.07);color:var(--mu)}
+.mkq.ok .mkqn{background:rgb(var(--pk-rgb));color:#14101a}
+.mkpl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+.mkplc{border:1px solid var(--bd);border-radius:12px;overflow:hidden;background:rgba(0,0,0,.25)}
+.mkplf{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px}
+.mkplf small{color:var(--mu);font-size:12px}
+.mkplf b{font-size:16px;font-variant-numeric:tabular-nums}
+.mkpic{position:relative;aspect-ratio:16/8;background:#14121c;overflow:hidden}
+.mkpic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mkpic::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(6,5,9,.85))}
+.mkpic span{position:absolute;left:10px;bottom:8px;z-index:1;font-family:Manrope,Inter,system-ui,sans-serif;font-weight:800;font-size:16px;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.mkpic.off img{filter:grayscale(.85) brightness(.6)}
+.mklist{display:flex;flex-direction:column;gap:10px}
+.mkc2{display:grid;grid-template-columns:132px minmax(180px,250px) minmax(0,1fr);gap:16px;align-items:center;padding:12px;border:1px solid var(--bd);border-radius:14px;background:var(--cd)}
+.mkc2.ban{border-left-color:var(--bd)}
+.mkc2.ban .mkbadge{background:rgba(229,72,77,.16);color:#ff8a8a;border-color:rgba(229,72,77,.4)}
+.mkc2.pick .mkbadge{background:rgba(52,196,106,.14);color:#4ade80;border-color:rgba(52,196,106,.4)}
+.mkc2.dec .mkbadge{background:rgba(var(--pk-rgb),.16);color:var(--pk-lt,var(--pk));border-color:rgba(var(--pk-rgb),.45)}
+.mkc2.pick,.mkc2.dec{background:linear-gradient(90deg,rgba(var(--pk-rgb),.05),var(--cd) 45%)}
+.mkcl{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.mkn{font-family:Manrope,Inter,system-ui,sans-serif;font-size:22px;font-weight:800;color:var(--mu);line-height:1}
+.mkbadge{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 10px;border-radius:999px;border:1px solid}
+.mkwho{font-size:13.5px;font-weight:600;overflow-wrap:anywhere}
+.mkcm{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mkcm .mkpic{border-radius:10px}
+.mkcm select{height:34px}
+.mkcs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+.mkst{border:1px solid var(--bd);border-radius:10px;padding:8px 10px;background:rgba(255,255,255,.02);min-width:0}
+.mksn{font-size:12.5px;font-weight:700;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mksg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.mksg div{display:flex;flex-direction:column;min-width:0}
+.mksg small{font-size:11px;color:var(--mu)}
+.mksg b{font-size:15px;font-variant-numeric:tabular-nums}
+.mksg i{font-style:normal;font-size:11px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1000px){.mkc2{grid-template-columns:110px minmax(0,1fr)}.mkcs{grid-column:1/-1}}
+@media (max-width:620px){.mkc2{grid-template-columns:1fr}.mkcs{grid-template-columns:1fr}.mksg{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .dph{display:grid;grid-template-columns:28px minmax(0,1fr) auto 110px 44px 82px;align-items:center;gap:12px;flex:1;min-width:0}
 .dpk{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgba(var(--pk-rgb),.14);color:var(--pk-lt,var(--pk));font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 .dpg:nth-child(-n+3) .dpk{background:rgb(var(--pk-rgb));color:#0b0b10}
@@ -1656,7 +1700,6 @@ const rdTake=T=>{T=T.filter(Boolean);return T.length?`<section class="cd rdtk"><
 const rdBest=(m,min=5)=>{const l=[...m].map(([k,q])=>({k,w:rdW(q)})).filter(x=>x.k&&x.w.n>=min).sort((a,b)=>b.w.p-a.w.p||b.w.n-a.w.n);return l.length?{hi:l[0],lo:l.length>1&&l[0].w.p-l[l.length-1].w.p>=8?l[l.length-1]:null,all:l}:null};
 // a section that folds open; stays open or shut across redraws
 const rdFold=(k,t,sub,body,op=false)=>{const o=an.fold&&k in an.fold?an.fold[k]:op;return `<details class="cd rdfd" data-fold="${esc(k)}"${o?' open':''}><summary><span class="rdfh">${t}${sub?` <span class="mu">${sub}</span>`:''}</span><span class="rdfc" aria-hidden="true"></span></summary><div class="rdfb">${body}</div></details>`};
-document.addEventListener('toggle',e=>{const d=e.target;if(d?.dataset&&'mv' in d.dataset&&sco)sco.mvOpen=d.open},true);
 document.addEventListener('toggle',e=>{const d=e.target;if(d?.dataset?.dpf&&prep)(prep.dpOpen||(prep.dpOpen={}))[d.dataset.dpf]=d.open},true);
 document.addEventListener('toggle',e=>{const d=e.target,c=rdCx();if(d&&d.dataset&&d.dataset.fold&&c)(c.fold||(c.fold={}))[d.dataset.fold]=d.open},true);
 // SCOUTING STATS: the same Stats pages for any team in the library, from that team's side.
@@ -1891,23 +1934,48 @@ function vetoSim(t){
  const v=sco.vs&&sco.vs.id===t.id?sco.vs:(sco.vs={id:t.id,fmt:'BO3',first:'them',set:{}});
  return `<section class="cd" style="gap:10px;margin-bottom:8px"><h2 style="font-size:14px;font-weight:600">Veto planner <span class="mu" style="font-weight:400;font-size:12.5px">last 6 months of games and vetoes</span></h2>${vsCore(vsUs(),t,v,'vs')}</section>`;
 }
-// MOCK VETO (Vetoes page): any two teams, the 9 maps in the pool, step by step
+// MOCK VETO (its own screen on the Vetoes page): us against a team we pick, the 9 maps in the pool. Nothing is predicted until
+// the opponent, the format and who goes first are all chosen.
 function mockVetoB(){
- const v=sco.mv||(sco.mv={a:'',b:'',fmt:'BO3',first:'them',set:{}}),L=[...scShown()].sort((x,y)=>x.name.localeCompare(y.name));
- const A=v.a?L.find(x=>x.id===v.a):vsUs(),B=L.find(x=>x.id===v.b);if(v.a&&!A)v.a='';
- const sel=(k,val,us)=>`<select id="mv${k}" class="fi" style="height:38px" data-c="mvteam" data-k="${k}">${us?`<option value="">${esc(cur.name)} (us)</option>`:'<option value="">Pick a team…</option>'}${L.filter(x=>x.id!==(k==='a'?v.b:v.a)).map(x=>`<option value="${x.id}"${x.id===val?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`;
- return `<details class="cd" style="gap:10px;margin-bottom:16px"${sco.mvOpen!==false?' open':''} data-mv><summary style="cursor:pointer;font-size:15px;font-weight:600">Mock veto <span class="mu" style="font-weight:400;font-size:12.5px">see how the bans and picks will likely go, from the last 6 months</span></summary>
- <div class="row wrap" style="gap:12px;align-items:flex-end;margin:10px 0 4px"><div style="flex:1 1 200px;min-width:180px"><label for="mva">Team A</label>${sel('a',v.a,1)}</div><span class="mu" style="padding-bottom:10px">vs</span><div style="flex:1 1 200px;min-width:180px"><label for="mvb">Team B</label>${sel('b',v.b,0)}</div></div>
- ${B?vsCore(A,B,v,'mv'):'<p class="mu">Pick Team B to run the mock veto.</p>'}</details>`;
+ const v=sco.mv||(sco.mv={b:'',fmt:'',first:'',set:{}}),L=[...scShown()].sort((x,y)=>x.name.localeCompare(y.name)),B=L.find(x=>x.id===v.b),US=vsUs();
+ if(v.b&&!B)v.b='';
+ const step=(n,lab,done,body)=>`<div class="mkq${done?' ok':''}"><span class="mkqn">${done?'✓':n}</span><div style="min-width:0;flex:1"><b>${lab}</b><div class="row wrap" style="gap:8px;margin-top:8px">${body}</div></div></div>`;
+ const opp=`<select id="mvb" class="fi" style="height:40px;max-width:340px" data-c="mvteam" data-k="b"><option value="">Pick a team…</option>${L.map(x=>`<option value="${x.id}"${x.id===v.b?' selected':''}>${esc(x.name)}</option>`).join('')}</select>`;
+ const fmt=Object.keys(VS_F).map(x=>`<button class="ch" data-a="vsfmt" data-s="mv" data-k="${x}" aria-pressed="${v.fmt===x}">${x}</button>`).join('');
+ const nB=B?(B.short_name||B.name):'They';
+ const first=`<button class="ch" data-a="vsfirst" data-s="mv" data-k="us" aria-pressed="${v.first==='us'}">We go first</button><button class="ch" data-a="vsfirst" data-s="mv" data-k="them" aria-pressed="${v.first==='them'}">${esc(nB)} go first</button>`;
+ const head=`<section class="cd mkhd"><div class="mkvs"><div class="mktm">${tile(cur,52)}<b>${esc(cur.name)}</b></div><span class="mkx">VS</span><div class="mktm">${B?tile(B,52):'<span class="lt" style="--s:52px;opacity:.35">?</span>'}<b>${B?esc(B.name):'Opponent'}</b></div></div>
+ <div class="mkqs">${step(1,'Opponent',!!B,opp)}${step(2,'Format',!!v.fmt,fmt)}${step(3,'Who bans first',!!v.first,first)}</div></section>`;
+ if(!B||!v.fmt||!v.first)return head+'<p class="mu" style="margin-top:4px">Pick the opponent, the format and who bans first to see the mock veto.</p>';
+ const P=vsPlan(US,B,v),pct=(w,n)=>n?Math.round(w/n*100):null,col=p=>p==null?'var(--mu)':p>=60?'#4ade80':p<=40?'#ff6b6b':'var(--tx)';
+ // a team's numbers on one map: maps won, attack and defense rounds, and how often it bans and picks the map
+ const box=(nm,st,h,m)=>{const s=st[m]||{w:0,n:0,aw:0,al:0,dw:0,dl:0},mp=pct(s.w,s.n),a=pct(s.aw,s.aw+s.al),d=pct(s.dw,s.dw+s.dl),b=h.c[m]?.b||0,p=h.c[m]?.p||0;
+  const it=(l,val,sub,c)=>`<div><small>${l}</small><b style="color:${c||'var(--tx)'}">${val}</b>${sub?`<i>${sub}</i>`:''}</div>`;
+  return `<div class="mkst"><div class="mksn">${esc(nm)}</div><div class="mksg">${it('Maps',mp==null?'—':mp+'%',s.n?s.w+'-'+(s.n-s.w):'not played',col(s.n>=2?mp:null))}${it('Attack',a==null?'—':a+'%',s.aw+s.al?s.aw+'-'+s.al:'',col(s.aw+s.al>=10?a:null))}${it('Defense',d==null?'—':d+'%',s.dw+s.dl?s.dw+'-'+s.dl:'',col(s.dw+s.dl>=10?d:null))}${it('Banned',h.n?b+'×':'—',h.n?'of '+h.n+(h.n===1?' veto':' vetoes'):'')}${it('Picked',h.n?p+'×':'—','')}</div></div>`};
+ const pic=(m,cls)=>{const u=mapImg(m,640);return `<div class="mkpic ${cls||''}">${u?`<img src="${esc(u)}" alt="" loading="lazy">`:''}<span>${esc(dkMapName(m))}</span></div>`};
+ const edge=m=>{const e=Math.round(P.edge(m)*100);return `<span style="color:${e>=5?'#4ade80':e<=-5?'#ff6b6b':'var(--mu)'}">${e>0?'+':''}${e}</span>`};
+ const played=[...P.steps.filter(s=>s.kind==='p').map(s=>({m:s.m,who:s.who,lab:''})),...P.left.map(m=>({m,lab:'Decider'}))];
+ const tops=`<section class="cd" style="gap:12px"><h2 style="font-size:15px;font-weight:600">Maps you would play <span class="mu" style="font-weight:400;font-size:12.5px">our edge in win-rate points</span></h2><div class="mkpl">${played.map((x,i)=>`<div class="mkplc">${pic(x.m)}<div class="mkplf"><small>${x.lab||'Map '+(i+1)+' · '+(x.who==='us'?'our pick':esc(nB)+' pick')}</small><b>${edge(x.m)}</b></div></div>`).join('')}</div></section>`;
+ const card=s=>`<article class="mkc2 ${s.kind==='b'?'ban':'pick'}"><div class="mkcl"><span class="mkn">${s.i+1}</span><span class="mkbadge">${s.kind==='b'?'Ban':'Pick'}</span><span class="mkwho">${s.who==='us'?esc(cur.name):esc(B.name)}</span></div>
+  <div class="mkcm">${pic(s.m,s.kind==='b'?'off':'')}<select id="mv${s.i}" class="fi" data-c="vsset" data-s="mv" data-k="${s.i}" aria-label="Step ${s.i+1}: change the map">${s.left.map(m=>`<option value="${esc(m)}"${m===s.m?' selected':''}>${esc(dkMapName(m))}</option>`).join('')}</select>${s.man?'<span class="mu" style="font-size:12px">changed by you</span>':''}</div>
+  <div class="mkcs">${box(cur.name,P.us,P.hu,s.m)}${box(B.name,P.them,P.ht,s.m)}</div></article>`;
+ const dec=P.left.map(m=>`<article class="mkc2 dec"><div class="mkcl"><span class="mkn">★</span><span class="mkbadge">Decider</span></div><div class="mkcm">${pic(m)}</div><div class="mkcs">${box(cur.name,P.us,P.hu,m)}${box(B.name,P.them,P.ht,m)}</div></article>`).join('');
+ return head+tops+`<div class="row wrap" style="justify-content:space-between;align-items:center;margin:16px 0 8px"><h2 class="oph">Step by step</h2>${Object.keys(v.set).length?'<button class="no" style="height:32px" data-a="vsreset" data-s="mv">Back to the prediction</button>':''}</div>
+ <p class="mu" style="font-size:12.5px;margin-bottom:10px">A guess from both teams’ last 6 months of map results and vetoes. Change any map and the steps after it are worked out again. Green and red: 60%+ or 40% or less (with enough games or rounds).</p><div class="mklist">${P.steps.map(card).join('')}${dec}</div>`;
 }
-// the planner itself, for team A (`us`) against team B (`them`); sk is where its state lives (sco.vs or sco.mv)
-function vsCore(UT,t,v,sk){
- const K=scKeys(t),O=scKeys(UT),nA=UT.short_name||UT.name,nB=t.short_name||t.name;
- const lo=dayShift(today(),-182),rec=tm=>{const m={};oppRows(tm).filter(x=>x.date>=lo&&(x.res==='W'||x.res==='L')).forEach(x=>{const e=m[mapCanon(x.map)]||(m[mapCanon(x.map)]={w:0,n:0});e.n++;if(x.res==='W')e.w++});return m},them=rec(t),us=rec(UT);
- const wr=(m,x)=>((m[x]?.w||0)+2)/((m[x]?.n||0)+4),hab=k=>{const b={},p={};let n=0;sco.v.filter(r=>r.veto_date>=lo).forEach(r=>{const a=k.has(norm(r.team)),c=k.has(norm(r.opponent));if(!a&&!c)return;n++;const q=a?'t1':'t2',add=(o,m,w)=>{if(m)o[mapCanon(m)]=(o[mapCanon(m)]||0)+w};[1,2,3,4].forEach(i=>add(b,r[q+'_ban_'+i],i<=2?1.5:1));['_pick','_pick_2'].forEach(s=>add(p,r[q+s],1))});return{b,p,n}},ht=hab(K),hu=hab(O);
+// the prediction for team A (`us`) against team B (`them`): each step, the decider, both teams' map numbers and veto habits
+function vsPlan(UT,t,v){
+ const K=scKeys(t),O=scKeys(UT),lo=dayShift(today(),-182);
+ const rec=tm=>{const m={};oppRows(tm).filter(x=>x.date>=lo&&(x.res==='W'||x.res==='L')).forEach(x=>{const e=m[mapCanon(x.map)]||(m[mapCanon(x.map)]={w:0,n:0,aw:0,al:0,dw:0,dl:0});e.n++;if(x.res==='W')e.w++;const o=oppSide(x);if(o){e.aw+=o.aw;e.al+=o.al;e.dw+=o.dw;e.dl+=o.dl}});return m},them=rec(t),us=rec(UT);
+ const wr=(m,x)=>((m[x]?.w||0)+2)/((m[x]?.n||0)+4),hab=k=>{const b={},p={},c={};let n=0;sco.v.filter(r=>r.veto_date>=lo).forEach(r=>{const a=k.has(norm(r.team)),cc=k.has(norm(r.opponent));if(!a&&!cc)return;n++;const q=a?'t1':'t2',add=(o,m,w)=>{if(m)o[mapCanon(m)]=(o[mapCanon(m)]||0)+w},cnt=(m,f)=>{if(!m)return;const e=c[mapCanon(m)]||(c[mapCanon(m)]={b:0,p:0});e[f]++};[1,2,3,4].forEach(i=>{add(b,r[q+'_ban_'+i],i<=2?1.5:1);cnt(r[q+'_ban_'+i],'b')});['_pick','_pick_2'].forEach(s=>{add(p,r[q+s],1);cnt(r[q+s],'p')})});return{b,p,c,n}},ht=hab(K),hu=hab(O);
  const edge=m=>wr(us,m)-wr(them,m),score=(who,kind,m)=>{const h=who==='us'?hu:ht,e=who==='us'?edge(m):-edge(m),q=h.n?((kind==='b'?h.b:h.p)[m]||0)/h.n:0;return (kind==='b'?-e:e)+q*(who==='us'&&!UT.id?.15:.8)};
  let left=MAP_POOL.map(x=>x[0]);const steps=[];
- VS_F[v.fmt].forEach((kind,i)=>{if(left.length<2)return;const who=(i%2===0)===(v.first==='us')?'us':'them',man=left.includes(v.set[i]),m=man?v.set[i]:[...left].sort((a,b)=>score(who,kind,b)-score(who,kind,a))[0];steps.push({i,kind,who,m,left:[...left],man});left=left.filter(x=>x!==m)});
+ (VS_F[v.fmt]||[]).forEach((kind,i)=>{if(left.length<2)return;const who=(i%2===0)===(v.first==='us')?'us':'them',man=left.includes(v.set[i]),m=man?v.set[i]:[...left].sort((a,b)=>score(who,kind,b)-score(who,kind,a))[0];steps.push({i,kind,who,m,left:[...left],man});left=left.filter(x=>x!==m)});
+ return{steps,left,us,them,hu,ht,edge};
+}
+// the planner on an opponent's page (a table), for team A (`us`) against team B (`them`); sk is where its state lives
+function vsCore(UT,t,v,sk){
+ const nA=UT.short_name||UT.name,nB=t.short_name||t.name,{steps,left,us,them,edge}=vsPlan(UT,t,v);
  const pl=[...steps.filter(s=>s.kind==='p').map(s=>s.m),...left],fm=(m,x)=>rdCell({w:m[x]?.w||0,l:(m[x]?.n||0)-(m[x]?.w||0),n:m[x]?.n||0,p:rdP(m[x]?.w||0,m[x]?.n||0)});
  return `<p class="mu" style="font-size:12.5px">A guess from both teams' win rates and past bans and picks. Change any step and the ones after it are worked out again.</p>
  <div class="row wrap" style="gap:8px">${Object.keys(VS_F).map(x=>`<button class="ch" data-a="vsfmt" data-s="${sk}" data-k="${x}" aria-pressed="${v.fmt===x}">${x}</button>`).join('')}<button class="ch" style="margin-left:10px" data-a="vsfirst" data-s="${sk}" data-k="us" aria-pressed="${v.first==='us'}">${UT.id?esc(nA)+' go first':'We go first'}</button><button class="ch" data-a="vsfirst" data-s="${sk}" data-k="them" aria-pressed="${v.first==='them'}">${esc(nB)} go first</button>${Object.keys(v.set).length?`<button class="no" style="height:32px" data-a="vsreset" data-s="${sk}">Reset</button>`:''}</div>
@@ -6405,6 +6473,7 @@ function libRows(){
   return true;
  }).sort((a,b)=>sco.kind==='r'?String(a.match_id).localeCompare(String(b.match_id))||a.round_number-b.round_number:String(b[L.date]).localeCompare(String(a[L.date])));
 }
+const vtabs=()=>`<div class="row" style="gap:8px;margin-bottom:14px" role="group" aria-label="Vetoes pages">${[['lib','Veto library'],['mock','Mock veto']].map(x=>`<button class="ch" data-a="vtab" data-k="${x[0]}" aria-pressed="${(sco.vtab||'lib')===x[0]}">${x[1]}</button>`).join('')}</div>`;
 function libB(){
  const k=sco.kind,L=LIB[k],all=sco[k],f=sco.f[k]||{},rows=libRows();
  const uniq=a=>[...new Set(a.filter(Boolean).map(x=>x.trim()))].sort((x,y)=>x.localeCompare(y));
@@ -6416,7 +6485,8 @@ function libB(){
  const heads=[...(k==='m'?[['match_ref','Match ID']]:[]),...L.cols.filter(c=>c[0]!=='check'),...L.extra.filter(c=>L.show.includes(c[0]))],show=rows.slice(0,200);
  const body=!all.length?`<div class="cd"><p>No ${esc(L.title.toLowerCase())} data yet. Click Import CSV to add some.</p></div>`:!rows.length?'<div class="cd"><p class="mu">No rows match these filters.</p></div>':`<section class="cd" style="gap:8px;padding:14px"><p class="mu">${plural(rows.length,'row')}${rows.length>200?', showing the first 200. Use filters or Copy to Sheets to see the rest.':''}</p>${scTbl([...heads.map(c=>c[1]),''],show.map(r=>[...heads.map(c=>k==='m'&&c[0]==='map'?`<button class="u" style="padding:0;font-weight:600;color:var(--pk)" data-a="smatch" data-id="${r.id}" title="Open the series">${libCell(r,c[0])}</button>`:libCell(r,c[0])),`<span class="row" style="gap:6px;flex-wrap:nowrap">${k==='m'?`<button class="go" style="height:28px;padding:0 10px" data-a="smatch" data-id="${r.id}" aria-label="Open the series for this game">Open series</button>`:''}<button class="no" style="height:28px;padding:0 10px" data-a="scrow" data-id="${r.id}" aria-label="Delete this row">Delete</button></span>`]))}</section>`;
  let vb='';if(k==='v'&&rows.length){const pick=f.opp?sco.teams.find(t=>scSame(t,f.opp)):null,keys=f.opp?(pick?scKeys(pick):new Set([norm(f.opp)])):new Set([cur.name,...(cur.aliases||[])].map(norm));vb=vetoBanB(keys,rows,f.opp?(pick?.name||f.opp):cur.name)}
- return (k==='v'?mockVetoB():'')+bar+(sco.imp?impB():'')+filt+vb+body;
+ if(k==='v'&&sco.vtab==='mock')return vtabs()+mockVetoB();
+ return (k==='v'?vtabs():'')+bar+(sco.imp?impB():'')+filt+vb+body;
 }
 function impB(){
  const p=sco.imp;
@@ -8850,7 +8920,7 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},dprp:d=>{const x
  scoutback:()=>{an.opp=null;render()},
  aover:()=>openAnalyst('over'),astats:()=>openStats(),ateam:()=>openAnalyst('stats'),aimport:()=>openAnalyst('import'),aparse:()=>openAnalyst('parse'),aevents:async()=>{await openAnalyst('events');evLoad()},evfind:(d,b)=>evFind(b),evsave:(d,b)=>evSave(b),evcancel:()=>{an.ev.found=null;render()},evman:d=>evManOpen(d.id||''),evmt:d=>evManToggle(d.n),evmadd:()=>{const m=an.ev.man;evManKeep();m.add='pick';m.q='';render();$('#evmq')?.focus()},evmaddx:()=>{const m=an.ev.man;evManKeep();m.add='';m.err='';render()},evmnew:()=>{const m=an.ev.man;evManKeep();m.add='new';render();$('#evtn')?.focus()},evtsave:(d,b)=>evNewSave(b),evmsave:(d,b)=>evManSave(b),evmcancel:()=>{an.ev.man=null;render()},evdel:d=>evDel(d.id),evre:(d,b)=>evRefresh(d.id,b),scevent:d=>{sco.event=d.id||'';render()},
  pnopen:d=>A.asopen({id:d.id}),pnsave:(d,b)=>scrPnSave(b),pncancel:()=>{const s=curScrim();scr.pnf={sid:s?.id,roster:'',map:'',text:'',edit:null};render()},pnedit:d=>{const x=(scr.pn||[]).find(y=>y.id===d.id);if(!x)return;scr.pnf={sid:x.scrim_id,roster:x.roster_id||'',map:x.map||'',text:x.notes,edit:x.id};render();setTimeout(()=>$('#pnt')?.focus(),30)},pndel:async d=>{if(!confirm('Delete this note?'))return;const q=await sb.from('scrim_player_notes').delete().eq('id',d.id);if(q.error)return toast(sErr(q.error));scr.pn=(scr.pn||[]).filter(x=>x.id!==d.id);render()},asopen:async d=>{await A.scrims();await A.sopen(d)},
- amode:d=>{an.mode=d.m;render()},antab:d=>{an.tab=d.k;an.rp2=0;render()},rdpx:()=>{an.px=an.px===false;an.rdMemo=null;aSpPaint.h=null;render()},rdmore:()=>{an.rfMore=!an.rfMore;render()},rdclr:()=>{an.rf={};an.from=an.to='';an.rp2=0;render()},rdpull:(d,b)=>rdPull(b),rdpl:d=>{const f=an.rf||(an.rf={});f.pl=f.pl===d.n?'':d.n;render()},rdps:d=>{const o=an.ps||{k:'R',d:-1};an.ps=o.k===d.k?{k:d.k,d:-o.d}:{k:d.k,d:d.k==='name'?1:-1};render()},rdpg:d=>{an.rp2=Math.max(0,+d.k);render()},vsfmt:d=>{const v=sco[d.s||'vs'];v.fmt=d.k;v.set={};render()},vsfirst:d=>{const v=sco[d.s||'vs'];v.first=d.k;v.set={};render()},vsreset:d=>{sco[d.s||'vs'].set={};render()},
+ amode:d=>{an.mode=d.m;render()},antab:d=>{an.tab=d.k;an.rp2=0;render()},rdpx:()=>{an.px=an.px===false;an.rdMemo=null;aSpPaint.h=null;render()},rdmore:()=>{an.rfMore=!an.rfMore;render()},rdclr:()=>{an.rf={};an.from=an.to='';an.rp2=0;render()},rdpull:(d,b)=>rdPull(b),rdpl:d=>{const f=an.rf||(an.rf={});f.pl=f.pl===d.n?'':d.n;render()},rdps:d=>{const o=an.ps||{k:'R',d:-1};an.ps=o.k===d.k?{k:d.k,d:-o.d}:{k:d.k,d:d.k==='name'?1:-1};render()},rdpg:d=>{an.rp2=Math.max(0,+d.k);render()},vtab:d=>{sco.vtab=d.k;render()},vsfmt:d=>{const v=sco[d.s||'vs'];v.fmt=d.k;v.set={};render()},vsfirst:d=>{const v=sco[d.s||'vs'];v.first=d.k;v.set={};render()},vsreset:d=>{sco[d.s||'vs'].set={};render()},
  aclear:()=>{Object.assign(an,{from:'',to:'',map:''});render()},
  recpick:d=>$('#'+d.t).click(),
  recclear:()=>{const p=rx.rp;rx.rp=null;p?.abort?.();p?.w?.terminate();if(rx.zipJob){rx.zipStop=true;actEnd(rx.zipJob,'warn','Stopped');}Object.assign(rx,{joinN:0,replOk:null,bad:null,asGood:null,fixedN:0,trim:null,fillN:0,sfix:null,sfixTried:null,scoreN:0,zipJob:null,zipTotal:0,zipDone:0,zipSkip:0,recs:[],skipped:0,skipNames:[],zipNested:0,driveSkip:0,preSaved:0,rc:{},rex:{},rpick:{},rerr:'',rlib:null,rsum:null});recPaint()},
