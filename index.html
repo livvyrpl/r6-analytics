@@ -148,10 +148,31 @@ button.mkm:focus-visible{outline:2px solid rgb(var(--pk-rgb));outline-offset:2px
 .mkmh{font-size:11.5px;color:var(--mu);min-height:15px}
 .mkhh{font-size:12px;color:var(--mu);padding-top:2px}.mkhh b{color:var(--tx)}.mkhh.big{padding:10px 14px 0;font-size:13px}
 .mkprs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
-.mkpr{display:flex;flex-direction:column;gap:10px;border:1px solid var(--bd);border-radius:14px;padding:14px;background:var(--cd)}
-.mkprh{display:flex;gap:12px;align-items:center}.mkprh img{width:96px;height:54px;object-fit:cover;border-radius:8px;flex:none}
-.mkprh div{display:flex;flex-direction:column;min-width:0}.mkprh small{font-size:11.5px;color:var(--mu);text-transform:uppercase;letter-spacing:.04em;font-weight:700}.mkprh>div>b{font-family:Manrope,Inter,system-ui,sans-serif;font-size:18px}.mkprh span b{color:var(--tx)}
-.mkpr ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.mkpr{display:flex;flex-direction:column;border:1px solid var(--bd);border-radius:14px;overflow:hidden;background:var(--cd)}
+.mkpr>.mkmp{border-radius:0}
+.mkpr>.mkhh{padding:10px 14px 0}
+.mkpb{display:flex;flex-direction:column;gap:14px;padding:12px 14px 14px;flex:1}
+.mkpx{display:flex;flex-direction:column;gap:6px}
+.mkpl{display:flex;flex-direction:column;gap:1px;padding-bottom:4px;border-bottom:1px solid var(--bd)}
+.mkpl b{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--pk)}
+.mkpl span{font-size:11.5px;color:var(--mu)}
+.mkps{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;column-gap:10px;row-gap:4px;align-items:center;padding:3px 0}
+.mkpsn{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0;font-size:13px}
+.mkpsn b{font-weight:600;overflow-wrap:anywhere}
+.mkpsr{font-size:12px;color:var(--mu);white-space:nowrap}
+.mkpsp{font-weight:700;font-size:13.5px;text-align:right}
+.mkpsb{grid-column:1/-1;height:4px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden}
+.mkpsb i{display:block;height:100%;border-radius:3px;opacity:.8}
+.mkpt{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:1px 7px;border-radius:999px;background:rgba(74,222,128,.14);color:#4ade80;border:1px solid rgba(74,222,128,.35)}
+.mkpn{margin:2px 0 0;font-size:12.5px;color:var(--mu)}
+.mkpn b{color:#4ade80}
+.mkpor{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;align-items:center}
+.mkpor small{font-size:11.5px;color:var(--mu)}
+.mkpo{display:flex;flex-wrap:wrap;gap:6px}
+.mkpoc{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--bd);font-size:12.5px}
+.mkpoc .opi{width:22px!important;height:22px!important}
+.mkpf{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 14px 14px}
+.mkpf button{height:36px}
 .mkfs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
 .mkf{border:1px solid var(--bd);border-radius:14px;overflow:hidden;background:var(--cd)}
 .mkfe{display:flex;justify-content:space-between;align-items:baseline;padding:10px 14px 4px}
@@ -2008,14 +2029,22 @@ function mockVetoB(){
   const row=(l,i,pc)=>`<tr><td style="color:${pc&&a[i][2]?col(a[i][0]):'var(--tx)'}">${a[i][0]==null?'—':a[i][0]+(pc?'%':'')}<i>${a[i][1]}</i></td><th scope="row">${l}</th><td style="color:${pc&&b[i][2]?col(b[i][0]):'var(--tx)'}">${b[i][0]==null?'—':b[i][0]+(pc?'%':'')}<i>${b[i][1]}</i></td></tr>`;
   return `<article class="mkf"><div class="mkmp">${u?`<img src="${esc(u)}" alt="" loading="lazy">`:''}<span class="mkrib ${lab.c}">${lab.t}</span><span class="mkmn">${esc(dkMapName(m))}</span></div><div class="mkhh big">${esc(nA)} vs ${esc(B.short_name||B.name)} here: ${hh(m)}</div><div class="mkfe"><span>Our edge</span><b style="color:${e>=5?'#4ade80':e<=-5?'#ff6b6b':'var(--mu)'}">${e>0?'+':''}${e}</b></div><table class="mkft"><thead><tr><th>${esc(nA)}</th><th></th><th>${esc(B.short_name||B.name)}</th></tr></thead><tbody>${row('Maps won',0,1)}${row('Attack rounds',1,1)}${row('Defense rounds',2,1)}${row('Times banned',3,0)}${row('Times picked',4,0)}</tbody></table></article>`};
  const final=done?`<section style="margin-top:18px"><h2 class="oph" style="margin-bottom:10px">Maps you would play</h2><div class="mkfs">${[...picks.map((s,i)=>big(s.m,{t:`Map ${i+1} · ${esc(who(s))} pick`,c:'p'})),...P.left.map(m=>big(m,{t:'Decider',c:'d'}))].join('')}</div><p class="mu" style="font-size:12.5px;margin-top:8px">Last 6 months. Our edge: our map win rate minus theirs, evened out when there are few games. Times banned and picked: in each team's own vetoes.</p></section>`:'';
- const prepB=(m,lab)=>{const T=mvTheirMap(B,m),u=mapImg(m,320),pc=w=>w.p==null?'':`, ${w.p}% won`,list=l=>l.map(esc).join(', '),L=[];
-  if(T.def.length){L.push(`<b>Their defense:</b> they hold <b>${esc(T.def[0].name)}</b> most (${plural(T.def[0].n,'round')}${pc(T.def[0].w)})${T.def[1]?`, then ${esc(T.def[1].name)} (${plural(T.def[1].n,'round')}${pc(T.def[1].w)})`:''}. Study those setups in Anti-Strat.`);const wk=T.def.filter(x=>x.w.n>=4).sort((a,b)=>a.w.p-b.w.p)[0];if(wk&&wk.w.p<=45)L.push(`<b>Attack target:</b> ${esc(wk.name)}, they only win ${wk.w.p}% of rounds holding it.`)}
-  if(T.atk.length){L.push(`<b>Their attack:</b> they hit <b>${esc(T.atk[0].name)}</b> most (${plural(T.atk[0].n,'round')}${pc(T.atk[0].w)})${T.atk[1]?`, then ${esc(T.atk[1].name)} (${plural(T.atk[1].n,'round')}${pc(T.atk[1].w)})`:''}. Prep your setups for those sites.`)}
-  if(T.dops.length||T.aops.length)L.push(`<b>Expect:</b> ${T.dops.length?'defenders '+list(T.dops):''}${T.dops.length&&T.aops.length?' · ':''}${T.aops.length?'attackers '+list(T.aops):''}.`);
-  if(T.dban.length||T.aban.length)L.push(`<b>Their bans here:</b> ${list([...T.aban,...T.dban])}.`);
-  if(!T.n)L.push('No rounds of theirs on this map in the last 6 months. Import their replays to get their setups.');
-  return `<article class="mkpr"><div class="mkprh">${u?`<img src="${esc(u)}" alt="" loading="lazy">`:''}<div><small>${lab}</small><b>${esc(dkMapName(m))}</b><span class="mu" style="font-size:12.5px">vs ${esc(nB)}: ${hh(m)}</span></div></div><ul>${L.map(x=>`<li>${x}</li>`).join('')}</ul><div class="row wrap" style="gap:8px"><button class="no" style="height:32px" data-a="mvprep" data-k="strat" data-t="${B.id}" data-m="${esc(m)}">Anti-Strat: ${esc(nB)} on ${esc(dkMapName(m))}</button><button class="no" style="height:32px" data-a="mvprep" data-k="drone" data-t="${B.id}" data-m="${esc(m)}">Drone Prep</button></div></article>`};
- const prepS=done?`<section style="margin-top:18px"><h2 class="oph" style="margin-bottom:6px">What to prep</h2><p class="mu" style="font-size:12.5px;margin-bottom:10px">From ${esc(B.name)}’s rounds on each map in the last 6 months.</p><div class="mkprs">${[...picks.map((s,i)=>prepB(s.m,`Map ${i+1} · ${esc(who(s))} pick`)),...P.left.map(m=>prepB(m,'Decider'))].join('')}</div></section>`:'';
+ const prepB=(m,lab,c)=>{const T=mvTheirMap(B,m),u=mapImg(m,640),wk=T.def.filter(x=>x.w.n>=4).sort((a,b)=>a.w.p-b.w.p)[0],tgt=wk&&wk.w.p<=45?wk:null;
+  const pcol=p=>p==null?'var(--mu)':p>=60?'#4ade80':p<=40?'#ff6b6b':'var(--tx)';
+  const rows=l=>l.slice(0,3).map(x=>{const p=x.w.p,cc=pcol(x.w.n>=4?p:null);return `<div class="mkps"><div class="mkpsn"><b>${esc(x.name)}</b>${x===tgt?'<span class="mkpt">Target</span>':''}</div><span class="mkpsr">${plural(x.n,'round')}</span><span class="mkpsp" style="color:${cc}">${p==null?'—':p+'%'}</span><span class="mkpsb" aria-hidden="true"><i style="width:${p||0}%;background:${cc}"></i></span></div>`}).join('');
+  const sec=(t,sub,body)=>`<div class="mkpx"><div class="mkpl"><b>${t}</b>${sub?`<span>${sub}</span>`:''}</div>${body}</div>`;
+  const ops=l=>l.length?`<div class="mkpo">${l.map(o=>`<span class="mkpoc">${opIcon(o)}<span>${esc(o)}</span></span>`).join('')}</div>`:'<span class="mu" style="font-size:12.5px">—</span>';
+  const opRow=(k,l)=>`<div class="mkpor"><small>${k}</small>${ops(l)}</div>`;
+  let body='';
+  if(!T.n)body='<p class="mu" style="font-size:13px;margin:0">No rounds of theirs on this map in the last 6 months. Import their replays to get their setups.</p>';
+  else{
+   if(T.def.length)body+=sec('Their defense','sites they hold most · % = rounds they won',rows(T.def)+(tgt?`<p class="mkpn">Attack <b>${esc(tgt.name)}</b>: they only win ${tgt.w.p}% of rounds holding it.</p>`:''));
+   if(T.atk.length)body+=sec('Their attack','sites they hit most · % = rounds they won',rows(T.atk));
+   if(T.dops.length||T.aops.length)body+=sec('Operators to expect','',opRow('Defenders',T.dops)+opRow('Attackers',T.aops));
+   if(T.dban.length||T.aban.length){const bl=[...new Set([...T.aban,...T.dban])],bd=bl.filter(o=>opSide(o)!=='attack'),ba=bl.filter(o=>opSide(o)==='attack');body+=sec('Their bans here','',(bd.length?opRow('Defenders',bd):'')+(ba.length?opRow('Attackers',ba):''))};
+  }
+  return `<article class="mkpr"><div class="mkmp">${u?`<img src="${esc(u)}" alt="" loading="lazy">`:''}<span class="mkrib ${c}">${lab}</span><span class="mkmn">${esc(dkMapName(m))}</span></div><div class="mkhh big">vs ${esc(nB)} here: ${hh(m)}</div><div class="mkpb">${body}</div><div class="mkpf"><button class="go" data-a="mvprep" data-k="strat" data-t="${B.id}" data-m="${esc(m)}">Anti-Strat</button><button class="no" data-a="mvprep" data-k="drone" data-t="${B.id}" data-m="${esc(m)}">Drone Prep</button></div></article>`};
+ const prepS=done?`<section style="margin-top:18px"><h2 class="oph" style="margin-bottom:6px">What to prep</h2><p class="mu" style="font-size:12.5px;margin-bottom:10px">From ${esc(B.name)}’s rounds on each map in the last 6 months.</p><div class="mkprs">${[...picks.map((s,i)=>prepB(s.m,`Map ${i+1} · ${esc(who(s))} pick`,'p')),...P.left.map(m=>prepB(m,'Decider','d'))].join('')}</div></section>`:'';
  return head+`<section class="cd" style="gap:14px">${strip}<div class="row wrap" style="justify-content:space-between;align-items:center;gap:10px">${prompt}${tools}</div><div class="mkb">${MAP_POOL.map(x=>card(x[0])).join('')}</div></section>`+final+prepS;
 }
 // the prediction for team A (`us`) against team B (`them`): each step, the decider, both teams' map numbers and veto habits
