@@ -5723,17 +5723,22 @@ const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 // ---------- ADMIN: STORAGE. Each better replay reader saved a new copy of every round it read again (R01-v12, R01-v13…)
 // and left the older copy behind. The site only opens the newest copy of a round, so the older ones can go.
 const stMb=b=>(b/1048576).toFixed(b<10485760?1:0)+' MB';
-async function stList(prefix){const out=[];for(let off=0;;off+=1000){const r=await sb.storage.from(RP_B).list(prefix,{limit:1000,offset:off,sortBy:{column:'name',order:'asc'}});if(r.error)throw r.error;out.push(...(r.data||[]));if((r.data||[]).length<1000)break}return out}
+// one folder's files; a slow answer is asked again a few times before giving up
+async function stList(prefix){const out=[];for(let off=0;;off+=1000){let r;for(let k=0;k<4;k++){r=await sb.storage.from(RP_B).list(prefix,{limit:1000,offset:off,sortBy:{column:'name',order:'asc'}});if(!r.error)break;await new Promise(ok=>setTimeout(ok,1500*(k+1)))}if(r.error)throw r.error;out.push(...(r.data||[]));if((r.data||[]).length<1000)break}return out}
 async function stScan(){
- const s=adm.st={busy:true,step:'Finding games…',done:0,n:0,old:[],bytes:0,keep:0,keepBytes:0,err:''};render();
+ const s=adm.st={busy:true,step:'Finding games…',done:0,n:0,old:[],bytes:0,keep:0,keepBytes:0,err:'',skip:0};render();
  try{
-  const games=[];for(const t of (await stList('')).filter(x=>!x.id))(await stList(t.name)).filter(x=>!x.id).forEach(g=>games.push(t.name+'/'+g.name));
+  // the games come from the game library (each team's games with a replay), so the whole storage never has to be listed:
+  // listing it all at once is too slow for Supabase once there are many files
+  const q=await allRows(()=>sb.from('scout_matches').select('id,owner_team_id,replay_match_id').order('id'));if(q.error)throw q.error;
+  const games=[...new Set((q.data||[]).filter(m=>m.owner_team_id&&m.replay_match_id).map(m=>m.owner_team_id+'/'+m.replay_match_id))];
   s.n=games.length;s.step='Checking games…';render();
-  let i=0;const one=async()=>{while(i<games.length&&adm.st===s){const dir=games[i++],by=new Map();
-   (await stList(dir)).filter(x=>x.id).forEach(f=>{const m=/^R(\d+)(?:-v(\d+))?\.json\.gz$/.exec(f.name);if(!m)return;(by.get(m[1])||by.set(m[1],[]).get(m[1])).push({f,v:m[2]?+m[2]:1})});
+  let i=0;const one=async()=>{while(i<games.length&&adm.st===s){const dir=games[i++],by=new Map();let L;
+   try{L=await stList(dir)}catch{s.skip++;s.done++;continue}
+   L.filter(x=>x.id).forEach(f=>{const m=/^R(\d+)(?:-v(\d+))?\.json\.gz$/.exec(f.name);if(!m)return;(by.get(m[1])||by.set(m[1],[]).get(m[1])).push({f,v:m[2]?+m[2]:1})});
    by.forEach(l=>{l.sort((a,b)=>b.v-a.v);s.keep++;s.keepBytes+=l[0].f.metadata?.size||0;l.slice(1).forEach(o=>{s.old.push(dir+'/'+o.f.name);s.bytes+=o.f.metadata?.size||0})});
    s.done++;if(s.done%25===0&&adm.st===s)render()}};
-  await Promise.all([one(),one(),one(),one()]);
+  await Promise.all([one(),one(),one()]);
  }catch(e){s.err=e.message||String(e)}
  s.busy=false;if(adm.st===s)render();
 }
@@ -5752,7 +5757,7 @@ function stCard(){
  else{
   if(s.err)body+=`<p style="color:#ff8a8a">${esc(s.err)}</p>`;
   if(s.cleaned)body+=s.cleaned.n?`<p style="color:#4ade80;font-weight:600">Removed ${s.cleaned.n} old copies (about ${stMb(s.cleaned.bytes)}).${s.cleaned.n<s.cleaned.want?' '+(s.cleaned.want-s.cleaned.n)+' could not be removed.':''}</p>${say('Supabase can take a little while to update the storage number on its dashboard.')}`:`<p style="color:#ff8a8a">Nothing was removed. Supabase did not allow it from this account.</p>`;
-  if(!s.cleaned)body+=`<div class="tiles" style="margin:4px 0 8px"><div class="stat"><b>${s.n}</b><span class="mu" style="font-size:12px">games with 2D files</span></div><div class="stat"><b>${s.keep}</b><span class="mu" style="font-size:12px">rounds · newest copies kept (${stMb(s.keepBytes)})</span></div><div class="stat"><b style="color:${s.old.length?'#fbbf24':'var(--tx)'}">${s.old.length}</b><span class="mu" style="font-size:12px">old copies · ${stMb(s.bytes)} to free</span></div></div>`+(s.old.length?'':say('No old copies. The replay files are already as small as they get this way.'));
+  if(s.err&&!s.done)body+=say('Nothing was scanned. Press Scan again in a minute; Supabase can be slow while storage is over its limit.');else if(!s.cleaned)body+=(s.skip?say(s.skip+' of the '+s.n+' games did not answer in time and were skipped. Scan again later to check them.'):'')+`<div class="tiles" style="margin:4px 0 8px"><div class="stat"><b>${s.n}</b><span class="mu" style="font-size:12px">games with 2D files</span></div><div class="stat"><b>${s.keep}</b><span class="mu" style="font-size:12px">rounds · newest copies kept (${stMb(s.keepBytes)})</span></div><div class="stat"><b style="color:${s.old.length?'#fbbf24':'var(--tx)'}">${s.old.length}</b><span class="mu" style="font-size:12px">old copies · ${stMb(s.bytes)} to free</span></div></div>`+(s.old.length?'':say('No old copies. The replay files are already as small as they get this way.'));
  }
  const can=s&&!s.busy&&s.old?.length;
  return `<section class="cd" style="gap:10px"><h2 style="font-size:17px;font-weight:600">Replay storage</h2>${say('Every time the replay reader got better, games read again saved a new copy of each round’s 2D file and the older copy stayed behind. The site only ever opens the newest copy, so the older ones can be removed without changing anything you see. New reads now remove the older copy on their own.')}${body}<div class="row wrap" style="gap:8px"><button class="no" data-a="stscan"${s?.busy?' disabled':''}>${s?'Scan again':'Scan replay storage'}</button>${can?`<button class="go" data-a="stclean">Remove ${s.old.length} old copies (${stMb(s.bytes)})</button>`:''}</div></section>`;
