@@ -5735,6 +5735,12 @@ const stMb=b=>(b/1048576).toFixed(b<10485760?1:0)+' MB';
 async function stList(prefix){const out=[];for(let off=0;;off+=1000){let r;for(let k=0;k<4;k++){r=await sb.storage.from(RP_B).list(prefix,{limit:1000,offset:off,sortBy:{column:'name',order:'asc'}});if(!r.error)break;await new Promise(ok=>setTimeout(ok,1500*(k+1)))}if(r.error)throw r.error;out.push(...(r.data||[]));if((r.data||[]).length<1000)break}return out}
 async function stScan(){
  const s=adm.st={busy:true,step:'Finding games…',done:0,n:0,old:[],bytes:0,keep:0,keepBytes:0,err:'',skip:0};render();
+ // the fast way (stage77.sql): one question to the database instead of one per game
+ try{const r=await sb.rpc('old_replay_copies');
+  if(!r.error&&r.data&&Array.isArray(r.data.old)){Object.assign(s,{n:+r.data.games||0,keep:+r.data.keep||0,keepBytes:+r.data.keep_bytes||0,old:r.data.old.map(x=>x[0]),bytes:r.data.old.reduce((t,x)=>t+(+x[1]||0),0),done:+r.data.games||0,fast:true,busy:false});render();return}
+  if(r.error&&!/old_replay_copies|function|schema cache/i.test(r.error.message||'')){s.err=r.error.message;s.busy=false;render();return}
+ }catch{}
+ s.slow=true;
  try{
   // the games come from the game library (each team's games with a replay), so the whole storage never has to be listed:
   // listing it all at once is too slow for Supabase once there are many files
@@ -5761,7 +5767,7 @@ function stCard(){
  const s=adm.st,say=t=>`<p class="mu" style="font-size:13px">${t}</p>`;
  let body='';
  if(!s)body=say('Scan first: nothing is removed until you press the second button.');
- else if(s.busy)body=say(s.rm!=null?`Removing… ${s.rm} of ${s.old.length}`:`${s.step} ${s.n?s.done+' of '+s.n:''}`);
+ else if(s.busy)body=say(s.rm!=null?`Removing… ${s.rm} of ${s.old.length}`:`${s.step} ${s.n?s.done+' of '+s.n:''}`)+(s.slow?say('This is the slow scan, one game at a time. Paste <b>stage77.sql</b> into Supabase, refresh this page and scan again: it then takes a few seconds.'):'');
  else{
   if(s.err)body+=`<p style="color:#ff8a8a">${esc(s.err)}</p>`;
   if(s.cleaned)body+=s.cleaned.n?`<p style="color:#4ade80;font-weight:600">Removed ${s.cleaned.n} old copies (about ${stMb(s.cleaned.bytes)}).${s.cleaned.n<s.cleaned.want?' '+(s.cleaned.want-s.cleaned.n)+' could not be removed.':''}</p>${say('Supabase can take a little while to update the storage number on its dashboard.')}`:`<p style="color:#ff8a8a">Nothing was removed. Supabase did not allow it from this account.</p>`;
