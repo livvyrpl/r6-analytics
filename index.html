@@ -236,6 +236,61 @@ button.mkm:focus-visible{outline:2px solid rgb(var(--pk-rgb));outline-offset:2px
 .tifloors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
 .tileg{display:inline-flex;align-items:center;gap:6px;font-size:12.5px}
 .tileg i{width:10px;height:10px;border-radius:50%}
+.tipage{display:flex;flex-direction:column;gap:12px}
+.tipage>*{margin-top:0!important;margin-bottom:0!important}
+.tihero{--tc:var(--pk);border-radius:18px;border:1px solid var(--bd2);background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 20%,#131118) 0%,#131118 60%);overflow:hidden}
+.tihtop{display:flex;align-items:center;gap:16px;padding:18px 20px 14px;flex-wrap:wrap}
+.tihn{min-width:0;flex:1 1 220px}
+.tihn h2{font-family:var(--hf);font-size:26px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.tihl{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--tc) 65%,#fff)}
+.tihn .mu{font-size:12.5px}
+.tihks{display:flex;gap:8px;flex-wrap:wrap}
+.tihk{display:flex;flex-direction:column;gap:1px;min-width:96px;padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.06)}
+.tihk span{font-size:11px;color:var(--mu);font-weight:600}
+.tihk b{font-family:var(--hf);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.tihk small{font-size:11.5px;color:var(--mu)}
+.titabs{display:flex;gap:2px;padding:0 12px;border-top:1px solid rgba(255,255,255,.06);overflow-x:auto;scrollbar-width:none}
+.titabs button{flex:none;height:44px;padding:0 12px;background:none;border:0;border-bottom:2px solid transparent;color:var(--mu);font-weight:600;font-size:13.5px;cursor:pointer}
+.titabs button:hover{color:var(--tx)}
+.titabs button[aria-selected=true]{color:var(--tx);border-bottom-color:var(--tc)}
+.titool{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 14px;border-radius:14px;background:var(--cd);border:1px solid var(--bd)}
+.tigrp{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.tilab{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mu)}
+.tiseg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid var(--bd)}
+.tiseg button{height:28px;padding:0 11px;border-radius:7px;border:0;background:none;color:#cfc8d6;font-weight:600;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.tiseg button:hover{background:rgba(255,255,255,.05)}
+.tiseg button[aria-pressed=true]{background:rgba(var(--pk-rgb),.2);color:#fff;box-shadow:inset 0 0 0 1px rgba(var(--pk-rgb),.45)}
+.tisel2{height:34px!important;width:auto!important;max-width:160px;padding:0 10px}
+.tidate{height:34px!important;width:148px!important;padding:0 8px}
+.ticount{margin-left:auto;font-size:12.5px;color:var(--mu)}
+.tipage .cd{border-radius:16px;padding:16px 18px}
+.tipage .oph{font-family:var(--hf)}
+.tipage .stat{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.05);border-radius:12px}
+.tipage .tiles{gap:8px}
+.tipage .tigrid,.tipage .tigrid3{margin:0}
+.tiload{font-size:12.5px;color:var(--mu)}
+.tibans{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:8px}
+.tibans .tiban,.tibans .tiban:last-child{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--bd)}
+.timapg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:10px}
+.timap{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--bd)}
+.timaph{display:flex;align-items:center;gap:10px}
+.timaph .ph{width:56px;height:40px;border-radius:8px;object-fit:cover;flex:none}
+.timaph>div{display:flex;flex-direction:column;flex:1;min-width:0}
+.timaph>div .mu{font-size:12px}
+.timapp{font-family:var(--hf);font-size:24px;font-weight:700}
+.timaps{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
+.timaps>span:nth-child(even){text-align:right}
+.tiplg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:8px;align-content:start}
+.tipc{--pc:var(--pk);display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--bd);border-top:3px solid var(--pc)}
+.tipch{display:flex;align-items:center;gap:8px}
+.tipch b{flex:1;min-width:0;overflow-wrap:anywhere}
+.tipch .tinum{background:var(--pc)}
+.tipch .mu{font-size:12px}
+.tipm{display:flex;flex-direction:column;gap:3px}
+.tipm b{font-size:14px}
+.tipm .mu,.tipm2 .mu{font-size:12px}
+.tipm2{font-size:12.5px}
+.tiwh h3{font-family:var(--hf)}
 .mkfs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
 .mkf{border:1px solid var(--bd);border-radius:14px;overflow:hidden;background:var(--cd)}
 .mkfe{display:flex;justify-content:space-between;align-items:baseline;padding:10px 14px 4px}
@@ -681,7 +736,7 @@ function loginV(){return `<div class="login"><img src="logo.png" alt="Liv Analyt
  <button class="go" style="height:48px">${mode==='in'?'Sign in':'Create account'}</button>
  <button type="button" class="no" style="border:0" data-a="mode">${mode==='in'?'Invited? Create your account':'I already have an account'}</button></form>
  <p class="mu">Access is by invitation. Ask your team owner to add you.</p></div>`}
-const HUBS=[['Scouting',['coach','assistant_coach','analyst'],'<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>',[['Scouting','tracked opponents by region and league','sct'],['Match Library','all teams, every game','slm'],['Round Library','all teams, every round','slr'],['Vetoes','bans and picks per team','slv'],['Team Intel','who plays where, who dies first, opening kills, bans, map pool','tintel'],['Export to Sheets','pick league and teams, then export','sx']]],
+const HUBS=[['Scouting',['coach','assistant_coach','analyst'],'<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>',[['Scouting','tracked opponents by region and league','sct'],['Match Library','all teams, every game','slm'],['Round Library','all teams, every round','slr'],['Vetoes','bans and picks per team','slv'],['Export to Sheets','pick league and teams, then export','sx']]],
 ['Coach Deck',['coach','assistant_coach'],'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',[['Overview','everything for coaches','cover'],['Scrims','results, bans, notes per player','scrims'],['Schedule','scrims, gamedays, off days','schedule'],['Strats','open slides in the site','strats'],['Player Hub','stats, journals, off days for every player','phub'],['Drone Prep','where their drones sit after prep, per map','dprep'],['Team Intel','who plays where, who dies first, opening kills, bans, map pool','tintel'],['Anti-Strat','their strats per site, with VODs, bans and the map','sprep'],['Game Deck','your team’s games, search and open any series','gdeck'],['Events','create events and pick their teams, or use a Liquipedia link','aevents'],['Team Settings','name, region, league, color, logo','tset']]],
 ['Analyst Deck',['analyst','coach','assistant_coach'],'<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6"/>',[['Overview','analyst summary','aover'],['Scrims','results, bans, notes per player','scrims'],['Schedule','scrims, gamedays, off days','schedule'],['Strats','open slides in the site','strats'],['Stats','your team and opponents','astats'],['Team Intel','who plays where, who dies first, opening kills, bans, map pool','tintel'],['Import','replays and scrims','aimport'],['Parse','drop in .rec replay files','aparse'],['Events','events to filter Scouting by, with or without Liquipedia','aevents']]],
 ['Captain Deck',['captain'],'<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>',[['Overview','your week at a glance','pover'],['Player Hub','stats, goals and off days for every player','phub'],['Scrims','results, bans, notes per player','scrims'],['Schedule','scrims, gamedays, off days','schedule'],['Strats','open slides in the site','strats'],['Team Overview','team summary, read only','aover'],['Team Stats','team stats and your own stats','astats'],['Journal','your goals with deadlines','pjournal'],['Anti-Strat','their strats per site, with VODs, bans and the map','sprep'],['Drone Prep','where their drones sit after prep, per map','dprep'],['Team Intel','who plays where, who dies first, opening kills, bans, map pool','tintel']]],
@@ -3288,7 +3343,7 @@ const tiMed=l=>{if(!l.length)return null;const s=[...l].sort((a,b)=>a-b),m=s.len
 const tiCol=(p,n,min=5)=>n<min||p==null?'var(--mu)':p>=60?'#4ade80':p<=40?'#ff6b6b':'var(--tx)';
 const tiWr=(w,min=5)=>w.n?`<b style="color:${tiCol(w.p,w.n,min)}">${w.p}%</b> <span class="mu">${w.w}-${w.l}</span>`:'<span class="mu">—</span>';
 // player names: ours by the roster (and its aliases), theirs without the team tag after the dot
-function tiNm(){const t=prepTeam();if(t?.id==='__us'&&prep.ros){const c=rosCanonOf(prep.ros);return n=>n?plBare(c(n)):''}return n=>n?plBare(n):''}
+function tiNm(){const t=prepTeam();if(t?.id==='__us'){if(!prep.ros){const f=n=>n?plBare(n):'';f.ok=()=>false;return f}const c=rosCanonOf(prep.ros),act=new Set(prep.ros.filter(rosActive).map(r=>plBare(r.name))),f=n=>n?plBare(c(n)):'';f.ok=n=>!!n&&(!act.size||act.has(n));return f}const f=n=>n?plBare(n):'';f.ok=n=>!!n;return f}
 // the player numbers of a round, for this team only (same side as the team that round)
 function tiPl(x){const P=prep.tiPs?.[prep.team];const l=P?.m.get(norm(x.r.match_id)+'|'+x.r.round_number)||[];const s=l.filter(r=>r.side===x.side);if(s.length)return s;const k=scKeys(prepTeam());return l.filter(r=>k.has(norm(r.team_name)))}
 // who got the round's first kill: k = this team did; who = their player involved; at = round clock then; oe = seconds into the round
@@ -3309,7 +3364,7 @@ async function tiEnsure(){
 }
 // positions from the 2D replays, about one point a second per player of this team, kept while the page is open
 async function tiPosLoad(rows){
- const p=prep,c=p.tiPos||(p.tiPos=new Map()),todo=rows.filter(x=>prepMatch(x)?.replay_match_id&&!c.has(x.r.id)).slice(0,80);
+ const p=prep,c=tiPosOf(),todo=rows.filter(x=>prepMatch(x)?.replay_match_id&&!c.has(x.r.id)).slice(0,80);
  if(!todo.length||p.tiPosBusy)return;const busy={done:0,n:todo.length};p.tiPosBusy=busy;render();
  if(!p.bp)await prepBpLoad();
  let i=0;const one=async()=>{while(i<todo.length&&prep===p){const x=todo[i++],m=prepMatch(x);let out=null;
@@ -3325,30 +3380,38 @@ function tiTeamsV(){
  return `<div class="ast" style="margin-bottom:14px"><button class="asti" data-a="titeam" data-id="__us">${tile(cur,44)}<span style="min-width:0"><b>${esc(cur.name)}</b><small>Our team · ${plural(n,'game')}</small></span></button></div><h2 class="oph" style="margin:4px 0 10px">Teams we scout</h2>`+asTeamsV().replaceAll('data-a="asteam"','data-a="titeam"');
 }
 // ---- the page
+// a row of options that look like one control (map, side, view…)
+const tiSeg=(k,lab,opts,cur)=>`<div class="tigrp"><span class="tilab">${lab}</span><div class="tiseg" role="group" aria-label="${lab}">${opts.map(([v,l])=>`<button data-a="tiset" data-k="${k}" data-v="${esc(v)}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div></div>`;
+// positions read from the 2D replays stay while the site is open, for every team, so switching pages does not read them again
+const TI_POS=new Map();
+const tiPosOf=()=>{const k=prep.tid+'|'+prep.team;return TI_POS.get(k)||TI_POS.set(k,new Map()).get(k)};
 function tiV(head){
  const crumb=tiCrumb(),t=prepTeam();
  if(!t)return head+crumb+tiTeamsV();
  tiEnsure();const s=tiS();
  const every=prepRounds(true),rows=prepRounds();
- const tabs=`<div class="row wrap" style="gap:6px;margin-bottom:12px" role="tablist" aria-label="Team Intel">${TI_TABS.map(([k,l])=>`<button class="ch" role="tab" data-a="titab" data-k="${k}" aria-selected="${s.tab===k}" aria-pressed="${s.tab===k}">${l}</button>`).join('')}</div>`;
- const top=`<section class="cd tihd">${tile(t,48)}<div style="min-width:0;flex:1"><h2 style="font-size:22px;font-weight:700;overflow-wrap:anywhere">${esc(t.name)}</h2><p class="mu" style="font-size:12.5px">${plural(new Set(rows.map(x=>x.r.match_id)).size,'game')} · ${plural(rows.length,'round')}${t.id==='__us'?' · our team':''}</p></div></section>`;
- if(!every.length&&s.tab!=='bans'&&s.tab!=='pool')return head+crumb+top+tabs+none2(`No rounds for ${esc(t.name)} yet. Rounds come from imported replays and the Round Library.`);
- const range=drBar(rows.length,every.length,{r:prep.dr,a:'prepdr',word:'round',p:'tidr'});
+ const w=tiW(rows),wa=tiW(rows.filter(x=>x.side==='attack')),wd=tiW(rows.filter(x=>x.side==='defense')),games=new Set(rows.map(x=>x.r.match_id)).size;
+ const kpi=(l,v)=>`<div class="tihk"><span>${l}</span><b style="color:${tiCol(v.p,v.n)}">${v.p==null?'—':v.p+'%'}</b><small>${v.n?v.w+'-'+v.l:'no rounds'}</small></div>`;
+ const hero=`<section class="tihero" style="--tc:${esc(t.color||'var(--pk)')}"><div class="tihtop">${tile(t,56)}<div class="tihn"><p class="tihl">${t.id==='__us'?'Our team':'Scouted team'}</p><h2>${esc(t.name)}</h2><p class="mu">${plural(games,'game')} · ${plural(rows.length,'round')}</p></div>${rows.length?`<div class="tihks">${kpi('Rounds won',w)}${kpi('Attack',wa)}${kpi('Defense',wd)}</div>`:''}</div><nav class="titabs" role="tablist" aria-label="Team Intel">${TI_TABS.map(([k,l])=>`<button role="tab" data-a="titab" data-k="${k}" aria-selected="${s.tab===k}">${l}</button>`).join('')}</nav></section>`;
+ const wrap=b=>head+crumb+`<div class="tipage">${hero}${b}</div>`;
+ if(!every.length&&s.tab!=='bans'&&s.tab!=='pool')return wrap(none2(`No rounds for ${esc(t.name)} yet. Rounds come from imported replays and the Round Library.`));
+ const r=prep.dr||{},pick=!r.from&&!r.to?'':(DR_PRE.find(p=>p[0]&&!r.to&&r.from===dayShift(today(),-p[0]))||[null])[0];
+ const dr=`<div class="tigrp"><span class="tilab">When</span><select id="ti_dr" class="fi tisel2" data-c="tidr" aria-label="Date range">${DR_PRE.map(p=>`<option value="${p[0]}"${pick===p[0]?' selected':''}>${p[1]}</option>`).join('')}${pick===null?'<option value="x" selected>Custom dates</option>':''}</select><input id="tidrf" type="date" class="fi tidate" data-c="prepdr" data-k="from" value="${esc(r.from||'')}" aria-label="From"><span class="mu" style="font-size:12.5px">to</span><input id="tidrt" type="date" class="fi tidate" data-c="prepdr" data-k="to" value="${esc(r.to||'')}" aria-label="To"></div>`;
+ const tool=(...parts)=>`<section class="titool">${dr}${parts.join('')}<span class="ticount">${rows.length===every.length?'All '+plural(every.length,'round'):rows.length+' of '+plural(every.length,'round')}</span></section>`;
  const maps=[...new Set(rows.map(x=>x.map))].filter(Boolean).sort();if(s.map&&!maps.includes(s.map)&&s.tab!=='bans')s.map='';
- const chip=(k,v,l,cur)=>`<button class="ch" style="height:30px" data-a="tiset" data-k="${k}" data-v="${esc(v)}" aria-pressed="${cur===v}">${l}</button>`;
- const mapBar=(all=true)=>`<div class="row wrap" style="gap:6px" role="group" aria-label="Map">${all?chip('map','','All maps',s.map):''}${maps.map(m=>chip('map',m,esc(m),s.map)).join('')}</div>`;
- const sideBar=(all=true)=>`<div class="row wrap" style="gap:6px" role="group" aria-label="Side">${all?chip('side','','Both sides',s.side):''}${chip('side','attack','Attack',s.side)}${chip('side','defense','Defense',s.side)}</div>`;
- const P=prep.tiPs?.[t.id],psNote=P?.busy?'<p class="mu" style="font-size:12.5px">Loading player numbers…</p>':P?.err?`<p class="mu" style="font-size:12.5px">Player numbers could not be loaded: ${esc(P.err)}</p>`:'';
+ const mapSeg=()=>tiSeg('map','Map',[['','All'],...maps.map(m=>[m,esc(dkMapName(m))])],s.map);
+ const sideSeg=()=>tiSeg('side','Side',[['','Both'],['attack','Attack'],['defense','Defense']],s.side);
+ const P=prep.tiPs?.[t.id],psNote=P?.busy?'<p class="tiload">Loading player numbers…</p>':P?.err?`<p class="mu" style="font-size:12.5px">Player numbers could not be loaded: ${esc(P.err)}</p>`:'';
  const nm=tiNm(),sel=rows.filter(x=>(!s.map||x.map===s.map)&&(!s.side||x.side===s.side));
  let body='';
- if(s.tab==='over')body=`<div class="tifl">${mapBar()}</div>${psNote}`+tiOver(rows.filter(x=>!s.map||x.map===s.map),nm);
- else if(s.tab==='targets')body=`<div class="tifl">${mapBar()}${sideBar()}</div>${psNote}`+tiTargets(sel,nm);
- else if(s.tab==='open')body=`<div class="tifl">${mapBar()}${sideBar()}</div>${psNote}`+tiOpenV(sel,nm);
- else if(s.tab==='where'){if(!s.wmap||!maps.includes(s.wmap))s.wmap=s.map||maps[0]||'';if(!s.wside)s.wside='defense';body=`<div class="tifl"><div class="row wrap" style="gap:6px" role="group" aria-label="Map">${maps.map(m=>chip('wmap',m,esc(m),s.wmap)).join('')}</div><div class="row wrap" style="gap:6px" role="group" aria-label="Side">${chip('wside','attack','Attack',s.wside)}${chip('wside','defense','Defense',s.wside)}</div></div>`+tiWhere(rows.filter(x=>x.map===s.wmap&&x.side===s.wside),nm)}
- else if(s.tab==='bans')body=tiBans(t);
- else if(s.tab==='pool')body=tiPool(t,rows);
- else if(s.tab==='find')body=tiFind(rows,nm,maps);
- return head+crumb+top+tabs+range+body;
+ if(s.tab==='over')body=tool(mapSeg())+psNote+tiOver(rows.filter(x=>!s.map||x.map===s.map),nm);
+ else if(s.tab==='targets')body=tool(mapSeg(),sideSeg())+psNote+tiTargets(sel,nm);
+ else if(s.tab==='open')body=tool(mapSeg(),sideSeg())+psNote+tiOpenV(sel,nm);
+ else if(s.tab==='where'){if(!s.wmap||!maps.includes(s.wmap))s.wmap=s.map||maps[0]||'';if(!s.wside)s.wside='defense';body=tool(tiSeg('wmap','Map',maps.map(m=>[m,esc(dkMapName(m))]),s.wmap),tiSeg('wside','Side',[['attack','Attack'],['defense','Defense']],s.wside))+tiWhere(rows.filter(x=>x.map===s.wmap&&x.side===s.wside),nm)}
+ else if(s.tab==='bans')body=tiBans(t,tool);
+ else if(s.tab==='pool')body=tool()+tiPool(t,rows);
+ else if(s.tab==='find')body=tool()+tiFind(rows,nm,maps);
+ return wrap(body);
 }
 // ---- Overview: attack and defense side by side, sites best first, players
 function tiOver(rows,nm){
@@ -3359,7 +3422,7 @@ function tiOver(rows,nm){
   return `<section class="cd tiside"><div class="row" style="gap:10px;align-items:baseline;flex-wrap:wrap"><span class="tisd ${sd}">${sd==='attack'?'Attack':'Defense'}</span><b style="font-size:26px;color:${tiCol(w.p,w.n)}">${w.p==null?'—':w.p+'%'}</b><span class="mu">${w.w}-${w.l} over ${plural(w.n,'round')}</span></div>
   <div class="tiles">${st(R?(K/R).toFixed(2):'—','Kills a round')}${st(op.length?ok.length+'/'+op.length:'—','Opening kills'+(op.length?' · '+tiPc(ok.length,op.length)+'%':''))}${st(wk.n?wk.p+'%':'—','Won after opening kill',tiCol(wk.p,wk.n))}${st(wd.n?wd.p+'%':'—','Won after opening death',tiCol(wd.p,wd.n))}${st(tk!=null?rpFmt(tk):'—','First kill · them')}${st(tf!=null?rpFmt(tf):'—','First kill · opponent')}</div>
   ${tiSites(l)}</section>`};
- const pl=new Map();rows.forEach(x=>{const o=tiOpen(x,nm);tiPl(x).forEach(r=>{const n=nm(r.player_username),e=pl.get(n)||pl.set(n,{n,r:0,k:0,d:0,ok:0,od:0}).get(n);e.r++;e.k+=r.kills||0;e.d+=r.deaths>0?1:0;if(o&&o.who===n){o.k?e.ok++:e.od++}})});
+ const pl=new Map();rows.forEach(x=>{const o=tiOpen(x,nm);tiPl(x).forEach(r=>{const n=nm(r.player_username);if(!nm.ok(n))return;const e=pl.get(n)||pl.set(n,{n,r:0,k:0,d:0,ok:0,od:0}).get(n);e.r++;e.k+=r.kills||0;e.d+=r.deaths>0?1:0;if(o&&o.who===n){o.k?e.ok++:e.od++}})});
  const L=[...pl.values()].sort((a,b)=>b.r-a.r);
  const tb=L.length?`<section class="cd" style="gap:8px"><h3 class="oph">Players</h3>${scTbl(['Player','Rounds','K/D','Kills','Deaths','Opening kills','Opening deaths','Survived'],L.map(e=>[`<b>${esc(e.n)}</b>`,e.r,e.d?(e.k/e.d).toFixed(2):e.k.toFixed(2),e.k,e.d,e.ok,e.od,tiPc(e.r-e.d,e.r)+'%']),[1,2,3,4,5,6,7])}</section>`:'';
  return `<div class="tigrid">${side('attack')}${side('defense')}</div>`+tb;
@@ -3374,8 +3437,8 @@ function tiSites(l){
 function tiTargets(rows,nm){
  const op=rows.map(x=>({x,o:tiOpen(x,nm)})).filter(e=>e.o),w=tiW(rows),wk=tiW(op.filter(e=>e.o.k).map(e=>e.x)),wd=tiW(op.filter(e=>!e.o.k).map(e=>e.x));
  const pl=new Map(),get=n=>pl.get(n)||pl.set(n,{n,r:0,d:0,df:[],fk:[],dt:[]}).get(n);
- rows.forEach(x=>tiPl(x).forEach(r=>{const e=get(nm(r.player_username));e.r++;if(r.deaths>0)e.d++}));
- op.forEach(({x,o})=>{if(!o.who)return;const e=get(o.who);(o.k?e.fk:e.df).push(x);if(!o.k&&o.oe!=null)e.dt.push(o.oe)});
+ rows.forEach(x=>tiPl(x).forEach(r=>{const n=nm(r.player_username);if(!nm.ok(n))return;const e=get(n);e.r++;if(r.deaths>0)e.d++}));
+ op.forEach(({x,o})=>{if(!o.who||!nm.ok(o.who))return;const e=get(o.who);(o.k?e.fk:e.df).push(x);if(!o.k&&o.oe!=null)e.dt.push(o.oe)});
  const L=[...pl.values()].filter(e=>e.r||e.df.length||e.fk.length).sort((a,b)=>b.df.length-a.df.length||b.r-a.r);
  const chip=(v,l,c)=>`<div class="tichip"><b style="color:${c||'var(--tx)'}">${v}</b><span>${l}</span></div>`;
  const head=`<div class="row wrap" style="gap:10px">${chip(w.n?w.p+'%':'—',`rounds won ${w.w}/${w.n}`,tiCol(w.p,w.n))}${chip(wk.n?wk.p+'%':'—',`won when they get the opening kill ${wk.w}/${wk.n}`,tiCol(wk.p,wk.n))}${chip(wd.n?wd.p+'%':'—',`won when they lose a player first ${wd.w}/${wd.n}`,tiCol(wd.p,wd.n))}</div>`;
@@ -3389,20 +3452,20 @@ function tiTargets(rows,nm){
 // where they die first, on the floor plans (needs a map and the 2D replays)
 function tiDeathMap(rows,nm){
  const s=tiS();if(!s.map)return '<p class="mu" style="font-size:12.5px;margin-top:10px">Pick a map to see where they die first on the floor plans.</p>';
- const withRp=rows.filter(x=>prepMatch(x)?.replay_match_id),c=prep.tiPos||new Map(),got=withRp.filter(x=>c.has(x.r.id)),miss=withRp.length-got.length,b=prep.tiPosBusy;
- const btn=miss&&!b?`<button class="no" style="height:32px" data-a="tipos" data-k="t">Read ${plural(Math.min(80,miss),'round')} from the 2D replays</button>`:b?`<span class="mu">Reading replays… ${b.done}/${b.n}</span>`:'';
- const pts=[];got.forEach(x=>{const P=c.get(x.r.id),o=tiOpen(x,nm);if(!P||!o||o.k)return;const pl=P.pl.find(q=>nm(q.n)===o.who)||P.pl.filter(q=>q.die).sort((a,b)=>a.die[3]-b.die[3])[0];if(pl?.die)pl&&pts.push({x:pl.die[0],y:pl.die[1],z:pl.die[2],who:nm(pl.n)})});
+ const withRp=rows.filter(x=>prepMatch(x)?.replay_match_id),c=tiPosOf(),got=withRp.filter(x=>c.has(x.r.id)),miss=withRp.length-got.length,b=prep.tiPosBusy;
+ if(miss&&!b)setTimeout(()=>{if(view==='prep'&&prep?.kind==='intel')tiPosLoad(withRp)},0);const btn=b?`<span class="tiload">Placing them on the map… ${b.done}/${b.n}</span>`:'';
+ const pts=[];got.forEach(x=>{const P=c.get(x.r.id),o=tiOpen(x,nm);if(!P||!o||o.k)return;const pl=P.pl.find(q=>nm(q.n)===o.who)||P.pl.filter(q=>q.die).sort((a,b)=>a.die[3]-b.die[3])[0];if(pl?.die&&nm.ok(nm(pl.n)))pts.push({x:pl.die[0],y:pl.die[1],z:pl.die[2],who:nm(pl.n)})});
  const names=[...new Set(pts.map(q=>q.who))],col=n=>TI_PCOL[names.indexOf(n)%TI_PCOL.length];
  const ms=rpMapSetup({map:s.map,tracks:[]});prep.tiImg={};let pics='';
  if(ms.cal&&pts.length){pics=`<div class="tifloors">${ms.floors.map((F,i)=>{const on=pts.filter(q=>tiFloorI(ms,q.z)===i);if(!on.length)return '';const k='d'+i;prep.tiImg[k]={ms,fi:i,dots:on.map(q=>({x:q.x,y:q.y,c:col(q.who)}))};return `<figure class="dpfig"><canvas class="dpimg" data-tiimg="${k}" role="img" aria-label="Where they died first, ${esc(F.name||'')}"></canvas><figcaption class="mu">${esc(F.name||'')} · ${plural(on.length,'opening death')}</figcaption></figure>`}).join('')}</div><div class="row wrap" style="gap:10px">${names.map(n=>`<span class="tileg"><i style="background:${col(n)}"></i>${esc(n)} ${pts.filter(q=>q.who===n).length}</span>`).join('')}</div>`}
  else if(pts.length)pics='<p class="mu" style="font-size:12.5px">This map is not lined up with its floor plans yet (Admin, Replay maps).</p>';
- return `<section class="cd" style="gap:10px;margin-top:12px"><div class="row wrap" style="justify-content:space-between;gap:10px;align-items:center"><h3 class="oph">Where they die first · ${esc(s.map)}</h3>${btn}</div>${!withRp.length?'<p class="mu" style="font-size:12.5px">No rounds here have a 2D replay.</p>':!got.length?'<p class="mu" style="font-size:12.5px">Read the replays to place each opening death on the map.</p>':''}${pics}</section>`;
+ return `<section class="cd" style="gap:10px;margin-top:12px"><div class="row wrap" style="justify-content:space-between;gap:10px;align-items:center"><h3 class="oph">Where they die first · ${esc(s.map)}</h3>${btn}</div>${!withRp.length?'<p class="mu" style="font-size:12.5px">No rounds here have a 2D replay.</p>':''}${pics}</section>`;
 }
 // ---- Opening kills: does it decide the round, who gets it, when and with what, and by site
 function tiOpenV(rows,nm){
  const op=rows.map(x=>({x,o:tiOpen(x,nm)})).filter(e=>e.o),ok=op.filter(e=>e.o.k),od=op.filter(e=>!e.o.k),wk=tiW(ok.map(e=>e.x)),wd=tiW(od.map(e=>e.x));
  if(!op.length)return none2('No opening kills known for these rounds yet. They come from replays (and from the player numbers).');
- const who=topCount(ok.map(e=>e.o.who).filter(Boolean)),mx=Math.max(1,...who.map(e=>e.n));
+ const who=topCount(ok.map(e=>e.o.who).filter(n=>nm.ok(n))),mx=Math.max(1,...who.map(e=>e.n));
  const at=ok.map(e=>e.o.at).filter(v=>v!=null),med=tiMed(at),sp=ok.filter(e=>e.o.oe!=null),fast=sp.filter(e=>e.o.oe<=30).length,slow=sp.filter(e=>e.o.at!=null&&e.o.at<90).length,mid=sp.length-fast-slow;
  const ops=topCount(ok.map(e=>e.o.op).filter(Boolean));
  const a=`<div class="cd tiok"><h3 class="oph">Does the opening kill decide it?</h3><div class="row wrap" style="gap:18px;align-items:flex-end"><div><b style="font-size:40px;color:${tiCol(wk.p,wk.n)}">${wk.n?wk.p+'%':'—'}</b><p style="font-weight:600">They get it</p><p class="mu" style="font-size:12.5px">won ${wk.w} of ${wk.n} rounds</p></div><div><b style="font-size:40px;color:${tiCol(wd.p,wd.n)}">${wd.n?wd.p+'%':'—'}</b><p style="font-weight:600">Opponent gets it</p><p class="mu" style="font-size:12.5px">they won ${wd.w} of ${wd.n}</p></div></div><div class="tisplit"><i style="flex:${ok.length||0.0001}">${ok.length?'Them '+ok.length:''}</i><i style="flex:${od.length||0.0001}" class="o">${od.length?'Opp '+od.length:''}</i></div><p class="mu" style="font-size:12.5px">Who got the first kill of the round, ${plural(op.length,'round')}.</p></div>`;
@@ -3419,11 +3482,11 @@ function tiGames(t,useMap=true){
  return prep.m.filter(m=>(k.has(norm(m.team))||k.has(norm(m.opponent)))&&(!from||(m.match_date||'')>=from)&&(!to||(m.match_date||'')<=to)).map(m=>{const mine=k.has(norm(m.team)),r=normRes(m.result),res=mine?r:r==='W'?'L':r==='L'?'W':r;
   return{m,map:mapCanon(m.map),date:m.match_date||'',foe:mine?m.opponent:m.team,res:res==='W'||res==='L'?res:'',score:m.round_score||'',vod:m.vod_link||'',their:[...new Set((mine?[m.our_atk_ban,m.our_def_ban]:[m.opp_atk_ban,m.opp_def_ban]).flatMap(opNames).map(opCanon))],opp:[...new Set((mine?[m.opp_atk_ban,m.opp_def_ban]:[m.our_atk_ban,m.our_def_ban]).flatMap(opNames).map(opCanon))]}}).filter(g=>!useMap||!s.map||g.map===s.map).sort((a,b)=>b.date.localeCompare(a.date));
 }
-function tiBans(t){
+function tiBans(t,tool){
  const s=tiS(),G=tiGames(t);
  const all=prep.m.filter(m=>{const k=scKeys(t);return k.has(norm(m.team))||k.has(norm(m.opponent))}).map(m=>mapCanon(m.map)),mp=[...new Set(all)].sort();
  const chip=(k,v,l)=>`<button class="ch" style="height:30px" data-a="tiset" data-k="${k}" data-v="${esc(v)}" aria-pressed="${s[k]===v}">${l}</button>`;
- const bar=`<div class="tifl"><div class="row wrap" style="gap:6px">${chip('map','','All maps')}${mp.map(m=>chip('map',m,esc(m))).join('')}</div><div class="row wrap" style="gap:6px">${chip('bv','op','By operator')}${chip('bv','map','By map')}${chip('bv','combo','Ban sets')}${chip('bv','games','Every game')}</div>${s.bv!=='games'?`<div class="row wrap" style="gap:6px">${chip('bw','them',esc(t.short_name||t.name)+' bans')}${chip('bw','opp','Banned against them')}</div>`:''}</div>`;
+ const bar=tool(tiSeg('map','Map',[['','All'],...mp.map(m=>[m,esc(dkMapName(m))])],s.map||''),tiSeg('bv','View',[['op','By operator'],['map','By map'],['combo','Ban sets'],['games','Every game']],s.bv),s.bv!=='games'?tiSeg('bw','Bans',[['them','By '+esc(t.short_name||t.name)],['opp','Against them']],s.bw):'');
  const withB=G.filter(g=>g.their.length||g.opp.length);
  if(!withB.length)return bar+none2('No bans saved for these games yet. Bans come from imports and Liquipedia.');
  const pick=g=>s.bw==='opp'?g.opp:g.their,gw=l=>{const w=l.filter(g=>g.res==='W').length,n=l.filter(g=>g.res).length;return{w,l:n-w,n,p:n?Math.round(w/n*100):null}};
@@ -3431,8 +3494,8 @@ function tiBans(t){
  const opRow=e=>`<div class="tiban">${opIcon(e.o)}<div style="min-width:0"><div class="row" style="justify-content:space-between;gap:8px"><b>${esc(e.o)}</b><span class="mu" style="font-size:12.5px">${plural(e.gl.length,'game')} · ${e.w.w}W/${e.w.l}L <b style="color:${tiCol(e.w.p,e.w.n,3)}">${e.w.p==null?'—':e.w.p+'%'}</b></span></div><span class="tibt"><i style="width:${e.w.p||0}%;background:${tiCol(e.w.p,e.w.n,3)}"></i></span></div></div>`;
  const say=s.bw==='opp'?'Win rate: theirs in the games where the opponent banned this.':'Win rate: theirs in the games where they banned this.';
  let out='';
- if(s.bv==='op')out=`<section class="cd" style="gap:8px"><p class="mu" style="font-size:12.5px">${say} ${plural(withB.length,'game')}.</p>${rowsOf(withB).map(opRow).join('')}</section>`;
- else if(s.bv==='map'){const by=new Map();withB.forEach(g=>(by.get(g.map)||by.set(g.map,[]).get(g.map)).push(g));out=[...by].sort((a,b)=>b[1].length-a[1].length).map(([m,l])=>{const w=gw(l);return `<details class="cd rdfd" open><summary><span class="row" style="gap:10px;flex:1;justify-content:space-between"><b>${esc(m)}</b><span class="mu">${plural(l.length,'game')} · ${w.w}W/${w.l}L</span></span><span class="rdfc" aria-hidden="true"></span></summary><div class="rdfb">${rowsOf(l).map(opRow).join('')}</div></details>`}).join('')}
+ if(s.bv==='op')out=`<section class="cd" style="gap:8px"><p class="mu" style="font-size:12.5px">${say} ${plural(withB.length,'game')}.</p><div class="tibans">${rowsOf(withB).map(opRow).join('')}</div></section>`;
+ else if(s.bv==='map'){const by=new Map();withB.forEach(g=>(by.get(g.map)||by.set(g.map,[]).get(g.map)).push(g));out=[...by].sort((a,b)=>b[1].length-a[1].length).map(([m,l])=>{const w=gw(l);return `<details class="cd rdfd" open><summary><span class="row" style="gap:10px;flex:1;justify-content:space-between"><b>${esc(m)}</b><span class="mu">${plural(l.length,'game')} · ${w.w}W/${w.l}L</span></span><span class="rdfc" aria-hidden="true"></span></summary><div class="rdfb tibans">${rowsOf(l).map(opRow).join('')}</div></details>`}).join('')}
  else if(s.bv==='combo'){const by=new Map();withB.forEach(g=>{const l=[...pick(g)].sort();if(!l.length)return;const k=l.join(' + ');(by.get(k)||by.set(k,{l,g:[]}).get(k)).g.push(g)});
   out=`<section class="cd" style="gap:8px"><p class="mu" style="font-size:12.5px">Every set of operators banned together in one game. ${say}</p><div class="ticombos">${[...by.values()].sort((a,b)=>b.g.length-a.g.length).map(e=>{const w=gw(e.g);return `<div class="ticombo"><div class="mkpo">${e.l.map(o=>`<span class="mkpoc">${opIcon(o)}<span>${esc(o)}</span></span>`).join('')}</div><div class="row" style="justify-content:space-between;gap:8px"><span class="mu" style="font-size:12.5px">${plural(e.g.length,'game')} · ${w.w}W/${w.l}L</span><b style="color:${tiCol(w.p,w.n,3)}">${w.p==null?'—':w.p+'%'}</b></div></div>`}).join('')}</div></section>`}
  else out=`<section class="cd" style="gap:8px">${scTbl(['Date','Opponent','Map','Score','Result',esc(t.short_name||t.name)+' bans','Opponent bans','VOD'],withB.map(g=>[g.date?esc(fmtD(g.date)):'—',esc(g.foe||'—'),esc(g.map),esc(g.score||'—'),resTag(g.res),`<span class="mkpo">${g.their.map(o=>`<span class="mkpoc">${opIcon(o)}<span>${esc(o)}</span></span>`).join('')||'—'}</span>`,`<span class="mkpo">${g.opp.map(o=>`<span class="mkpoc">${opIcon(o)}<span>${esc(o)}</span></span>`).join('')||'—'}</span>`,/^https?:\/\//i.test(g.vod)?`<a href="${esc(g.vod)}" target="_blank" rel="noopener">VOD</a>`:'—']))}</section>`;
@@ -3442,7 +3505,7 @@ function tiBans(t){
 function tiPool(t,rows){
  const G=tiGames(t,false);
  const by=new Map();MAP_POOL.forEach(([m])=>by.set(m,{m,g:[],r:[]}));
- G.forEach(g=>{(by.get(g.map)||by.set(g.map,{m:g.map,g:[],r:[]}).get(g.map)).g.push(g)});rows.forEach(x=>{(by.get(x.map)||by.set(x.map,{m:x.map,g:[],r:[]}).get(x.map)).r.push(x)});
+ G.forEach(g=>{(by.get(g.map)||by.set(g.map,{m:g.map,g:[],r:[]}).get(g.map)).g.push(g)});rows.forEach(x=>{const m=mapCanon(x.map);(by.get(m)||by.set(m,{m,g:[],r:[]}).get(m)).r.push(x)});
  const k=scKeys(t),V=(prep.tiV||[]).filter(v=>{const{from,to}=prep.dr||{};return(!from||(v.veto_date||'')>=from)&&(!to||(v.veto_date||'')<=to)}),vb=new Map(),vp=new Map();let vn=0;
  V.forEach(v=>{const a=k.has(norm(v.team)),b=k.has(norm(v.opponent));if(!a&&!b)return;vn++;const q=a?'t1':'t2';[1,2,3,4].forEach(i=>{const m=v[q+'_ban_'+i];if(m)vb.set(mapCanon(m),(vb.get(mapCanon(m))||0)+1)});['_pick','_pick_2'].forEach(x=>{const m=v[q+x];if(m)vp.set(mapCanon(m),(vp.get(mapCanon(m))||0)+1)})});
  const totR=rows.length,allW=tiW(rows),L=[...by.values()].map(e=>{const w=tiW(e.r),gw=tiW(e.g),a=tiW(e.r.filter(x=>x.side==='attack')),d=tiW(e.r.filter(x=>x.side==='defense'));return{...e,w,gw,a,d,share:totR?e.r.length/totR*100:0,b:vb.get(e.m)||0,p:vp.get(e.m)||0}}).filter(e=>e.r.length||e.g.length||MAP_POOL.some(x=>x[0]===e.m));
@@ -3455,7 +3518,9 @@ function tiPool(t,rows){
  const W=560,H=320,mxS=Math.max(25,...L.map(e=>e.share))*1.1,X=v=>50+v/mxS*(W-70),Y=v=>H-36-(v/100)*(H-56);
  const dots=L.filter(e=>e.w.n).map(e=>{const c=e.w.p>=avgW?(e.share>=avgS?'#4ade80':'#60a5fa'):(e.share>=avgS?'#ff6b6b':'#9aa0aa');return `<g><circle cx="${X(e.share)}" cy="${Y(e.w.p)}" r="${5+Math.min(10,e.r.length/12)}" fill="${c}" fill-opacity=".8" stroke="#fff" stroke-opacity=".5"/><text x="${X(e.share)>W-130?X(e.share)-12:X(e.share)+12}" y="${Y(e.w.p)+4}" text-anchor="${X(e.share)>W-130?'end':'start'}" class="tilbl">${esc(dkMapName(e.m))}</text></g>`}).join('');
  const scat=`<div class="cd" style="gap:6px"><h3 class="oph">Played against win rate</h3><p class="mu" style="font-size:12.5px">Share of their rounds on each map against their round win rate there. Dashed lines: their averages (${Math.round(avgS)}% of rounds, ${Math.round(avgW)}% won). Bigger dot = more rounds.</p><svg viewBox="0 0 ${W} ${H}" class="tisvg" role="img" aria-label="Played against win rate">${[0,25,50,75,100].map(v=>`<line x1="50" x2="${W-20}" y1="${Y(v)}" y2="${Y(v)}" class="tigl"/><text x="14" y="${Y(v)+4}" class="tiax">${v}%</text>`).join('')}<line x1="${X(avgS)}" x2="${X(avgS)}" y1="${Y(100)}" y2="${Y(0)}" class="tidash"/><line x1="50" x2="${W-20}" y1="${Y(avgW)}" y2="${Y(avgW)}" class="tidash"/><text x="${W-24}" y="${Y(100)+12}" text-anchor="end" class="tiq">Strong and played often</text><text x="56" y="${Y(100)+12}" class="tiq">Strong but rarely played</text><text x="${W-24}" y="${Y(0)-6}" text-anchor="end" class="tiq">Played often but weak</text><text x="56" y="${Y(0)-6}" class="tiq">Weak and rarely played</text>${dots}<text x="${W/2}" y="${H-6}" text-anchor="middle" class="tiax">Share of their rounds on the map</text></svg></div>`;
- const tb=`<section class="cd" style="gap:8px"><h3 class="oph">Every map</h3>${scTbl(['Map','Games','Maps won','Rounds won','Attack','Defense','Banned','Picked'],L.sort((a,b)=>b.r.length-a.r.length||b.g.length-a.g.length).map(e=>[`<b>${esc(dkMapName(e.m))}</b>`,e.g.length||'—',e.gw.n?tiWr(e.gw,2):'—',e.w.n?tiWr(e.w,10):'—',e.a.n?tiWr(e.a,8):'—',e.d.n?tiWr(e.d,8):'—',vn?e.b+'×':'—',vn?e.p+'×':'—']),[1,2,3,4,5,6,7])}<p class="mu" style="font-size:12px">Banned and picked: in ${plural(vn,'veto')} of theirs in this date range.</p></section>`;
+ const played=L.filter(e=>e.r.length||e.g.length).sort((a,b)=>b.r.length-a.r.length||b.g.length-a.g.length),un=L.filter(e=>!e.r.length&&!e.g.length);
+ const mc=e=>`<div class="timap"><div class="timaph">${mapPhoto(e.m)}<div><b>${esc(dkMapName(e.m))}</b><span class="mu">${plural(e.g.length,'game')}${e.gw.n?' · maps '+e.gw.w+'-'+e.gw.l:''}</span></div><b class="timapp" style="color:${tiCol(e.w.p,e.w.n,10)}">${e.w.p==null?'—':e.w.p+'%'}</b></div><div class="timaps"><span class="mu">Rounds won</span><span>${tiWr(e.w,10)}</span><span class="mu">Attack</span><span>${tiWr(e.a,8)}</span><span class="mu">Defense</span><span>${tiWr(e.d,8)}</span>${vn?`<span class="mu">Veto</span><span class="mu">banned ${e.b}× · picked ${e.p}×</span>`:''}</div></div>`;
+ const tb=`<section class="cd" style="gap:10px"><h3 class="oph">Every map</h3>${played.length?`<div class="timapg">${played.map(mc).join('')}</div>`:'<p class="mu">No games in this date range.</p>'}${un.length?`<p class="mu" style="font-size:12.5px">Not played in this date range: ${un.map(e=>esc(dkMapName(e.m))+(vn&&e.b?' (banned '+e.b+'×)':'')).join(', ')}.</p>`:''}${vn?`<p class="mu" style="font-size:12px">Veto: in ${plural(vn,'veto')} of theirs in this date range.</p>`:''}</section>`;
  return `<div class="tigrid">${scat}${readout}</div>${tb}`;
 }
 // ---- Round finder: filter every round, find the ones where they ran (or did not run) operators, save them as a playlist
@@ -3491,12 +3556,12 @@ async function tiPlDel(id){
 // ---- Who plays where: for each site, each player's main spot (the room they spend the most time in) and second spot
 function tiWhere(rows,nm){
  const s=tiS(),map=s.wmap;if(!map)return none2('Pick a map.');
- const withRp=rows.filter(x=>prepMatch(x)?.replay_match_id),c=prep.tiPos||new Map(),got=withRp.filter(x=>c.get(x.r.id)),miss=withRp.filter(x=>!c.has(x.r.id)).length,b=prep.tiPosBusy;
+ const withRp=rows.filter(x=>prepMatch(x)?.replay_match_id),c=tiPosOf(),got=withRp.filter(x=>c.get(x.r.id)),miss=withRp.filter(x=>!c.has(x.r.id)).length,b=prep.tiPosBusy;
  const sites=prepCount(rows.map(x=>[x.site||'Site not known']));if(s.site&&!sites.some(v=>v.name===s.site))s.site='';
  const chip=(k,v,l,on)=>`<button class="ch" style="height:30px" data-a="tiset" data-k="${k}" data-v="${esc(v)}" aria-pressed="${on}">${l}</button>`;
- const ctl=`<div class="tifl"><div class="row wrap" style="gap:6px">${chip('site','','All sites ('+rows.length+')',!s.site)}${sites.map(v=>chip('site',v.name,esc(v.name)+' ('+v.n+')',s.site===v.name)).join('')}</div><div class="row wrap" style="gap:6px;align-items:center"><span class="mu" style="font-size:12.5px">Time</span>${chip('time','whole','Whole round',s.time==='whole')}${chip('time','prep','Prep',s.time==='prep')}${chip('time','early','First 30 s',s.time==='early')}${chip('time','late','After 30 s',s.time==='late')}<span class="mu" style="font-size:12.5px;margin-left:8px">Moving</span>${[['s','Standing'],['w','Walking'],['r','Running']].map(([k,l])=>`<label class="row" style="gap:5px;align-items:center;font-size:13px"><input id="ti_mv${k}" type="checkbox" data-c="timv" data-k="${k}"${s.mv[k]?' checked':''}> ${l}</label>`).join('')}</div></div>`;
- const btn=miss&&!b?`<button class="go" style="height:34px" data-a="tipos" data-k="w">Read ${plural(Math.min(80,miss),'round')} from the 2D replays</button>`:b?`<span class="mu">Reading replays… ${b.done}/${b.n}</span>`:'';
- const top=`<div class="row wrap" style="justify-content:space-between;gap:10px;align-items:center;margin:4px 0 10px"><p class="mu" style="font-size:12.5px;margin:0;flex:1 1 300px">${withRp.length?`${got.length} of ${withRp.length} rounds with a 2D replay read.`:'No rounds here have a 2D replay.'} Each row is a site. Main spot: the room a player spends the most time in (filled circle on the plan); second spot: the next one (ring with the same number).</p>${btn}</div>`;
+ const ctl=`<section class="titool">${tiSeg('site','Site',[['','All ('+rows.length+')'],...sites.map(v=>[v.name,esc(v.name)+' ('+v.n+')'])],s.site||'')}${tiSeg('time','Time',[['whole','Whole round'],['prep','Prep'],['early','First 30 s'],['late','After 30 s']],s.time)}<div class="tigrp"><span class="tilab">Moving</span>${[['s','Standing'],['w','Walking'],['r','Running']].map(([k,l])=>`<label class="row" style="gap:5px;align-items:center;font-size:13px"><input id="ti_mv${k}" type="checkbox" data-c="timv" data-k="${k}"${s.mv[k]?' checked':''}> ${l}</label>`).join('')}</div></section>`;
+ if(miss&&!b)setTimeout(()=>{if(view==='prep'&&prep?.kind==='intel')tiPosLoad(withRp)},0);const btn=b?`<span class="tiload">Loading positions… ${b.done}/${b.n}</span>`:'';
+ const top=`<div class="row wrap" style="justify-content:space-between;gap:10px;align-items:center;margin:4px 0 10px"><p class="mu" style="font-size:12.5px;margin:0;flex:1 1 300px">${withRp.length?`${plural(got.length,'round')} with a 2D replay.`:'No rounds here have a 2D replay.'} Main spot: where a player spends the most time (filled dot on the plan). Second spot: the next one (ring).</p>${btn}</div>`;
  if(!got.length)return ctl+top;
  const ms=rpMapSetup({map,tracks:[]}),painted=!!siteSet?.replay_maps?.[map]?.rooms?.list?.length,RM=ms.cal&&painted?rpRoomsNow(map):null;
  if(ms.cal)ms.floors.forEach(F=>{if(F.url&&!rpImage(F.url)&&!dpWait.has(F.url)){dpWait.add(F.url);rpcImgReady(F.url).then(()=>{if(view==='prep'&&prep?.kind==='intel')render()})}});
@@ -3509,7 +3574,7 @@ function tiWhere(rows,nm){
  const order=[...bySite].sort((a,b)=>b[1].length-a[1].length);prep.tiImg={};
  const out=order.map(([site,L],si)=>{
   const pl=new Map();
-  L.forEach(x=>{const P=c.get(x.r.id);P.pl.forEach(q=>{const n=nm(q.n),e=pl.get(n)||pl.set(n,{n,rounds:0,ops:new Map(),room:new Map(),fl:new Map()}).get(n);e.rounds++;e.ops.set(q.op,(e.ops.get(q.op)||0)+1);
+  L.forEach(x=>{const P=c.get(x.r.id);P.pl.forEach(q=>{const n=nm(q.n);if(!nm.ok(n))return;const e=pl.get(n)||pl.set(n,{n,rounds:0,ops:new Map(),room:new Map(),fl:new Map()}).get(n);e.rounds++;e.ops.set(q.op,(e.ops.get(q.op)||0)+1);
    const per=new Map();for(let i=0;i<q.pts.length;i++){const a=q.pts[i],nx=q.pts[i+1];if(!okT(a[0],P))continue;const dt=nx?Math.min(2,nx[0]-a[0]):1,sp=nx?Math.hypot(nx[1]-a[1],nx[2]-a[2])/Math.max(.2,nx[0]-a[0]):0;if(!okM(sp))continue;const r=area(a[1],a[2],a[3]),o=per.get(r)||per.set(r,{t:0,x:0,y:0,z:0,k:0}).get(r);o.t+=dt;o.x+=a[1];o.y+=a[2];o.z+=a[3];o.k++}
    let best=null;per.forEach((o,r)=>{const g=e.room.get(r)||e.room.set(r,{t:0,n:0,x:0,y:0,z:0,k:0}).get(r);g.t+=o.t;g.n++;g.x+=o.x;g.y+=o.y;g.z+=o.z;g.k+=o.k;if(!best||o.t>best.t)best={r,t:o.t,z:o.z/o.k}});
    if(best){const f=tiFloorI(ms,best.z);e.fl.set(f,(e.fl.get(f)||0)+1)}})});
@@ -3522,9 +3587,9 @@ function tiWhere(rows,nm){
   const key='w'+si;let pic='';
   if(ms.cal&&ms.floors[fi]?.url){prep.tiImg[key]={ms,fi,dots:P2.flatMap((e,i)=>e.top.slice(0,2).filter(g=>tiFloorI(ms,g.z/g.k)===fi).map((g,j)=>({x:g.x/g.k,y:g.y/g.k,c:TI_PCOL[i%TI_PCOL.length],n:i+1,ring:j>0})))};
    pic=`<figure class="dpfig"><canvas class="dpimg" data-tiimg="${key}" role="img" aria-label="${esc(site)}: main spots"></canvas><figcaption class="mu">${esc(ms.floors[fi].name||'')} · <i class="tidot"></i> main spot · <i class="tidot r"></i> second spot</figcaption></figure>`}
-  const rowP=(e,i)=>{const g=e.top[0],h=e.top[1],avg=g?g.t/g.n:0,o=[...e.ops].sort((a,b)=>b[1]-a[1]).map(([op,n])=>`<span class="tiop">${esc(op)} ${n}</span>`).join(''),f=[...e.fl].sort((a,b)=>b[1]-a[1]).map(([f,n])=>ms.floors.length>1?`<span class="tifc">${esc(ms.floors[f]?.name||'Floor '+(f+1))} ${n}</span>`:'').join('');
-   return `<div class="tipr"><div class="tipn"><span class="tinum" style="background:${TI_PCOL[i%TI_PCOL.length]}">${i+1}</span><b>${esc(e.n)}</b></div><div class="tipo">${o}</div><div class="tips"><div>Main spot: <b>${esc(g?lab(g.r):'—')}</b>${g?` · <b>${Math.round(avg)}s</b> there · in ${g.n}/${e.rounds} rounds`:''}</div><span class="tibt"><i style="width:${g?g.n/e.rounds*100:0}%;background:${TI_PCOL[i%TI_PCOL.length]}"></i></span>${h?`<div class="mu" style="font-size:12px">Second spot: ${esc(lab(h.r))} · ${Math.round(h.t/h.n)}s · in ${h.n}/${e.rounds} rounds</div>`:''}${f?`<div class="row wrap" style="gap:4px;margin-top:2px">${f}</div>`:''}</div></div>`};
-  return `<section class="cd tiwh"><div class="row wrap" style="justify-content:space-between;gap:8px"><h3 style="font-size:16px">${esc(site)} <span class="mu" style="font-weight:500;font-size:13px">${plural(L.length,'round')}</span></h3></div><div class="tiwin${pic?'':' one'}">${pic?`<div>${pic}</div>`:''}<div style="min-width:0">${P2.map(rowP).join('')||'<p class="mu">No positions in this time and movement filter.</p>'}</div></div></section>`}).join('');
+  const rowP=(e,i)=>{const C=TI_PCOL[i%TI_PCOL.length],g=e.top[0],h=e.top[1],avg=g?g.t/g.n:0,o=[...e.ops].sort((a,b)=>b[1]-a[1]).map(([op,n])=>`<span class="tiop">${esc(op)} ${n}</span>`).join(''),f=[...e.fl].sort((a,b)=>b[1]-a[1]).map(([f,n])=>ms.floors.length>1?`<span class="tifc">${esc(ms.floors[f]?.name||'Floor '+(f+1))} ${n}</span>`:'').join('');
+   return `<div class="tipc" style="--pc:${C}"><div class="tipch"><span class="tinum">${i+1}</span><b>${esc(e.n)}</b><span class="mu">${plural(e.rounds,'round')}</span></div><div class="row wrap" style="gap:4px">${o}</div><div class="tipm"><span class="tilab">Main spot</span><b>${esc(g?lab(g.r):'—')}</b>${g?`<span class="mu">${Math.round(avg)}s there · in ${g.n} of ${e.rounds} rounds</span>`:''}<span class="tibt"><i style="width:${g?g.n/e.rounds*100:0}%;background:${C}"></i></span></div>${h?`<div class="tipm2"><span class="tilab">Second</span> ${esc(lab(h.r))} <span class="mu">· ${Math.round(h.t/h.n)}s · ${h.n} of ${e.rounds}</span></div>`:''}${f?`<div class="row wrap" style="gap:4px">${f}</div>`:''}</div>`};
+  return `<section class="cd tiwh"><div class="row wrap" style="justify-content:space-between;gap:8px"><h3 style="font-size:16px">${esc(site)} <span class="mu" style="font-weight:500;font-size:13px">${plural(L.length,'round')}</span></h3></div><div class="tiwin${pic?'':' one'}">${pic?`<div>${pic}</div>`:''}<div class="tiplg">${P2.map(rowP).join('')||'<p class="mu">No positions in this time and movement filter.</p>'}</div></div></section>`}).join('');
  return ctl+top+note+out;
 }
 // the floor pictures of Team Intel, with the dots
@@ -7613,7 +7678,7 @@ const RATE_LABEL=[['win','Win'],['loss','Loss'],['by','Banned by this team'],['a
 // the order maps appear in the sheet, used when two maps tie
 const MAP_ORDER=['Bank','Border','Chalet','Clubhouse','Villa','Fortress','Kafe Dostoyevsky','Lair','Nighthaven Labs'];
 const mapUnk=n=>{const m=/^\s*Unknown \((\d+)\)\s*$/.exec(String(n||''));return m&&MAP_IDS[m[1]]||n};
-const mapCanon=n=>{n=mapUnk(n);let k=norm(n).replace(/ dostoyevsky| labs/g,'').replace(/ /g,'');if(k==='labs')k='nighthaven';const p=MAP_POOL.find(m=>norm(m[0]).replace(/ dostoyevsky| labs/g,'').replace(/ /g,'')===k);return p?p[0]:String(n||'').trim()};
+const mapCanon=n=>{n=mapUnk(n);const kk=v=>{const k=norm(v).replace(/ /g,'');return k==='labs'?'nighthaven':k.replace(/(dostoyevsky|labs)$/,'')},k=kk(n);const p=MAP_POOL.find(m=>kk(m[0])===k);return p?p[0]:String(n||'').trim()};
 const rateCfg=()=>({f:{...RATE_DEF,...(sco.st?.factors||{})},w:sco.st?.map_weights||{}});
 function mapPower(t,rows,vetoes=sco.v){
  const k=scKeys(t),{f,w}=rateCfg(),by=new Map(),get=m=>{const n=mapCanon(m);if(!by.has(n))by.set(n,{name:n,W:0,L:0,D:0,by:0,against:0,picked:0});return by.get(n)};
@@ -9808,7 +9873,8 @@ if(c==='bpname')bpRename(e.target.dataset.id,e.target.value);
 if(c==='rpcofffl'&&adm.rpc)adm.rpc.offFl=e.target.value;
 if(c==='bpoff'){const fs=[...e.target.files];e.target.value='';if(fs.length)bpOffPick(e.target.dataset.map,fs)}
 if(c==='bpofffl'&&adm.bpOff){const it=adm.bpOff.items[+e.target.dataset.i];if(it)it.floor=e.target.value}
-if(c==='prepdr'){const r=prep.dr={...(prep.dr||{}),[e.target.dataset.k]:e.target.value};if(r.from&&r.to&&r.from>r.to)[r.from,r.to]=[r.to,r.from];const id=e.target.id;render();document.getElementById(id)?.focus()}
+if(c==='tidr'){const v=e.target.value;if(v!=='x'){const n=+v;prep.dr=n?{from:dayShift(today(),-n),to:''}:{from:'',to:''};render();document.getElementById('ti_dr')?.focus()}return}
+ if(c==='prepdr'){const r=prep.dr={...(prep.dr||{}),[e.target.dataset.k]:e.target.value};if(r.from&&r.to&&r.from>r.to)[r.from,r.to]=[r.to,r.from];const id=e.target.id;render();document.getElementById(id)?.focus()}
 if(c==='mapimg'){mapImgUp(e.target);return}
 if(c==='sodr'){const r=sco.dr={...(sco.dr||{}),[e.target.dataset.k]:e.target.value};if(r.from&&r.to&&r.from>r.to)[r.from,r.to]=[r.to,r.from];const id=e.target.id;render();document.getElementById(id)?.focus()}
  if(c==='sfo'){const w=$('#sfonw');if(w)w.hidden=e.target.value!=='__new';if(e.target.value==='__new')$('#sfon')?.focus()}
