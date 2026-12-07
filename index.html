@@ -756,12 +756,8 @@ function evenUp(){
   g.style.gridTemplateColumns=g._tpl;g.style.justifyContent='';ch.forEach(c=>c.style.gridColumn='');
   const cs=getComputedStyle(g),gap=parseFloat(cs.columnGap)||0,in0=w-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),max=cs.gridTemplateColumns.split(' ').length;
   const rows=Math.ceil(n/max),per=rows>3?max:Math.ceil(n/rows),last=n-(rows-1)*per,at=(rows-1)*per;
-  // dashboard decks: every box is one column wide in every deck, a short last row sits in the middle
-  if(g.matches('.dgr')){
-   if(max<2||n%max===0)return;
-   const lt=n%max,st=n-lt;g.style.gridTemplateColumns='repeat('+2*max+',minmax(0,1fr))';
-   ch.forEach((c,i)=>{c.style.gridColumn=i===st?(max-lt+1)+' / span 2':'span 2'});return;
-  }
+  // dashboard decks: every box is one column wide in every deck, and a short last row starts on the left
+  if(g.matches('.dgr'))return;
   if(g.matches(EVEN_MID)){
    if(max<2||n%max===0)return;
    const t=Math.floor(((in0-gap*(max-1))/max-gap)/2*100)/100;if(t<=0)return;
