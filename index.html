@@ -3995,8 +3995,37 @@ const RP_V=13,rpPrev=(tid,mid,n,v=RP_V-1)=>`${tid}/${mid}/R${String(n).padStart(
 const rpListed=new Map(),rpListedSet=new Map(),rpMeta=new Map();
 const rpListedNow=(tid,mid)=>rpListedSet.get(tid+'/'+mid)||null;
 async function rpList(tid,mid){const k=tid+'/'+mid;if(rpListed.has(k))return rpListed.get(k);const p=(async()=>{if(rpNoBucket)return null;const l=await sb.storage.from(RP_B).list(k,{limit:1000});if(l.error){if(/bucket/i.test(l.error.message))rpNoBucket=true;rpListed.delete(k);return null}const s=new Set((l.data||[]).map(x=>{if(x.updated_at)rpMeta.set(k+'/'+x.name,x.updated_at);return x.name}));rpListedSet.set(k,s);return s})();rpListed.set(k,p);return p}
-const rpGz=async o=>new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
-const rpUngz=async b=>JSON.parse(await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text());
+// replay files are saved packed: each movement path's points are stored as whole-number steps from the point before,
+// which takes far less room. Unpacking gives back exactly the same numbers; a path that would not come back exactly stays as it was.
+const rpDec=v=>{if(v===null)return 0;if(typeof v!=='number'||!isFinite(v))return -1;const s=String(v);if(/e/i.test(s))return -1;const i=s.indexOf('.');return i<0?0:s.length-i-1};
+function rpPkEnc(P){
+ if(!Array.isArray(P)||!P.length)return null;let C=0;
+ for(const r of P){if(!Array.isArray(r))return null;if(r.length>C)C=r.length}
+ const s=[];for(let c=0;c<C;c++){let d=0;for(const r of P){if(c<r.length){const k=rpDec(r[c]);if(k<0)return null;if(k>d)d=k}}if(d>6)return null;s.push(10**d)}
+ const prev=new Array(C).fill(0),rows=[];
+ for(const r of P)rows.push(r.map((v,c)=>{if(v===null)return 'n';const q=Math.round(v*s[c]);if(!Number.isSafeInteger(q))throw 0;const o=q-prev[c];prev[c]=q;return o}).join(','));
+ return {s,n:P.length,d:rows.join(';')};
+}
+function rpPkDec(k){
+ const prev=new Array(k.s.length).fill(0),rows=k.n?k.d.split(';'):[];
+ return rows.map(r=>r===''?[]:r.split(',').map((x,c)=>{if(x==='n')return null;prev[c]+=+x;return prev[c]/k.s[c]}));
+}
+// the object with "points" swapped for "pk" in the same place, only when it comes back exactly
+function rpPkObj(o){
+ if(!o||typeof o!=='object'||!Array.isArray(o.points))return o;let k=null;
+ try{k=rpPkEnc(o.points);if(k&&JSON.stringify(rpPkDec(k))!==JSON.stringify(o.points))k=null}catch{k=null}
+ if(!k)return o;const out={};for(const key of Object.keys(o))if(key==='points')out.pk=k;else out[key]=o[key];return out;
+}
+function rpUnObj(o){
+ if(!o||typeof o!=='object'||!o.pk||'points' in o)return o;const out={};
+ for(const key of Object.keys(o))if(key==='pk')out.points=rpPkDec(o.pk);else out[key]=o[key];return out;
+}
+const rpPack=R=>{if(!R||typeof R!=='object'||'pk' in R)return R;const out={...R,pk:1};for(const f of ['tracks','drones'])if(Array.isArray(R[f]))out[f]=R[f].map(rpPkObj);return out};
+const rpUnpack=R=>{if(!R||typeof R!=='object'||!R.pk)return R;const out={};for(const key of Object.keys(R))if(key!=='pk')out[key]=(key==='tracks'||key==='drones')&&Array.isArray(R[key])?R[key].map(rpUnObj):R[key];return out};
+const rpGzText=async t=>new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+const rpUngzText=async b=>await new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+const rpGz=async o=>rpGzText(JSON.stringify(rpPack(o)));
+const rpUngz=async b=>rpUnpack(JSON.parse(await rpUngzText(b)));
 let rpNoBucket=false;const rpHave=new Map(),rpQ=[];let rpBusy=0;
 // the round as the viewer needs it, without the scoreboard numbers
 const rpSlim=r=>({v:1,matchId:r.matchId,roundNumber:r.roundNumber,map:r.map,timestamp:r.timestamp||'',site:r.site||'',winningTeam:r.winningTeam??null,winCondition:r.winCondition||'',teams:(r.teams||[]).map(t=>({name:t.name,role:t.role})),players:(r.players||[]).map(p=>({username:p.username,teamIndex:p.teamIndex,operator:p.operator,role:p.role})),kills:(r.kills||[]).map(k=>({killer:k.killer,target:k.target,time:k.timeSeconds,headshot:!!k.headshot})),clock:r.clock||null,tracks:r.tracks||[],drones:r.drones||[],droneEnd:!!r.droneEnd,reinforced:r.reinforced||[],gadgets:r.gadgets||[],breaches:r.breaches||[],utility:r.utility||[],openings:r.openings||[],uses:r.uses||[],objectives:r.objectives||[],loadouts:r.loadouts||[]});
@@ -5759,6 +5788,49 @@ async function stClean(){
  try{for(let i=0;i<s.old.length;i+=100){const r=await sb.storage.from(RP_B).remove(s.old.slice(i,i+100));if(r.error)throw r.error;gone+=(r.data||[]).length;s.rm=Math.min(s.old.length,i+100);render()}}catch(e){s.err=e.message||String(e)}
  s.cleaned={n:gone,want:s.old.length,bytes:s.bytes};s.old=[];s.bytes=0;rpListed.clear();rpListedSet.clear();rpCache.clear();rpHave.clear();s.busy=false;render();
 }
+// shrink the replay files already saved: each one is packed, opened again and checked to give back exactly the same file
+// before it replaces the old one. Files done are remembered in this browser, so a stopped run carries on where it was.
+const SH_K='liv-rpshrink';
+const rpShDone=()=>{try{return new Set(JSON.parse(localStorage.getItem(SH_K)||'[]'))}catch{return new Set()}};
+async function stShrink(){
+ if(adm.shr?.busy)return;
+ const s=adm.shr={busy:true,step:'Finding replay files…',n:0,done:0,saved:0,kept:0,fail:0,err:'',stop:false};render();
+ let L;try{const r=await sb.rpc('replay_files');if(r.error)throw r.error;L=Array.isArray(r.data)?r.data:[]}
+ catch(e){s.err=/replay_files|function|schema cache/i.test(e.message||'')?'Paste stage78.sql into Supabase first, then refresh this page.':(e.message||String(e));s.busy=false;render();return}
+ const done=rpShDone(),todo=L.filter(x=>!done.has(x[0]));s.n=L.length;s.done=L.length-todo.length;s.step='Shrinking…';render();
+ const keep=()=>{try{localStorage.setItem(SH_K,JSON.stringify([...done]))}catch{}};
+ let i=0,last=Date.now();
+ const one=async()=>{while(i<todo.length&&!s.stop&&adm.shr===s){const f=todo[i++][0];
+  try{
+   let d;for(let k=0;k<3;k++){d=await sb.storage.from(RP_B).download(f);if(!d.error&&d.data)break;await new Promise(ok=>setTimeout(ok,1500*(k+1)))}
+   if(d.error||!d.data)throw 0;
+   const text=await rpUngzText(d.data),R=JSON.parse(text);
+   if(R&&typeof R==='object'&&!('pk' in R)){
+    const pt=JSON.stringify(rpPack(R));
+    // the packed copy must give back the very same file, character for character, before anything is replaced
+    if(JSON.stringify(rpUnpack(JSON.parse(pt)))!==text)s.kept++;
+    else{const z=await rpGzText(pt);
+     if(await rpUngzText(z)!==pt||z.size>=d.data.size)s.kept++;
+     else{const up=await sb.storage.from(RP_B).upload(f,z,{contentType:'application/gzip',upsert:true});if(up.error)throw up.error;s.saved+=d.data.size-z.size;rpMeta.delete(f);rpCache.delete(f)}}
+   }
+   done.add(f);
+  }catch{s.fail++}
+  s.done++;if(Date.now()-last>1500){last=Date.now();keep();if(adm.shr===s)render()}}};
+ await Promise.all([one(),one(),one(),one()]);keep();
+ s.busy=false;s.finished=!s.stop;if(adm.shr===s)render();
+}
+function rpShCard(){
+ const s=adm.shr,say=t=>`<p class="mu" style="font-size:13px">${t}</p>`;let body='';
+ if(s){
+  if(s.err)body+=`<p style="color:#ff8a8a">${esc(s.err)}</p>`;
+  else if(s.busy&&!s.n)body+=say(s.step);
+  else{body+=`<div class="tiles" style="margin:4px 0 8px"><div class="stat"><b>${s.done} / ${s.n}</b><span class="mu" style="font-size:12px">files checked</span></div><div class="stat"><b style="color:#4ade80">${stMb(s.saved)}</b><span class="mu" style="font-size:12px">saved this run</span></div>${s.kept?`<div class="stat"><b>${s.kept}</b><span class="mu" style="font-size:12px">left as they were</span></div>`:''}${s.fail?`<div class="stat"><b style="color:#ff8a8a">${s.fail}</b><span class="mu" style="font-size:12px">did not answer (tried again next run)</span></div>`:''}</div>`;
+   if(s.busy)body+=say(s.stop?'Stopping after the files in progress…':'Shrinking… you can keep using the site in another tab. Leave this tab open.');
+   else if(s.finished)body+=`<p style="color:#4ade80;font-weight:600">${s.fail?'Done, apart from the files that did not answer. Press the button again to try those.':'Every replay file is done.'}</p>${say('Supabase can take a little while to update the storage number on its dashboard.')}`;
+   else body+=say('Stopped. Press the button again to carry on where it left off.')}
+ }
+ return `<section class="cd" style="gap:10px;margin-top:12px"><h2 style="font-size:17px;font-weight:600">Shrink replay files</h2>${say('Packs every round’s 2D file into a smaller form (about half the size). Before a file is replaced, the packed copy is opened again and checked to give back exactly the same file, character for character; a file that does not is left as it is. Nothing is removed and every replay shows exactly the same. You can stop and carry on later.')}${body}<div class="row wrap" style="gap:8px">${s?.busy?`<button class="no" data-a="rpshstop"${s.stop?' disabled':''}>Stop</button>`:`<button class="go" data-a="rpshrink">${s&&!s.finished?'Carry on':'Shrink replay files'}</button>`}</div></section>`;
+}
 function stCard(){
  const s=adm.st,say=t=>`<p class="mu" style="font-size:13px">${t}</p>`;
  let body='';
@@ -5777,7 +5849,7 @@ function bprintsV(){
  const H=admHead('Default Plans','Defaults every team uses: floor plans, map pictures and bomb site names.')+`<div class="row wrap" style="gap:6px;margin-bottom:12px" role="group" aria-label="Default plans">${T.map(t=>`<button class="ch" data-a="dptab" data-k="${t[0]}" aria-pressed="${tab===t[0]}">${t[1]}</button>`).join('')}</div>`;
  if(tab==='img')return H+(!owner()?'<div class="cd"><p>Only the site owner can change map pictures.</p></div>':siteSet?mapImgCard(siteSet).replace('margin-top:16px','margin-top:0'):setupMsg('stage22.sql'));
  if(tab==='sites')return H+siteNamesCard();
- if(tab==='store')return H+(!owner()?'<div class="cd"><p>Only the site owner can clean up storage.</p></div>':stCard());
+ if(tab==='store')return H+(!owner()?'<div class="cd"><p>Only the site owner can clean up storage.</p></div>':stCard()+rpShCard());
  if(tab==='rpmaps')return H+rpcCard();
  return bpListV(H);
 }
@@ -9374,7 +9446,7 @@ rpcrot:d=>{const c=adm.rpc,b=(adm.bp?.rows||[]).find(x=>x.id===c?.bp),img=rpImag
 asteam:d=>{Object.assign(prep,{team:d.id,map:'',site:'',side:'',strat:null,round:null,rd:null,merge:false});render();scrollTo(0,0)},asreg:d=>{prep.region=d.k;render()},asmap:d=>{Object.assign(prep,{map:d.k,site:'',side:'',strat:null,merge:false});render();scrollTo(0,0)},asside:d=>{Object.assign(prep,{side:d.k,site:'',strat:null});render()},assite:d=>{prep.site=d.k;render()},asstrat:d=>{prep.strat=d.k;prep.rd=null;prep.sEdit=false;render();scrollTo(0,0)},ownerview:()=>{try{localStorage.setItem('liv-owner-view',ownerViewOn()?'0':'1')}catch{}if(!ADM_VIEWS.has(view)&&view!=='dash')view='dash';$('#dlg').close();render();A.profile()},decksall:()=>{try{localStorage.setItem('liv-all-decks',deckAll()?'0':'1')}catch{}render()},asedit:()=>{prep.sEdit=!prep.sEdit;render()},asshotsel:d=>{prep.shotSel=d.id;render()},
 dpcrumb:d=>{rpStop();rpv=null;if(d.k==='teams'){prep.team='';prep.map=''}if(d.k==='team')prep.map='';render();scrollTo(0,0)},ascrumb:d=>{if(prep.round&&prep.rd?.dirty&&!confirm('This round has changes that are not saved. Leave without saving?'))return;prep.round=null;prep.rd=null;prep.strat=null;if(d.k==='modes'){prep.mode='';prep.team=''}if(d.k==='teams')prep.team='';if(d.k==='team'||d.k==='teams'||d.k==='modes'){if(prep.pv)prep.pv.who=null;prep.keyLive=null}if(d.k==='teams'||d.k==='team'){prep.map='';prep.side='';prep.site=''}prep.merge=false;render();scrollTo(0,0)},
 asrename:async(d,b)=>{const g=prep.groups?.get(prep.strat);if(!g)return;const v=($('#asname')?.value||'').trim().slice(0,120);const up=g.rows.map(x=>{const l=prepLog(x);return{owner_team_id:prep.tid,scout_round_id:x.r.id,team_name:l?.team_name||x.who,map:x.map,title:v}});b.disabled=true;const r=await sb.from('prep_logs').upsert(up,{onConflict:'owner_team_id,scout_round_id,team_name'}).select();b.disabled=false;if(r.error)return toast('Could not save: '+prepErr(r.error));(r.data||[]).forEach(x=>{const i=prep.logs.findIndex(l=>l.id===x.id);if(i<0)prep.logs.push(x);else prep.logs[i]=x});toast(v?'Round named '+v:'Name removed');render()},
-prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},tintel:()=>openPrep('intel'),stscan:()=>stScan(),stclean:()=>stClean(),titab:d=>{tiS().tab=d.k;render()},titeam:d=>{const tb=prep.ti?.tab;prep.team=d.id;prep.ti=null;if(tb)tiS().tab=tb;render();scrollTo(0,0)},ticrumb:d=>{if(d.k==='teams'){prep.team='';render()}},tiset:d=>{const s=tiS();s[d.k]=d.v||'';if(d.k==='map'||d.k==='wmap'||d.k==='wside')s.site='';render()},tipos:d=>{const s=tiS();tiPosLoad(prepRounds().filter(x=>d.k==='w'?x.map===s.wmap&&x.side===s.wside:x.map===s.map&&(!s.side||x.side===s.side)))},tiplsave:(d,b)=>tiPlSave(b),tiplopen:d=>{tiS().pl=d.id;render()},tiplclose:()=>{tiS().pl='';render()},tipldel:d=>tiPlDel(d.id),tirp:d=>{const x=prepRounds(true).find(o=>o.r.id==d.id);if(!x)return;rpStop();rpv=null;Object.assign(prep,{kind:'strat',mode:'team',map:x.map,side:x.side||'attack',site:'',strat:'r:'+x.r.id,round:null,rd:null,sEdit:false,rpSel:x.r.id,rpOv:'',rpSeek:{id:x.r.id,t:0}});render();scrollTo(0,0)},dprp:d=>{const x=prepRounds(true).find(o=>o.r.id==d.id);if(!x)return;rpStop();rpv=null;Object.assign(prep,{kind:'strat',mode:'team',map:x.map,side:'attack',site:'',strat:'r:'+x.r.id,round:null,rd:null,sEdit:false,rpSel:x.r.id,rpOv:'',rpSeek:{id:x.r.id,t:+d.t}});render();scrollTo(0,0)},dpsite:d=>{prep.dpSite=d.k;render()},prepside:d=>{prep.side=d.k;prep.site='';render()},prepsite:d=>{prep.site=d.k;render()},
+prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},tintel:()=>openPrep('intel'),stscan:()=>stScan(),stclean:()=>stClean(),rpshrink:()=>{if(confirm('Shrink every replay file? Each one is checked to give back exactly the same file before it is replaced. Keep this tab open while it runs.'))stShrink()},rpshstop:()=>{if(adm.shr)adm.shr.stop=true;render()},titab:d=>{tiS().tab=d.k;render()},titeam:d=>{const tb=prep.ti?.tab;prep.team=d.id;prep.ti=null;if(tb)tiS().tab=tb;render();scrollTo(0,0)},ticrumb:d=>{if(d.k==='teams'){prep.team='';render()}},tiset:d=>{const s=tiS();s[d.k]=d.v||'';if(d.k==='map'||d.k==='wmap'||d.k==='wside')s.site='';render()},tipos:d=>{const s=tiS();tiPosLoad(prepRounds().filter(x=>d.k==='w'?x.map===s.wmap&&x.side===s.wside:x.map===s.map&&(!s.side||x.side===s.side)))},tiplsave:(d,b)=>tiPlSave(b),tiplopen:d=>{tiS().pl=d.id;render()},tiplclose:()=>{tiS().pl='';render()},tipldel:d=>tiPlDel(d.id),tirp:d=>{const x=prepRounds(true).find(o=>o.r.id==d.id);if(!x)return;rpStop();rpv=null;Object.assign(prep,{kind:'strat',mode:'team',map:x.map,side:x.side||'attack',site:'',strat:'r:'+x.r.id,round:null,rd:null,sEdit:false,rpSel:x.r.id,rpOv:'',rpSeek:{id:x.r.id,t:0}});render();scrollTo(0,0)},dprp:d=>{const x=prepRounds(true).find(o=>o.r.id==d.id);if(!x)return;rpStop();rpv=null;Object.assign(prep,{kind:'strat',mode:'team',map:x.map,side:'attack',site:'',strat:'r:'+x.r.id,round:null,rd:null,sEdit:false,rpSel:x.r.id,rpOv:'',rpSeek:{id:x.r.id,t:+d.t}});render();scrollTo(0,0)},dpsite:d=>{prep.dpSite=d.k;render()},prepside:d=>{prep.side=d.k;prep.site='';render()},prepsite:d=>{prep.site=d.k;render()},
  prepdr:d=>{const n=+d.k;prep.dr=n?{from:dayShift(today(),-n),to:''}:{from:'',to:''};render()},
  preplog:d=>prepOpen(d.id),mtedit:d=>mtEdit(d.id),mtmerge:d=>mtMergeOpen(d.id),mtgo:(d,b)=>mtGo(b),mtcombine:(d,b)=>mtCombine(d.id,b),mtswap:()=>{const m=adm.mg;adm.mg={from:m.to,to:m.from,use:m.use};mtMergeDraw()},prepround:d=>{prep.round=d.id;prep.rd=null;render();scrollTo(0,0)},asmode:d=>{prep.mode=d.k;prep.strat=null;prep.round=null;if(prep.pv)prep.pv.who=null;render();scrollTo(0,0)},askeybig:d=>{const on=rpv?.key==='as|'+d.id&&rpv.playing;if(!on)rpStop();prep.keyLive=d.id;prep.keyBig=true;render();document.getElementById('rpw')?.scrollIntoView?.({block:'nearest'})},askeysmall:()=>{prep.keyBig=false;render();document.getElementById('rpw')?.scrollIntoView?.({block:'nearest'})},askeylive:d=>{rpStop();prep.keyLive=d.id;prep.keyBig=false;render();if(rpv?.key==='as|'+d.id)rpPlay(true)},askround:d=>{prep.round=d.id;prep.rd=null;render();scrollTo(0,0)},aspvwho:d=>{if(prep?.pv){prep.pv.who=d.k;render()}},aspvmap:d=>{if(prep?.pv){prep.pv.map=d.k;render()}},aspvplay:d=>asPvPlay(d.id),aspvto:d=>{const b=asPvBox(d.id);if(!b)return;if(d.k==='over'){asPvStop();asPvSt(b).t=null;asPvPaint(b)}else asPvSeek(b,d.k==='act'?0:d.k==='mid'?(b.part[0].s.R.clock?.actionSeconds||180)-90:(asPvSt(b).t??0)+ +d.k)},aspvround:(d,el)=>{const b=asPvBox(d.id);if(!b)return;const o=asPvSt(b).off;o.has(d.r)?o.delete(d.r):o.add(d.r);el.setAttribute('aria-pressed',String(!o.has(d.r)));asPvPaint(b)},aspvzoom:d=>{const b=asPvBox(d.id);if(b)asPvZoom(b,d.k==='0'?0:d.k==='+'?1.3:1/1.3)},aspvfull:d=>{const w=document.getElementById(d.id)?.closest('.pvpl');if(w)document.fullscreenElement?document.exitFullscreen?.():w.requestFullscreen?.()},aspv:d=>{(prep.pv=prep.pv||{win:'auto'}).who=d.k;render();scrollTo(0,0)},prepback:()=>{if(prep.rd?.dirty&&!confirm('This round has changes that are not saved. Leave without saving?'))return;prep.round=null;prep.rd=null;render()},prepsaveround:(d,b)=>prepRoundSave(b),prepbanedit:()=>{prep.rd.banEdit=!prep.rd.banEdit;prepPaint('prepbans',prepBansH())},prepbansave:(d,b)=>prepBanSave(b),prepvodsave:(d,b)=>prepVodSave(b),prepjump:()=>{const v=prepT($('#prepat').value);if(Number.isNaN(v))return toast('Write the round start like 12:34 or 1:02:30');prep.rd.vod_at=v;prepDirty();prepPaint('prepvodbox',prepVodH())},prepfloor:d=>{prep.rd.floor=d.k;prep.rd.arm='';prepPaint('prepboard',prepBoardH())},prepunpin:d=>{prep.rd.pins=prep.rd.pins.filter(p=>norm(p.op)!==norm(d.k));prepDirty();prepPaint('prepboard',prepBoardH())},bpmove:d=>bpMove(d.id,+d.k),bpdel:d=>bpDel(d.id),prepsave:(d,b)=>prepSave(b),prepclose:()=>{prep&&(prep.dlg=null);$('#dlg').close()},
  prepadd:()=>{const w=$('#prepdl');if(!w)return;const j=w.querySelectorAll('input').length;if(j>=20)return toast('A round can have up to 20 drones.');w.insertAdjacentHTML('beforeend',`<input id="pdr${j}" class="fi" list="preprooms" maxlength="80" aria-label="Drone ${j+1}" placeholder="Room" data-pdr="1">`);$('#pdr'+j).focus()},
