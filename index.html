@@ -433,6 +433,17 @@ body.upd main{padding-bottom:88px}body.upd #toast{bottom:68px}
 .ph{display:block;width:100%;max-width:200px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:linear-gradient(135deg,rgba(var(--pk-rgb),.22),var(--bd))}.ph.gone{object-position:-999px;color:transparent}.ph.t{width:64px;flex:none}.ph.w{max-width:none}
 .opi{display:inline-block;width:26px;height:26px;object-fit:contain;flex:none;vertical-align:middle}.opi.gone{visibility:hidden}.opr{display:flex;align-items:center;gap:8px;min-width:0}
 .mg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:8px}
+.odc{gap:12px}.odh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px}.odh h2{font-size:15px;font-weight:600}.odh .mu{font-size:12px}
+.odg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.odt{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.07);border-top:2px solid var(--tc);background:linear-gradient(180deg,color-mix(in srgb,var(--tc) 10%,transparent),rgba(255,255,255,.015) 70%)}
+.odtt{display:flex;align-items:center;justify-content:space-between;gap:10px}.odtt>b{color:var(--tc);font-weight:700;font-size:14.5px;overflow-wrap:anywhere}
+.odb{display:flex;height:6px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.07);gap:2px}.odb i{background:#34c46a;border-radius:99px}.odb b{background:#ff6b6b;border-radius:99px}
+.odp{display:inline-block;min-width:40px;padding:2px 8px;border-radius:999px;text-align:center;font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.06);color:var(--tx)}.odp.up{background:rgba(52,196,106,.15);color:#6ee69a}.odp.dn{background:rgba(255,107,107,.14);color:#ff9d9d}.odp.na{background:none;color:var(--mu);min-width:0}.odp.big{font-size:16px;padding:3px 12px;font-weight:700}
+.odsc{overflow-x:auto;margin-top:4px}.odtb{width:100%;border-collapse:collapse}.odtb th,.odtb td{padding:5px 6px;text-align:center;white-space:nowrap}.odtb thead th{font-size:12px;font-weight:600;color:var(--tx);opacity:.85;line-height:1.15;vertical-align:bottom}.odtb thead small{display:block;font-size:10.5px;font-weight:500;color:var(--mu);opacity:1}.odtb tbody th{text-align:left;font-weight:600;font-size:13px;max-width:140px;overflow:hidden;text-overflow:ellipsis}.odtb tbody tr+tr{border-top:1px solid rgba(255,255,255,.05)}.odtb tr.tm th{color:var(--tc)}.odtb tr.tm{background:rgba(255,255,255,.03)}.odtb .cur{background:rgba(255,255,255,.04)}.odtb thead .cur{color:var(--tc);opacity:1}.odtb .ser{border-left:1px solid rgba(255,255,255,.08)}
+.vh{position:absolute;left:-9999px}
+.ovcol{display:flex;flex-direction:column;gap:10px;min-width:0}.mas>.ovcol>.cd{margin:0}
+.ovodk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.ovodk>div{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 9px;border-radius:10px;background:rgba(255,255,255,.035)}.ovodk small{font-size:11.5px;color:var(--mu)}.ovodk b{font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.ovodp{display:flex;flex-direction:column;gap:5px;margin-top:2px}.ovodp>div{display:grid;grid-template-columns:minmax(0,96px) 1fr auto;align-items:center;gap:8px;font-size:13px}.ovodp>div>span:first-child{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ovodp .odb{height:5px}
 .mas{column-width:300px;column-gap:8px}.mas>*{break-inside:avoid;margin-bottom:8px}
 .ops2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:640px){.ops2{grid-template-columns:minmax(0,1fr)}}
 .opi{width:20px!important;height:20px!important}
@@ -926,7 +937,7 @@ const backDash=`<button class="no" data-a="sdash">Back to dashboard</button>`;
 function scrimsV(){
  if(!cur||!scr||scr.tid!==cur.id)return `<div class="cd"><p>Open Scrims from a team's dashboard.</p><div>${backDash}</div></div>`;
  if(!canSeeScr())return `<div class="cd"><p>Scrims are for this team's members.</p><div>${backDash}</div></div>`;
- if(scr.tab!=='stats')scr.ps=null;// read again next time, so rounds just added count
+ if(scr.st!=='list'||!['stats','over'].includes(scr.tab||'over'))scr.ps=null;// read again next time, so rounds just added count
  const top=scr.st==='list'||(scr.st==='form'&&!scr.id)?'':`<div class="row" style="justify-content:flex-end;margin-bottom:12px"><button class="no" data-a="scrtab" data-t="stats">Scrim stats</button></div>`;
  return top+(scr.st==='import'&&canEditScr()?scrimImport():scr.st==='form'&&canEditScr()?scrimForm():scr.st==='detail'?scrimDetail():scrimList());
 }
@@ -962,6 +973,25 @@ function scrimList(){
  const body=!scr.list?'<p class="mu">Loading scrims…</p>':scr.err?`<div class="cd"><p>${esc(scr.err)}</p></div>`:!scr.list.length?`<div class="cd"><p class="mu">No scrims yet.${canEditScr()?' Add one, or import them from your spreadsheet.':''}</p></div>`:({gaps:scrGapsTab,list:scrListTab,stats:scrStatsTab}[scr.tab]||scrOverTab)();
  return scrHead()+body;
 }
+// SCRIMS OVERVIEW: opening duels over the scrims in the date range (Round OPK / OPD from scrim rounds): the team's record,
+// how often the round was won after each, by side, and each player's record
+function scrOpOver(played){
+ if(!scr.ps){const s=scr;scr.ps={};scrPlLoad(s.tid).catch(()=>null).then(x=>{if(scr!==s||!s.ps)return;s.ps.rows=x||[];s.ps.err=!x;if(view==='scrims'&&(scr.tab||'over')==='over')render()})}
+ const box=b=>`<section class="cd ovod" style="gap:8px"><h2 style="font-size:14px;font-weight:600">Opening duels</h2>${b}</section>`;
+ if(!scr.ps.rows)return box(scr.ps.err?'<p class="mu">Could not be read. Try again in a minute.</p>':'<p class="mu" role="status">Loading…</p>');
+ const ids=new Set(played.map(s=>s.id)),cn=rosCanonOf(scr.roster||[]),rows=scr.ps.rows.filter(r=>!r._sb&&ids.has(r.scrim_id)&&(r.opening_kill||r.opening_death));
+ if(!rows.length)return box('<p class="mu">No opening kills or deaths in these scrims yet. Add them on a scrim\'s rounds.</p>');
+ const ours=(r,n)=>!!n&&!isNA(n)&&(r._c||[]).some(c=>c&&norm(cn(c))===norm(cn(n)));
+ const K=rows.filter(r=>ours(r,r.opening_kill)),D=rows.filter(r=>ours(r,r.opening_death)),all=[K.length,D.length];
+ const won=l=>l.length?Math.round(l.filter(r=>r.result==='W').length/l.length*100)+'%':'—';
+ const sd=s=>[K.filter(r=>r.side===s).length,D.filter(r=>r.side===s).length];
+ const exK=new Set((scr.roster||[]).filter(x=>x.kind==='ex').flatMap(x=>rosNames(x).flatMap(n=>[norm(n),norm(plBare(n))])));
+ const P=[...scrPlCalc(rows,cn).values()].filter(x=>(x.rok||x.rod)&&!exK.has(norm(x.name))&&!exK.has(norm(plBare(x.name)))&&(plAllOk()||rosIs(rosMine(scr.roster),x.name))).sort((a,b)=>(b.rok-b.rod)-(a.rok-a.rod)||b.rok-a.rok||a.name.localeCompare(b.name));
+ const mx=Math.max(1,...P.map(x=>x.rok+x.rod));
+ return box(`<div class="odtt"><span class="mu" style="font-size:12.5px">${opWon(all)}</span>${opPill(all,true)}</div>${opBar(all)}
+ <div class="ovodk"><div><small>Won after OPK</small><b>${won(K)}</b></div><div><small>Won after OPD</small><b>${won(D)}</b></div><div><small>Attack</small>${opPill(sd('attack'))}</div><div><small>Defense</small>${opPill(sd('defense'))}</div></div>
+ ${P.length?`<div class="ovodp">${P.map(x=>`<div><span>${esc(x.name)}</span><span class="odb" style="width:${Math.max(18,Math.round((x.rok+x.rod)/mx*100))}%"><i style="flex:${x.rok}"></i><b style="flex:${x.rod}"></b></span>${opPill([x.rok,x.rod])}</div>`).join('')}</div>`:''}`);
+}
 function scrOverTab(){
  const r=scr.dr||{},past=scr.list.filter(s=>s.scrim_date<=today()),played=past.filter(s=>(!r.from||s.scrim_date>=r.from)&&(!r.to||s.scrim_date<=r.to)),maps=played.flatMap(s=>scrRows(s).map(r=>({s,r,map:mapCanon(r.map),res:scrMapRes(r),side:sideOf(r)}))).filter(x=>x.res||x.side);
  const t=tally(maps.map(x=>x.res)),sd={aw:0,al:0,dw:0,dl:0};maps.forEach(x=>{if(x.side)['aw','al','dw','dl'].forEach(k=>sd[k]+=x.side[k])});
@@ -975,7 +1005,7 @@ function scrOverTab(){
  if(!played.length)return bar+none2('No scrims in this date range.');
  return `${bar}<div class="tiles" style="margin-bottom:8px;grid-template-columns:repeat(auto-fit,minmax(min(46%,120px),1fr))">${anTile('Scrims played',String(played.length))}${anTile('Map win rate',t.rate)}${anTile('Map record',t.n?t.rec:'—')}${anTile('Attack WR',pctS(sd.aw,sd.al))}${anTile('Defense WR',pctS(sd.dw,sd.dl))}</div>
  <div class="mas">
- <section class="cd" style="gap:6px"><h2 style="font-size:14px;font-weight:600">Recent form</h2>${form.length?`<div class="row wrap" style="gap:4px" aria-label="Recent maps, oldest to newest">${form.map(x=>`<span class="fm f${x.res}" title="${esc(fmtD(x.s.scrim_date))} vs ${esc(x.s.opponent)}, ${esc(x.map)}">${x.res}</span>`).join('')}</div>`:'<p class="mu">No results yet.</p>'}</section>
+ <div class="ovcol"><section class="cd" style="gap:6px"><h2 style="font-size:14px;font-weight:600">Recent form</h2>${form.length?`<div class="row wrap" style="gap:4px" aria-label="Recent maps, oldest to newest">${form.map(x=>`<span class="fm f${x.res}" title="${esc(fmtD(x.s.scrim_date))} vs ${esc(x.s.opponent)}, ${esc(x.map)}">${x.res}</span>`).join('')}</div>`:'<p class="mu">No results yet.</p>'}</section>${scrOpOver(played)}</div>
  <section class="cd" style="gap:4px"><h2 style="font-size:14px;font-weight:600">Map win rates</h2>${ranked.length?ranked.map(e=>`<div class="mbar"><span style="overflow-wrap:anywhere">${esc(e.name)}</span><span><i style="width:${e.rate}%"></i></span><span class="mu" style="font-variant-numeric:tabular-nums">${e.rate}% · ${e.W}-${e.L}${e.D?'-'+e.D:''}</span></div>`).join(''):'<p class="mu">No map scores yet.</p>'}</section>
  <section class="cd" style="gap:6px"><h2 style="font-size:14px;font-weight:600">Our most banned</h2><div class="ov" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${banCol('Attackers',top('our_atk_bans'),ATK)}${banCol('Defenders',top('our_def_bans'),DEF)}</div></section>
  <section class="cd" style="gap:6px"><h2 style="font-size:14px;font-weight:600">Banned against us</h2><div class="ov" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${banCol('Attackers',top('their_atk_bans'),ATK)}${banCol('Defenders',top('their_def_bans'),DEF)}</div></section>
@@ -1024,7 +1054,8 @@ function scrimDetail(){
  const ban=(l,ops,k)=>`<p><span>${l}</span>${ops?.length?`<span class="mvbo" style="width:auto;--rc:${k}">${ops.map(x=>`<span title="${esc(x)}">${opIcon(x)}<span style="position:absolute;left:-9999px">${esc(x)}</span></span>`).join('')}</span>`:'<span class="mu" style="width:auto">None</span>'}</p>`;
  const bans=o&&[o.our_atk_bans,o.our_def_bans,o.their_atk_bans,o.their_def_bans].some(x=>x?.length)?`<section class="cd mvc" style="gap:10px"><h2 style="font-size:15px;font-weight:600">Bans</h2><div class="mvb"><div><b style="font-weight:700;color:${c1}">${esc(US.name)}</b>${ban('Attack',o.our_atk_bans,k1)}${ban('Defense',o.our_def_bans,k1)}</div><div><b style="font-weight:700;color:${c2}">${esc(TH.name)}</b>${ban('Attack',o.their_atk_bans,k2)}${ban('Defense',o.their_def_bans,k2)}</div></div></section>`:'';
  const rdy=!scr.rrErr&&scr.rrSid===s.id&&scr.rr;
- const rounds=sel?`<section class="cd mvc" style="gap:10px"><h2 style="font-size:15px;font-weight:600">Rounds and stats</h2>${scr.rrErr?`<p>${esc(scr.rrErr)}</p>`:!rdy?'<p class="mu">Loading…</p>':(()=>{const G=scrRg(s,sel);
+ const noSb=can&&rdy&&sel&&!scrRg(s,sel).sb;
+ const rounds=sel?`<section class="cd mvc" style="gap:10px"><div class="row wrap" style="justify-content:space-between;align-items:center;gap:8px"><h2 style="font-size:15px;font-weight:600">Rounds and stats</h2>${noSb?`<button class="no" style="height:30px;font-size:12.5px" data-a="scrsbadd" data-k="${esc(sel)}" title="Optional: kills, deaths and assists for ${esc(sel)}">+ Add scoreboard</button>`:''}</div>${scr.rrErr?`<p>${esc(scr.rrErr)}</p>`:!rdy?'<p class="mu">Loading…</p>':(()=>{const G=scrRg(s,sel);
    // the other maps' tables are laid out invisibly too, so the page picks one width for the whole scrim (every map the same size)
    const ghost=s.maps.filter(m=>m!==sel).map(m=>{const H=scrRg(s,m);return H.rows.length||H.sb?srView(H,k1,k2).replace(/ id="[^"]*"/g,''):''}).join('');
    return (G.rows.length||G.sb?srView(G,k1,k2).replace('<div class="srv">','<div class="srv" style="border-top:0;padding-top:0">'):`<p class="mu">No rounds added for ${esc(sel)}.${can?' Click Edit to add them.':''}</p>`)+(ghost?`<div aria-hidden="true" inert style="height:0;overflow:hidden;visibility:hidden;margin:-10px 0 0;pointer-events:none">${ghost}</div>`:'')})()}</section>`:'';
@@ -9703,6 +9734,10 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},tintel:()=>openP
  mpadd:()=>{$('#mpk').insertAdjacentHTML('beforeend',mapPickRow(''));sdirty=true},
  mprm:(d,b)=>{sdirty=true;const r=b.closest('.mps');if($('#mpk').children.length>1)r.remove();else r.querySelector('select').value=''},
  sedit:()=>{scr.st='form';render()},
+ // the scrim page's Add scoreboard: opens Edit on that map with an empty scoreboard ready to type in
+ scrsbadd:d=>{const s=scr.list?.find(x=>x.id===scr.id),i=s?s.maps.indexOf(d.k):-1;if(i>=0)scr.sfSel=i;scr.st='form';render();let n=0;
+  const go=()=>{const p=[...document.querySelectorAll('.sfrp')].find(e=>e.dataset.map===d.k);if(p&&i>=0&&scr.sfSel!==i){scr.sfSel=i;sfShow()}const b=p?.querySelector('[data-a=rgsb]');
+   if(b){b.click();setTimeout(()=>{const w=p.querySelector('.rgsbw');w?.scrollIntoView({block:'center'});w?.querySelector('input')?.focus({preventScroll:true})},50)}else if(p?.querySelector('.rgsbw'))p.querySelector('.rgsbw').scrollIntoView({block:'center'});else if(++n<30)setTimeout(go,100)};setTimeout(go,0)},
  scancel:()=>{scr.st=scr.id?'detail':'list';render()},
  sopen:async d=>{Object.assign(scr,{st:'detail',id:d.id,people:null,notes:{},dErr:''});render();await loadDetail(d.id);if(view==='scrims'&&scr?.st==='detail'&&scr.id===d.id)render()},
  snotes:(d,b)=>scrimNotesSave(b),
@@ -9903,9 +9938,17 @@ async function scrRgDel(G,r){
 // OPENING DUELS, for a scrim or a game's series: one column per map plus the whole series, each player's and each team's
 // opening kills - opening deaths (the round's first kill and first death), like 4-4. cols: [{l,cur}], rows: [{n,c,team,v:[[k,d]|null]}]
 const opRec=v=>v?`<span style="font-weight:600;color:${v[0]>v[1]?'#34c46a':v[0]<v[1]?'#ff8a8a':'inherit'}">${v[0]}-${v[1]}</span>`:'<span class="mu">—</span>';
+const opSum=l=>{const q=l.filter(Boolean);return q.length?[q.reduce((a,x)=>a+x[0],0),q.reduce((a,x)=>a+x[1],0)]:null};
+// a record as a small pill (green: more opening kills, red: more opening deaths) and as a split bar
+const opPill=(v,big)=>v?`<span class="odp${v[0]>v[1]?' up':v[0]<v[1]?' dn':''}${big?' big':''}">${v[0]}-${v[1]}</span>`:'<span class="odp na">—</span>';
+const opBar=v=>v&&v[0]+v[1]?`<span class="odb" role="img" aria-label="${v[0]} opening kills, ${v[1]} opening deaths"><i style="flex:${v[0]}"></i><b style="flex:${v[1]}"></b></span>`:'<span class="odb"></span>';
+const opWon=v=>v&&v[0]+v[1]?Math.round(v[0]/(v[0]+v[1])*100)+'% of opening duels won':'No opening duels';
 function opDuelH(cols,rows,note){
- if(!rows.length)return '';const tot=cols.length>1,sum=l=>{const q=l.filter(Boolean);return q.length?[q.reduce((a,x)=>a+x[0],0),q.reduce((a,x)=>a+x[1],0)]:null};
- return `<section class="cd mvc" style="gap:10px"><div class="row wrap" style="justify-content:space-between;align-items:baseline;gap:8px"><h2 style="font-size:15px;font-weight:600">Opening duels</h2><span class="mu" style="font-size:12px">${note}</span></div><div style="overflow-x:auto"><table class="tbl"><thead><tr><th scope="col">Player</th>${cols.map(c=>`<th scope="col" class="num"${c.cur?' style="color:var(--tx)"':''}>${esc(c.l)}</th>`).join('')}${tot?'<th scope="col" class="num">Series</th>':''}</tr></thead><tbody>${rows.map(r=>`<tr${r.team?' style="background:rgba(255,255,255,.035)"':''}><td><b style="font-weight:${r.team?700:600};color:${r.c}">${esc(r.n)}</b>${r.team?' <span class="mu" style="font-size:11.5px">team</span>':''}</td>${r.v.map(v=>`<td class="num">${opRec(v)}</td>`).join('')}${tot?`<td class="num">${opRec(sum(r.v))}</td>`:''}</tr>`).join('')}</tbody></table></div></section>`;
+ if(!rows.length)return '';const tot=cols.length>1,G=[];rows.forEach(r=>{if(r.team||!G.length)G.push({t:r,p:[]});else G[G.length-1].p.push(r)});
+ const hd=`<thead><tr><th scope="col"><span class="vh">Player</span></th>${cols.map(c=>`<th scope="col"${c.cur?' class="cur"':''} title="${esc(c.s+' '+c.l)}"><small>${esc(c.s)}</small>${esc(c.l)}</th>`).join('')}${tot?'<th scope="col" class="ser"><small>All maps</small>Series</th>':''}</tr></thead>`;
+ const tr=(r,tm)=>`<tr${tm?' class="tm"':''}><th scope="row">${tm?'Team':esc(r.n)}</th>${r.v.map((v,i)=>`<td${cols[i].cur?' class="cur"':''}>${opPill(v)}</td>`).join('')}${tot?`<td class="ser">${opPill(opSum(r.v))}</td>`:''}</tr>`;
+ const panel=g=>{const all=opSum(g.t.v);return `<div class="odt" style="--tc:${g.t.c}"><div class="odtt"><b>${esc(g.t.n)}</b>${opPill(all,true)}</div>${opBar(all)}<small class="mu">${opWon(all)}${tot?' across the series':''}</small><div class="odsc"><table class="odtb">${hd}<tbody>${tr(g.t,true)}${g.p.map(r=>tr(r)).join('')}</tbody></table></div></div>`};
+ return `<section class="cd mvc odc"><div class="odh"><h2>Opening duels</h2><span class="mu">${note}</span></div><div class="odg">${G.map(panel).join('')}</div></section>`;
 }
 // a scrim: from each map's rounds (Round OPK / OPD); the other team is one line unless their players were named
 function scrOpH(s,k1=SR_US,k2=SR_THEM){
@@ -9917,7 +9960,7 @@ function scrOpH(s,k1=SR_US,k2=SR_THEM){
   G.cols.a.forEach(n=>{if(n&&!rgEx(G,n)&&!isNA(n)){const c=cn(n),p=add('a'+norm(c),c,`rgb(${k1})`,'a');p.v[i]=p.v[i]||[0,0]}});
   G.rows.forEach(r=>[['ok',0],['od',1]].forEach(([f,j])=>{const v=r[f];if(!v||rgEx(G,v))return;if(ours(v)){const c=cn(v),p=add('a'+norm(c),c,`rgb(${k1})`,'a');(p.v[i]=p.v[i]||[0,0])[j]++}else if(theirs(v)&&norm(v)!==norm(G.them)&&!/^opp \d$/i.test(v)){const p=add('b'+norm(v),v,`rgb(${k2})`,'b');(p.v[i]=p.v[i]||[0,0])[j]++}}))});
  const L=[...P.values()];
- return opDuelH(maps.map(x=>({l:'Map '+(s.maps.indexOf(x.m)+1)+' '+(mapCanon(x.m)||x.m)})),[U,...L.filter(p=>p.t==='a'),T,...L.filter(p=>p.t==='b')],'OPK-OPD: the round\'s first kill - first death');
+ return opDuelH(maps.map(x=>({s:'Map '+(s.maps.indexOf(x.m)+1),l:mapCanon(x.m)||x.m})),[U,...L.filter(p=>p.t==='a'),T,...L.filter(p=>p.t==='b')],'OPK-OPD: who got each round\'s first kill, and who died first');
 }
 // a game: from each map's scoreboard (Entry K / Entry D), across every map of its series, in this page's team order
 function gmOpH(r,c1,c2){
@@ -9928,7 +9971,7 @@ function gmOpH(r,c1,c2){
   Tm[t].v[i]=l.length?[l.reduce((a,y)=>a+(+y.opening_kills||0),0),l.reduce((a,y)=>a+(+y.opening_deaths||0),0)]:null;
   l.forEach(y=>{if(!y.player)return;const n=cn[t](y.player),k=t+norm(n);if(!P.has(k))P.set(k,{n,c:t?c2:c1,t,v:maps.map(()=>null)});const p=P.get(k),o=p.v[i]||[0,0];p.v[i]=[o[0]+(+y.opening_kills||0),o[1]+(+y.opening_deaths||0)]})})});
  const L=[...P.values()];
- return opDuelH(maps.map(x=>({l:'Map '+(all.indexOf(x)+1)+' '+(mapCanon(x.map)||x.map),cur:x.id===r.id})),[Tm[0],...L.filter(p=>p.t===0),Tm[1],...L.filter(p=>p.t===1)],'OPK-OPD from each map\'s scoreboard');
+ return opDuelH(maps.map(x=>({s:'Map '+(all.indexOf(x)+1),l:mapCanon(x.map)||x.map,cur:x.id===r.id})),[Tm[0],...L.filter(p=>p.t===0),Tm[1],...L.filter(p=>p.t===1)],'OPK-OPD from each map\'s scoreboard'+(maps.length>1?' · this map is highlighted':''));
 }
 // a scrim map's rounds to look at: a strip of rounds (colour = who won, grey = no data), then one line per round
 const SR_US='124,196,255',SR_THEM='255,122,138',SR_NONE='120,116,140';
