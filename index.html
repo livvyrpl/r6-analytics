@@ -441,8 +441,11 @@ body.upd main{padding-bottom:88px}body.upd #toast{bottom:68px}
 .odp{display:inline-block;min-width:40px;padding:2px 8px;border-radius:999px;text-align:center;font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.06);color:var(--tx)}.odp.up{background:rgba(52,196,106,.15);color:#6ee69a}.odp.dn{background:rgba(255,107,107,.14);color:#ff9d9d}.odp.na{background:none;color:var(--mu);min-width:0}.odp.big{font-size:16px;padding:3px 12px;font-weight:700}
 .odsc{overflow-x:auto;margin-top:4px}.odtb{width:100%;border-collapse:collapse}.odtb th,.odtb td{padding:5px 6px;text-align:center;white-space:nowrap}.odtb thead th{font-size:12px;font-weight:600;color:var(--tx);opacity:.85;line-height:1.15;vertical-align:bottom}.odtb thead small{display:block;font-size:10.5px;font-weight:500;color:var(--mu);opacity:1}.odtb tbody th{text-align:left;font-weight:600;font-size:13px;max-width:140px;overflow:hidden;text-overflow:ellipsis}.odtb tbody tr+tr{border-top:1px solid rgba(255,255,255,.05)}.odtb tr.tm th{color:var(--tc)}.odtb tr.tm{background:rgba(255,255,255,.03)}.odtb .cur{background:rgba(255,255,255,.04)}.odtb thead .cur{color:var(--tc);opacity:1}.odtb .ser{border-left:1px solid rgba(255,255,255,.08)}
 .vh{position:absolute;left:-9999px}
+.odsg{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px}.odst{display:flex;flex-direction:column;gap:1px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.06);min-width:0}.odst small{font-size:11.5px;color:var(--mu)}.odst b{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25}.odst em{font-style:normal;font-size:11px;color:var(--mu)}.odst.up b{color:#6ee69a}.odst.dn b{color:#ff9d9d}.odst .odp{font-size:15px;align-self:flex-start;margin-top:2px}
+.odpc{font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums}.odtb tr.odw th{font-weight:500;color:var(--mu);font-size:12px}.odtb tr.odw td{color:var(--mu)}.odtb tr.odw .odpc{color:var(--tx);opacity:.85}
 .ovcol{display:flex;flex-direction:column;gap:10px;min-width:0}.mas>.ovcol>.cd{margin:0}
 .ovodk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.ovodk>div{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 9px;border-radius:10px;background:rgba(255,255,255,.035)}.ovodk small{font-size:11.5px;color:var(--mu)}.ovodk b{font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.ovodk>.odst{flex-direction:row;padding:8px 12px}.ovodk>.odst small{font-size:12.5px;font-weight:600}.ovodk>.odst b{font-size:20px}
 .ovodp{display:flex;flex-direction:column;gap:5px;margin-top:2px}.ovodp>div{display:grid;grid-template-columns:minmax(0,96px) 1fr auto;align-items:center;gap:8px;font-size:13px}.ovodp>div>span:first-child{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ovodp .odb{height:5px}
 .mas{column-width:300px;column-gap:8px}.mas>*{break-inside:avoid;margin-bottom:8px}
 .ops2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:640px){.ops2{grid-template-columns:minmax(0,1fr)}}
@@ -988,7 +991,7 @@ function scrOpOver(played){
  const exK=new Set((scr.roster||[]).filter(x=>x.kind==='ex').flatMap(x=>rosNames(x).flatMap(n=>[norm(n),norm(plBare(n))])));
  const P=[...scrPlCalc(rows,cn).values()].filter(x=>(x.rok||x.rod)&&!exK.has(norm(x.name))&&!exK.has(norm(plBare(x.name)))&&(plAllOk()||rosIs(rosMine(scr.roster),x.name))).sort((a,b)=>(b.rok-b.rod)-(a.rok-a.rod)||b.rok-a.rok||a.name.localeCompare(b.name));
  const mx=Math.max(1,...P.map(x=>x.rok+x.rod));
- return box(`<div class="odtt"><span class="mu" style="font-size:12.5px">${opWon(all)}</span>${opPill(all,true)}</div>${opBar(all)}
+ return box(`<div class="ovodk"><div class="odst up"><small>OPK</small><b>${all[0]}</b></div><div class="odst dn"><small>OPD</small><b>${all[1]}</b></div></div><span class="mu" style="font-size:12.5px">${opWon(all)}</span>${opBar(all)}
  <div class="ovodk"><div><small>Won after OPK</small><b>${won(K)}</b></div><div><small>Won after OPD</small><b>${won(D)}</b></div><div><small>Attack</small>${opPill(sd('attack'))}</div><div><small>Defense</small>${opPill(sd('defense'))}</div></div>
  ${P.length?`<div class="ovodp">${P.map(x=>`<div><span>${esc(x.name)}</span><span class="odb" style="width:${Math.max(18,Math.round((x.rok+x.rod)/mx*100))}%"><i style="flex:${x.rok}"></i><b style="flex:${x.rod}"></b></span>${opPill([x.rok,x.rod])}</div>`).join('')}</div>`:''}`);
 }
@@ -9950,17 +9953,26 @@ function opDuelH(cols,rows,note){
  const panel=g=>{const all=opSum(g.t.v);return `<div class="odt" style="--tc:${g.t.c}"><div class="odtt"><b>${esc(g.t.n)}</b>${opPill(all,true)}</div>${opBar(all)}<small class="mu">${opWon(all)}${tot?' across the series':''}</small><div class="odsc"><table class="odtb">${hd}<tbody>${tr(g.t,true)}${g.p.map(r=>tr(r)).join('')}</tbody></table></div></div>`};
  return `<section class="cd mvc odc"><div class="odh"><h2>Opening duels</h2><span class="mu">${note}</span></div><div class="odg">${G.map(panel).join('')}</div></section>`;
 }
-// a scrim: from each map's rounds (Round OPK / OPD); the other team is one line unless their players were named
-function scrOpH(s,k1=SR_US,k2=SR_THEM){
+// a scrim: our team only, from each map's rounds (Round OPK / OPD): OPK and OPD, how often the round was won after each,
+// by side, then each player per map and for the series
+function scrOpH(s,k1=SR_US){
  const maps=s.maps.map(m=>({m,G:scrRg(s,m)})).filter(x=>x.G.rows.some(r=>r.ok||r.od));if(!maps.length)return '';
- const cn=rosCanonOf(scr.roster||[]),P=new Map(),add=(key,n,c,t)=>{if(!P.has(key))P.set(key,{n,c,t,team:false,v:maps.map(()=>null)});return P.get(key)};
- const U={n:maps[0].G.us,c:`rgb(${k1})`,team:true,v:[]},T={n:s.opponent,c:`rgb(${k2})`,team:true,v:[]};
- maps.forEach(({G},i)=>{const ours=v=>!!v&&G.cols.a.some(x=>x&&norm(x)===norm(v)),theirs=v=>!!v&&!ours(v)&&(norm(v)===norm(G.them)||G.cols.b.some(x=>x&&norm(x)===norm(v)));
-  U.v[i]=[G.rows.filter(r=>ours(r.ok)).length,G.rows.filter(r=>ours(r.od)).length];T.v[i]=[G.rows.filter(r=>theirs(r.ok)).length,G.rows.filter(r=>theirs(r.od)).length];
-  G.cols.a.forEach(n=>{if(n&&!rgEx(G,n)&&!isNA(n)){const c=cn(n),p=add('a'+norm(c),c,`rgb(${k1})`,'a');p.v[i]=p.v[i]||[0,0]}});
-  G.rows.forEach(r=>[['ok',0],['od',1]].forEach(([f,j])=>{const v=r[f];if(!v||rgEx(G,v))return;if(ours(v)){const c=cn(v),p=add('a'+norm(c),c,`rgb(${k1})`,'a');(p.v[i]=p.v[i]||[0,0])[j]++}else if(theirs(v)&&norm(v)!==norm(G.them)&&!/^opp \d$/i.test(v)){const p=add('b'+norm(v),v,`rgb(${k2})`,'b');(p.v[i]=p.v[i]||[0,0])[j]++}}))});
- const L=[...P.values()];
- return opDuelH(maps.map(x=>({s:'Map '+(s.maps.indexOf(x.m)+1),l:mapCanon(x.m)||x.m})),[U,...L.filter(p=>p.t==='a'),T,...L.filter(p=>p.t==='b')],'OPK-OPD: who got each round\'s first kill, and who died first');
+ const cn=rosCanonOf(scr.roster||[]),P=new Map(),get=n=>{const c=cn(n),k=norm(c);if(!P.has(k))P.set(k,{n:c,v:maps.map(()=>null),kN:0,kW:0,dN:0,dW:0});return P.get(k)};
+ const M=maps.map(({G},i)=>{const ours=v=>!!v&&!rgEx(G,v)&&!isNA(v)&&G.cols.a.some(x=>x&&norm(x)===norm(v));
+  G.cols.a.forEach(n=>{if(n&&!rgEx(G,n)&&!isNA(n)){const p=get(n);p.v[i]=p.v[i]||[0,0]}});
+  const K=G.rows.filter(r=>ours(r.ok)),D=G.rows.filter(r=>ours(r.od));
+  K.forEach(r=>{const p=get(r.ok);(p.v[i]=p.v[i]||[0,0])[0]++;p.kN++;if(r.res==='W')p.kW++});D.forEach(r=>{const p=get(r.od);(p.v[i]=p.v[i]||[0,0])[1]++;p.dN++;if(r.res==='W')p.dW++});
+  return{K,D}});
+ const K=M.flatMap(x=>x.K),D=M.flatMap(x=>x.D),all=[K.length,D.length],tot=maps.length>1;
+ const pc=(w,n)=>n?Math.round(w/n*100)+'%':'—',wn=l=>l.filter(r=>r.res==='W').length,sd=s=>[K.filter(r=>r.side===s).length,D.filter(r=>r.side===s).length];
+ const pcC=(w,n)=>`<span class="odpc" title="${n?w+' of '+n+' rounds won':'none'}">${pc(w,n)}</span>`;
+ const tile=(l,v,c='',sub='')=>`<div class="odst${c}"><small>${l}</small><b>${v}</b>${sub?`<em>${sub}</em>`:''}</div>`;
+ const tiles=`<div class="odsg">${tile('OPK',all[0],' up','opening kills')}${tile('OPD',all[1],' dn','opening deaths')}${tile('Duels won',pc(all[0],all[0]+all[1]),'',all[0]+all[1]+' duels')}${tile('Won after OPK',pc(wn(K),K.length),'',wn(K)+' of '+K.length+' rounds')}${tile('Won after OPD',pc(wn(D),D.length),'',wn(D)+' of '+D.length+' rounds')}${tile('Attack',opPill(sd('attack')),'','OPK-OPD')}${tile('Defense',opPill(sd('defense')),'','OPK-OPD')}</div>`;
+ const hd=`<thead><tr><th scope="col"><span class="vh">Player</span></th>${maps.map(x=>`<th scope="col"><small>Map ${s.maps.indexOf(x.m)+1}</small>${esc(mapCanon(x.m)||x.m)}</th>`).join('')}${tot?'<th scope="col" class="ser"><small>All maps</small>Series</th>':''}<th scope="col" class="ser"><small>Round won</small>after OPK</th><th scope="col"><small>Round won</small>after OPD</th></tr></thead>`;
+ const team=`<tr class="tm"><th scope="row">${esc(maps[0].G.us)}</th>${M.map(x=>`<td>${opPill([x.K.length,x.D.length])}</td>`).join('')}${tot?`<td class="ser">${opPill(all)}</td>`:''}<td class="ser">${pcC(wn(K),K.length)}</td><td>${pcC(wn(D),D.length)}</td></tr>`;
+ const wrow=(l,f)=>`<tr class="odw"><th scope="row">${l}</th>${M.map(x=>`<td>${pcC(wn(x[f]),x[f].length)}</td>`).join('')}${tot?`<td class="ser">${pcC(wn(f==='K'?K:D),(f==='K'?K:D).length)}</td>`:''}<td class="ser"></td><td></td></tr>`;
+ const pl=[...P.values()].map(p=>`<tr><th scope="row">${esc(p.n)}</th>${p.v.map(v=>`<td>${opPill(v)}</td>`).join('')}${tot?`<td class="ser">${opPill(opSum(p.v))}</td>`:''}<td class="ser">${pcC(p.kW,p.kN)}</td><td>${pcC(p.dW,p.dN)}</td></tr>`).join('');
+ return `<section class="cd mvc odc" style="--tc:rgb(${k1})"><div class="odh"><h2>Opening duels</h2><span class="mu">${esc(maps[0].G.us)} · OPK: got the round's first kill · OPD: died first</span></div>${tiles}${opBar(all)}<div class="odsc"><table class="odtb">${hd}<tbody>${team}${tot?wrow('Won after OPK','K')+wrow('Won after OPD','D'):''}${pl}</tbody></table></div></section>`;
 }
 // a game: from each map's scoreboard (Entry K / Entry D), across every map of its series, in this page's team order
 function gmOpH(r,c1,c2){
@@ -9984,7 +9996,7 @@ function srView(G,KU=SR_US,KT=SR_THEM){
  const ops=(r,t)=>{const l=r[t].map((o,j)=>({o,p:rgEx(G,nm(t,j))?'':nm(t,j)})).filter(x=>x.o);return l.length?`<span class="mvo">${l.map(x=>`<span title="${esc((x.p?x.p+': ':'')+x.o)}">${isNA(x.o)?'<span class="mu" style="font-size:11px">N/A</span>':opIcon(x.o)}<span style="position:absolute;left:-9999px">${esc((x.p?x.p+' ':'')+x.o)}</span></span>`).join('')}</span>`:'<span class="mu">—</span>'};
  const ours=v=>!!v&&G.cols.a.some(x=>x&&norm(x)===norm(v)),theirs=v=>!!v&&(norm(v)===norm(G.them)||G.cols.b.some(x=>x&&norm(x)===norm(v)));
  const who=v=>v&&!rgEx(G,v)?`<b style="font-weight:600;color:rgb(${ours(v)?KU:theirs(v)?KT:'236,232,240'})">${esc(v)}</b>`:'<span class="mu">—</span>';
- const opT=opn?(()=>{const n=(f,t)=>rows.filter(r=>t(r[f])).length;return `<div class="srop"><span><b>Opening duels (OPK-OPD)</b> <span style="color:rgb(${KU})">${esc(G.us)}</span> ${opRec([n('ok',ours),n('od',ours)])} · <span style="color:rgb(${KT})">${esc(G.them)}</span> ${opRec([n('ok',theirs),n('od',theirs)])}</span></div>`})():'';
+ const opT=opn?(()=>{const n=(f,t)=>rows.filter(r=>t(r[f])).length;return `<div class="srop"><span><b>Opening duels</b> <span style="color:rgb(${KU})">${esc(G.us)}</span> OPK <b style="color:#6ee69a">${n('ok',ours)}</b> · OPD <b style="color:#ff9d9d">${n('od',ours)}</b></span></div>`})():'';
  const body=L.map(x=>{const r=x.r,empty=srEmpty(r);return `<tr id="srr-${k}-${r.n}" style="vertical-align:middle;--rc:${x.rc}"><td class="num" style="font-weight:600">${r.n}</td><td>${r.side==='attack'?'Attack':r.side==='defense'?'Defense':'<span class="mu">—</span>'}</td>${empty?`<td colspan="${(opn?8:4)+(pln?1:0)+(dfn?1:0)}" class="mu">No data for this round</td>`:`<td><b style="font-weight:600;color:rgb(${x.rc})">${r.res==='W'?esc(G.us):r.res==='L'?esc(G.them):'Not set'}</b></td><td style="white-space:normal;min-width:120px">${r.site?esc(r.site):'<span class="mu">—</span>'}</td>${pln?`<td>${r.pl==='yes'?(pby(r)&&!rgEx(G,pby(r))?who(pby(r)):'Planted'):'<span class="mu">—</span>'}</td>`:''}${dfn?`<td>${r.df?(dby(r)&&!rgEx(G,dby(r))?who(dby(r)):'Defused'):'<span class="mu">—</span>'}</td>`:''}<td>${ops(r,'a')}</td><td>${ops(r,'b')}</td>${opn?`<td>${who(r.tk)}</td><td>${who(r.td)}</td><td>${who(r.ok)}</td><td>${who(r.od)}</td>`:''}`}</tr>`}).join('');
  const pl=t=>G.cols[t].filter(n=>n&&!rgEx(G,n)).join(', ');
  const sb=G.sb&&G.sb.some(x=>x.k!=null||x.d!=null||x.a!=null)?(()=>{const P=[...G.cols.a.map((n,j)=>({t:'a',j,n})),...G.cols.b.map((n,j)=>({t:'b',j,n}))].filter(p=>!rgEx(G,p.n)).filter(p=>(p.n&&!(p.t==='b'&&G.fixB))||G.sb.some(x=>x.t===p.t&&x.j===p.j&&(x.k!=null||x.d!=null||x.a!=null))||rows.some(r=>p.n&&(norm(r.ok)===norm(p.n)||norm(r.od)===norm(p.n)))),v=(p,f)=>G.sb.find(x=>x.t===p.t&&x.j===p.j)?.[f],cnt=(f,n)=>n?rows.filter(r=>norm(r[f])===norm(n)).length:0;
