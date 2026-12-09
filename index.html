@@ -4891,7 +4891,7 @@ function rp3Build(T,cv){
   const trail=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:col,transparent:true,opacity:.85,depthTest:false}));trail.renderOrder=11;scene.add(trail);
   scene.add(grp);pl.set(tr.username,{tr,grp,body,ring,icon,im,fov,name,trail})});
  const cx=(bx[0]+bx[1])/2,cy=(bx[2]+bx[3])/2,span=Math.max(30,bx[1]-bx[0],bx[3]-bx[2]);
- rp3={T,cv,ren,scene,cam,key:v.key+'|'+F3.length+'|'+floors.length,R,floors:F3,hs,ds:hs.slice(),pl,c0:{tx:cx,ty:hs[0]??0,tz:-cy,dist:span*1.15,yaw:-0.6,pitch:0.95}};
+ rp3={pool:{},tex:new Map(),T,cv,ren,scene,cam,key:v.key+'|'+F3.length+'|'+floors.length,R,floors:F3,hs,ds:hs.slice(),pl,c0:{tx:cx,ty:hs[0]??0,tz:-cy,dist:span*1.15,yaw:-0.6,pitch:0.95}};
  rp3.view={...rp3.c0,...(v.cam3||{})};
 }
 function rp3Draw(){
@@ -4915,13 +4915,59 @@ function rp3Draw(){
   if(!o.icon.material.map&&o.im?.complete&&o.im.naturalWidth){o.icon.material.map=rp3Tex(T,o.im);o.icon.material.needsUpdate=true}
   o.icon.visible=!!o.icon.material.map;o.fov.visible=!dead&&v.fov!=='off'&&p.yaw!=null;if(o.fov.visible){o.fov.rotation.y=p.yaw*Math.PI/180;o.fov.scale.setScalar(v.fov==='pointer'?0.35:1)}
   o.name.visible=!dead&&(v.names||v.shown?.has(o.tr.username)||v.follow===o.tr.username);
-  if(v.trail&&!dead){const pts=[];for(const q of o.tr.points){if(q[0]<t-3)continue;if(q[0]>t)break;const [a,b,c]=rp3P(q[1],q[2],q[3]);pts.push(new T.Vector3(a,b+0.08,c))}pts.push(new T.Vector3(X,Y+0.08,Z));o.trail.geometry.setFromPoints(pts);o.trail.visible=pts.length>1}else o.trail.visible=false});
+  if(v.trail&&!dead){const pts=[];for(const q of o.tr.points){if(q[0]<t-3)continue;if(q[0]>t)break;const [a,b,c]=rp3P(q[1],q[2],q[3]);pts.push(new T.Vector3(a,b+0.08,c))}pts.push(new T.Vector3(X,Y+0.08,Z));o.trail.geometry.dispose();o.trail.geometry=new T.BufferGeometry().setFromPoints(pts);o.trail.visible=pts.length>1}else o.trail.visible=false});
+ rp3Util(r,v,K,fl=>!(one&&!v.others&&fl!==v.floor));
  // camera: around a point, following a player when one is picked
  const c=r.view;if(v.follow){const o=r.pl.get(v.follow);if(o?.grp.visible){c.tx+=(o.grp.position.x-c.tx)*0.25;c.ty+=(o.grp.position.y-c.ty)*0.25;c.tz+=(o.grp.position.z-c.tz)*0.25}}
  const cp=Math.cos(c.pitch);r.cam.position.set(c.tx+c.dist*cp*Math.sin(c.yaw),c.ty+c.dist*Math.sin(c.pitch),c.tz+c.dist*cp*Math.cos(c.yaw));r.cam.lookAt(c.tx,c.ty,c.tz);
  r.ren.render(r.scene,r.cam);v.cam3={...c};
  const n=document.getElementById('rp3msg');if(n)n.textContent=v.ms.cal?'':'Map not lined up yet: positions only, no floor plan.';
  return true;
+}
+// 3D: drones, reinforced walls and hatches, gadgets, utility (clouds, throws, things put down) and opened walls, the same
+// ones at the same times as the 2D view. Objects are kept in pools and reused frame to frame.
+function rp3Get(r,kind,make){const p=r.pool[kind]||(r.pool[kind]={l:[],i:0});let o=p.l[p.i];if(!o){o=make();r.scene.add(o);p.l.push(o)}p.i++;o.visible=true;return o}
+function rp3TexOf(r,img){if(!img||!img.complete||!img.naturalWidth)return null;let t=r.tex.get(img);if(!t){t=rp3Tex(r.T,img);r.tex.set(img,t)}return t}
+function rp3Star(r){if(r.star)return r.star;const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.translate(64,64);g.fillStyle='#ffb300';g.strokeStyle='#111';g.lineWidth=6;g.beginPath();for(let j=0;j<16;j++){const an=j*Math.PI/8,q=j%2?34:60;g.lineTo(Math.cos(an)*q,Math.sin(an)*q)}g.closePath();g.fill();g.stroke();r.star=new r.T.CanvasTexture(c);r.star.colorSpace=r.T.SRGBColorSpace;return r.star}
+function rp3Util(r,v,K,vis){
+ const T=r.T,R=v.R,t=v.t,end=rpEnd(),one=v.team>=0?v.team:-1,rz=rpRoofZ(R),tm=u=>one>=0&&u.teamIndex>=0&&u.teamIndex!==one;
+ for(const k in r.pool)r.pool[k].i=0;
+ // an icon standing over a spot, with a ring on the ground in the owner's colour
+ const icon=(x,y,z,img,col,sz=1,lift=0.7,ring=true)=>{const s=rp3Get(r,'icon',()=>{const o=new T.Sprite(new T.SpriteMaterial({transparent:true,depthTest:false}));o.renderOrder=14;return o}),tx=rp3TexOf(r,img),[X,Y,Z]=rp3P(x,y,z);
+  s.material.map=tx;s.material.color.set(tx?'#ffffff':col);s.material.needsUpdate=true;s.position.set(X,Y+lift*K,Z);s.scale.set(sz*K,sz*K,1);
+  if(ring){const m=rp3Get(r,'uring',()=>{const o=new T.Mesh(new T.RingGeometry(0.34,0.5,20).rotateX(-Math.PI/2),new T.MeshBasicMaterial({transparent:true,depthTest:false,side:T.DoubleSide}));o.renderOrder=12;return o});m.material.color.set(col);m.position.set(X,Y+0.05,Z);m.scale.setScalar(K*sz)}};
+ // a cloud of smoke, gas or fire: a flat see-through dome
+ const cloud=(x,y,z,rad,rgb,a=1)=>{const m=rp3Get(r,'cloud',()=>{const o=new T.Mesh(new T.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2),new T.MeshBasicMaterial({transparent:true,depthWrite:false,side:T.DoubleSide}));o.renderOrder=9;return o}),[X,Y,Z]=rp3P(x,y,z);m.material.color.set(`rgb(${rgb})`);m.material.opacity=0.34*a;m.position.set(X,Y+0.05,Z);m.scale.set(rad,Math.max(0.8,rad*0.45),rad)};
+ const flOk=z=>vis(rpFloorOf(z));
+ // drones
+ if(v.drones!=='off')(R.drones||[]).forEach(d=>{if(one>=0&&d.teamIndex!==one)return;const P0=d.points;if(!P0.length||t<P0[0][0]||t>P0[P0.length-1][0])return;const q=rpAt(d,t);if(!q||q.z>rz+.5)return;const fl=rpFloorOf(q.z);if(!vis(fl)||(v.drones==='floor'&&v.ms.cal&&!v.sheet&&fl!==v.floor))return;
+  const col=d.owner?rpPlCol(R,d.owner):d.teamIndex!=null?rpTeamCol(d.teamIndex):'#ddd';icon(q.x,q.y,q.z,rpImage('gadgets/'+({Yokai:'echo','Shock Drone':'shockdrone','RCE-Ratero':'ratero'}[d.kind]||'drone')+'.png'),col,0.95,0.55);
+  if(q.yaw!=null){const m=rp3Get(r,'darr',()=>{const g=new T.ConeGeometry(0.22,0.7,10).rotateZ(-Math.PI/2);g.translate(0.85,0,0);const o=new T.Mesh(g,new T.MeshBasicMaterial({depthTest:false,transparent:true}));o.renderOrder=13;return o}),[X,Y,Z]=rp3P(q.x,q.y,q.z);m.material.color.set(col);m.position.set(X,Y+0.15,Z);m.rotation.set(0,q.yaw*Math.PI/180,0);m.scale.setScalar(K)}});
+ // reinforced walls (standing panels) and hatches (flat), in the defenders' colour; see-through once opened
+ const defI=(R.teams||[]).findIndex(x=>x.role==='Defense'),dc=rpTeamCol(defI);
+ if(one<0||one===defI)(R.reinforced||[]).forEach(f=>{if(t<f.t||(f.end&&t>f.end))return;if(!flOk(f.z+0.3))return;if(!f.hatch&&v.ms.cal&&!rpWallSnap(f,v.ms,f.z+0.3,2))return;
+  const m=rp3Get(r,'panel',()=>{const o=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({transparent:true}));o.renderOrder=12;const e=new T.LineSegments(new T.EdgesGeometry(o.geometry),new T.LineBasicMaterial({color:0x111111,transparent:true,opacity:.8}));o.add(e);return o}),open=f.open&&t>=f.open&&v.util!==false,[X,Y,Z]=rp3P(f.x,f.y,f.z);
+  m.material.color.set(open?'#ffffff':dc);m.material.opacity=open?0.35:0.92;
+  if(f.hatch){m.scale.set(1.3,0.12,1.3);m.position.set(X,Y+0.08,Z);m.rotation.set(0,0,0)}else{m.scale.set(1.9,2.5,0.16);m.position.set(X,Y+1.25,Z);m.rotation.set(0,(f.a||0)*Math.PI/180,0)}});
+ // gadgets: flying to where they land, then sitting there
+ for(const gd of R.gadgets||[]){if(t<(gd.t0||gd.t)||(gd.end&&t>gd.end)||(one>=0&&gd.teamIndex!==one))continue;const nm=rpGadName(gd,R);{const th=RP_THROWN[nm];if(th&&t>gd.t+th)continue}if(!flOk(gd.z+0.3))continue;
+  const own=rpGadOwner(gd,R),col=own?rpPlCol(R,own):rpTeamCol(gd.teamIndex),img=nm&&rpGadImg(nm)?rpImage('gadgets/'+rpGadImg(nm)+'.png'):null;
+  if(gd.t0&&t<gd.t){const k=(t-gd.t0)/Math.max(0.05,gd.t-gd.t0);icon(gd.sx+(gd.x-gd.sx)*k,gd.sy+(gd.y-gd.sy)*k,gd.z,img,col,0.85,0.7+Math.sin(Math.PI*k)*2.2,false)}else icon(gd.x,gd.y,gd.z,img,col,0.85,0.55)}
+ if(v.util!==false){
+  // smoke grenades that went off
+  for(const gd of R.gadgets||[]){if(tm(gd)||rpGadName(gd,R)!=='Smoke Grenade')continue;const t0=gd.end||gd.t+1.5;if(t<t0||t>t0+RP_CLOUD[0]||!flOk(gd.z+0.3))continue;cloud(gd.x,gd.y,gd.z,RP_CLOUD[1],RP_CLOUD[2])}
+  (R.utility||[]).forEach(u=>{if(t<u.t0||tm(u)||!flOk(u.z+0.3))return;const d=RP_USE[u.what]||[''],col=u.teamIndex>=0?rpTeamCol(u.teamIndex):'#ffb020',img=rpGadPic(u.what);
+   if(d[1]){const e=Math.min(u.end||1e9,u.t0+d[1]);if(t<=e)cloud(u.x,u.y,u.z,d[2],d[3]);return}
+   if(u.what==='Trax Stingers'||u.what==='R.O.U. Screen'){if(t<=(u.end||(u.what==='R.O.U. Screen'?u.t0+40:1e9)))icon(u.x,u.y,u.z,img,col,0.7,0.4);return}
+   if(t<u.t){const k=Math.max(0,(t-u.t0)/Math.max(0.01,u.t-u.t0));icon(u.sx+(u.x-u.sx)*k,u.sy+(u.y-u.sy)*k,u.z,img,col,0.75,0.7+Math.sin(Math.PI*k)*2,false);return}
+   const stays={'EMP Grenade':0.2,'Sonic Burst':0.05,'Pest':end,'Argus Camera':999,'Noor Gadget':4,'Gu Mine':999,'X-KAIROS Pellets':8,'Airjab':999,'Candela':4,'Kawan Hive':4,'Concussion Launcher':2,'LV Lance':2,'Cluster Grenades':2}[u.what]||0.3,e=u.end||Math.min(end,u.t+stays);
+   if(u.what==='Smoke Bolt'&&t>=e&&t<=e+RP_CLOUD[0])cloud(u.x,u.y,u.z,RP_CLOUD[1],RP_CLOUD[2]);
+   if(t<=e&&u.what!=='Candela Flash')icon(u.x,u.y,u.z,img,col,0.85,0.55)});
+  // walls, hatches and floors opened: a burst from when they opened to the end of the round
+  (R.openings||[]).forEach(u=>{if(t<u.t||tm(u)||!flOk(u.z+0.3))return;const s=rp3Get(r,'star',()=>{const o=new T.Sprite(new T.SpriteMaterial({map:rp3Star(r),transparent:true,depthTest:false}));o.renderOrder=14;return o}),[X,Y,Z]=rp3P(u.x,u.y,u.z),big=u.hard?1:0.75,pop=t<u.t+0.6?1+(0.6-(t-u.t))*1.2:1;s.position.set(X,Y+0.9*K,Z);s.scale.set(1.2*K*big*pop,1.2*K*big*pop,1);
+   const im=rpGadImg(u.what)?rpGadPic(u.what):null;if(im)icon(u.x,u.y,u.z,im,'#ffb300',0.6*big,0.9,false)});
+ }
+ for(const k in r.pool){const p=r.pool[k];for(let j=p.i;j<p.l.length;j++)p.l[j].visible=false}
 }
 function rp3Fit(){if(rp3&&rpv){rp3.view={...rp3.c0};rpv.cam3=null;rpv.follow='';rpDraw()}}
 // mouse: drag turns, right-drag or Shift-drag moves, wheel zooms; one finger turns on a touch screen
