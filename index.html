@@ -4929,6 +4929,53 @@ function rp3Draw(){
 function rp3Get(r,kind,make){const p=r.pool[kind]||(r.pool[kind]={l:[],i:0});let o=p.l[p.i];if(!o){o=make();r.scene.add(o);p.l.push(o)}p.i++;o.visible=true;return o}
 function rp3TexOf(r,img){if(!img||!img.complete||!img.naturalWidth)return null;let t=r.tex.get(img);if(!t){t=rp3Tex(r.T,img);r.tex.set(img,t)}return t}
 function rp3Star(r){if(r.star)return r.star;const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.translate(64,64);g.fillStyle='#ffb300';g.strokeStyle='#111';g.lineWidth=6;g.beginPath();for(let j=0;j<16;j++){const an=j*Math.PI/8,q=j%2?34:60;g.lineTo(Math.cos(an)*q,Math.sin(an)*q)}g.closePath();g.fill();g.stroke();r.star=new r.T.CanvasTexture(c);r.star.colorSpace=r.T.SRGBColorSpace;return r.star}
+// 3D: what players do with their own abilities, as in 2D: a ring filling up while they hold a gadget, cloaks and
+// scanners while they are on, scans out to what they hit, and pulses, beams and cones when an ability is used
+function rp3Uses(r,v,K,vis,icon){
+ const T=r.T,R=v.R,t=v.t,one=v.team>=0?v.team:-1,deaths=R.clock?.deaths||{},tm=u=>one>=0&&u.teamIndex>=0&&u.teamIndex!==one;
+ const alive=n=>deaths[n]==null||t<deaths[n];
+ const at=(n,tt)=>{const tr=(R.tracks||[]).find(x=>x.username===n);if(!tr)return null;const q=rpAt(tr,tt);if(!q)return null;const fl=rpFloorOf(q.z);if(!vis(fl))return null;const [X,Y,Z]=rp3P(q.x,q.y,q.z);return{X,Y,Z,q,yaw:q.yaw!=null?q.yaw*Math.PI/180:0}};
+ const mat=o=>{o.renderOrder=13;return o};
+ // a flat ring on the ground; arc < 1 draws only part of it (filling round from the top)
+ const ring=(P,rad,rgb,a,arc=1,w=0.12)=>{const m=rp3Get(r,'abring',()=>mat(new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({transparent:true,depthTest:false,side:T.DoubleSide}))));const key=Math.round(arc*48)+'|'+w;
+  if(m.userData.k!==key){m.geometry.dispose();m.geometry=new T.RingGeometry(1-w,1,48,1,Math.PI/2,-Math.max(0.02,arc)*Math.PI*2).rotateX(-Math.PI/2);m.userData.k=key}
+  m.material.color.set(`rgb(${rgb})`);m.material.opacity=Math.max(0,Math.min(1,a));m.position.set(P.X,P.Y+0.07,P.Z);m.scale.setScalar(Math.max(0.05,rad))};
+ const disc=(P,rad,rgb,a)=>{const m=rp3Get(r,'abdisc',()=>mat(new T.Mesh(new T.CircleGeometry(1,40).rotateX(-Math.PI/2),new T.MeshBasicMaterial({transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide}))));m.material.color.set(`rgb(${rgb})`);m.material.opacity=a;m.position.set(P.X,P.Y+0.06,P.Z);m.scale.setScalar(rad)};
+ // a see-through cone on the ground in front of a player
+ const cone=(P,ang,w,L,rgb,a)=>{const m=rp3Get(r,'abcone',()=>mat(new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide}))));if(m.userData.w!==w){m.geometry.dispose();m.geometry=new T.CircleGeometry(1,24,-w,w*2).rotateX(-Math.PI/2);m.userData.w=w}
+  m.material.color.set(`rgb(${rgb})`);m.material.opacity=Math.max(0,a);m.position.set(P.X,P.Y+0.08,P.Z);m.rotation.set(0,ang,0);m.scale.setScalar(Math.max(0.05,L))};
+ // a line from one spot to another, at chest height
+ const beam=(A,B,rgb,a)=>{const l=rp3Get(r,'abbeam',()=>{const o=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({transparent:true,depthTest:false}));o.renderOrder=13;return o});l.geometry.dispose();l.geometry=new T.BufferGeometry().setFromPoints([new T.Vector3(A.X,A.Y+1.2,A.Z),new T.Vector3(B.X,B.Y+1.2,B.Z)]);l.material.color.set(`rgb(${rgb})`);l.material.opacity=Math.max(0,a)};
+ const fwd=(P,ang,d)=>({X:P.X+Math.cos(ang)*d,Y:P.Y,Z:P.Z-Math.sin(ang)*d});
+ const r1=1.1*K;
+ (R.uses||[]).forEach(u=>{
+  if(t<u.t||tm(u))return;const nm=rpUseName(u),rgb=RP_ABIL[nm]||'255,255,255',dt=t-u.t;
+  if(u.kind==='hold'){
+   const e=u.end||u.t;if(t>e+0.25||!alive(u.owner))return;const P=at(u.owner,t);if(!P)return;const k=Math.min(1,dt/Math.max(0.3,e-u.t));
+   const c=RP_ABIL[nm]?rgb:u.what==='Reinforcement'||u.what==='Barricade'?'159,208,255':'255,241,118';ring(P,r1,'0,0,0',0.5,1,0.2);ring(P,r1,c,1,k,0.2);
+   if(nm==='Cardiac Sensor')for(let j=0;j<2;j++){const z=(t*0.9+j*0.5)%1;cone(P,P.yaw,0.5,9*z,rgb,0.35*(1-z))}
+   if(nm==='Soliton Radar'){const z=(t*0.8)%1;ring(P,r1+z*8,rgb,0.7*(1-z))}
+   if(nm!=='Reinforcement'&&nm!=='Barricade'&&nm!=='Detonator')icon(P.q.x,P.q.y,P.q.z,rpGadPic(nm),`rgb(${rgb})`,0.75,3.1,false);
+   return}
+  if(u.kind==='on'){
+   if(t>u.end||!alive(u.owner))return;const P=at(u.owner,t);if(!P)return;
+   if(/Cloak|Presence/.test(nm)){ring(P,r1+Math.sin(t*4)*0.08,rgb,0.95);disc(P,r1,rgb,0.28)}
+   else{cone(P,P.yaw,0.75,8,rgb,0.3);const z=(t*0.8)%1;ring(P,8*z,rgb,0.6*(1-z),0.24,0.04);ring(P,r1,rgb,0.9)}
+   return}
+  if(u.kind==='scan'){
+   if(t>(u.end||u.t+1))return;const P=at(u.owner,t);if(!P||!alive(u.owner))return;const fl=rpFloorOf(u.z+0.3);if(!vis(fl))return;const [X,Y,Z]=rp3P(u.x,u.y,u.z),B={X,Y,Z};beam(P,B,rgb,0.8);ring(P,r1,rgb,0.9);ring(B,0.9*K,rgb,1,1,0.25);return}
+  if(dt>2.4)return;const k=Math.min(1,dt/1.6),f=1-k,P=at(u.owner,t);if(!P)return;
+  if(nm==='EE-ONE-D Scan'){for(let j=0;j<4;j++){const z=dt/2.4-j*0.15;if(z>0&&z<1)ring(P,r1+z*38,rgb,1-z,1,0.02)}for(const p of R.players||[]){if(p.teamIndex===u.teamIndex||!alive(p.username))continue;const e=at(p.username,t),b=at(p.username,t-0.35);if(e&&b&&Math.hypot(e.q.x-b.q.x,e.q.y-b.q.y)>0.25)ring(e,r1,rgb,0.95,1,0.2)}}
+  else if(nm==='Adrenal Surge'){ring(P,r1+k*3,rgb,f);for(const p of R.players||[]){if(p.teamIndex!==u.teamIndex||p.username===u.owner||!alive(p.username))continue;const e=at(p.username,t);if(e){beam(P,e,rgb,f*0.9);ring(e,r1,rgb,0.9)}}}
+  else if(nm==='Logic Bomb Call'){for(const p of R.players||[]){if(p.teamIndex===u.teamIndex||!alive(p.username))continue;const e=at(p.username,t);if(e){beam(P,e,rgb,f);ring(e,r1+((dt*3)%1)*0.6*K,rgb,1-((dt*3)%1))}}}
+  else if(nm==='CCE Shock')for(const w of [-0.15,0,0.15])beam(P,fwd(P,P.yaw+w,6),rgb,f);
+  else if(nm==='DeathMARK'||nm==='Pantheon Shell'){for(let j=0;j<3;j++){const z=k-j*0.2;if(z>0&&z<1)ring(P,r1+z*5,rgb,1-z)}}
+  else if(nm==='Garra Hook'){const L=8*Math.min(1,dt*2),E=fwd(P,P.yaw,L);beam(P,E,rgb,f);ring(E,0.4,rgb,f)}
+  else if(nm==='Breaching Hammer')cone(P,P.yaw,0.6,Math.max(1.4,r1+0.2),rgb,0.6*f);
+  else if(/Shield/.test(nm)&&nm!=='Flash Shield')cone(P,P.yaw,0.8,r1+0.4,rgb,Math.max(0,1-dt/2.4)*0.7);
+  else cone(P,P.yaw,nm==='Flash Shield'?0.6:0.8,(nm==='Flash Shield'?5:9)*(0.4+0.6*Math.min(1,dt*3)),rgb,0.85*f);
+ });
+}
 function rp3Util(r,v,K,vis){
  const T=r.T,R=v.R,t=v.t,end=rpEnd(),one=v.team>=0?v.team:-1,rz=rpRoofZ(R),tm=u=>one>=0&&u.teamIndex>=0&&u.teamIndex!==one;
  for(const k in r.pool)r.pool[k].i=0;
@@ -4954,6 +5001,7 @@ function rp3Util(r,v,K,vis){
   const own=rpGadOwner(gd,R),col=own?rpPlCol(R,own):rpTeamCol(gd.teamIndex),img=nm&&rpGadImg(nm)?rpImage('gadgets/'+rpGadImg(nm)+'.png'):null;
   if(gd.t0&&t<gd.t){const k=(t-gd.t0)/Math.max(0.05,gd.t-gd.t0);icon(gd.sx+(gd.x-gd.sx)*k,gd.sy+(gd.y-gd.sy)*k,gd.z,img,col,0.85,0.7+Math.sin(Math.PI*k)*2.2,false)}else icon(gd.x,gd.y,gd.z,img,col,0.85,0.55)}
  if(v.util!==false){
+  rp3Uses(r,v,K,vis,icon);
   // smoke grenades that went off
   for(const gd of R.gadgets||[]){if(tm(gd)||rpGadName(gd,R)!=='Smoke Grenade')continue;const t0=gd.end||gd.t+1.5;if(t<t0||t>t0+RP_CLOUD[0]||!flOk(gd.z+0.3))continue;cloud(gd.x,gd.y,gd.z,RP_CLOUD[1],RP_CLOUD[2])}
   (R.utility||[]).forEach(u=>{if(t<u.t0||tm(u)||!flOk(u.z+0.3))return;const d=RP_USE[u.what]||[''],col=u.teamIndex>=0?rpTeamCol(u.teamIndex):'#ffb020',img=rpGadPic(u.what);
