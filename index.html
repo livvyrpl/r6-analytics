@@ -2016,6 +2016,7 @@ const rdTabs=()=>`<div class="row" style="gap:8px;margin-bottom:16px;overflow-x:
 // the players with rounds who can be picked: everyone for coaches and captains, only themselves for a player
 function rdNames(all){
  const exK=an.exK||new Set(),m=new Map();all.forEach(x=>x.ps.forEach(p=>{const k=norm(p.n);if(k&&k!=='n/a'&&!exK.has(k))m.set(k,p.n)}));{const cn=an.canon||(n=>n);rdPx().forEach(x=>{const n=plBare(cn(x.player_username)),k=norm(n);if(k&&!exK.has(k)&&!m.has(k))m.set(k,n)})}
+ const RS=new Set((an.ros||[]).filter(r=>r.kind!=='ex'&&!['coach','analyst','staff'].includes(r.kind)).map(r=>norm(plBare(r.name))));if(RS.size)for(const [k,n] of m)if(!RS.has(norm(n)))m.delete(k);
  const mine=rosMine(an.ros),l=[...m.values()].sort((a,b)=>a.localeCompare(b));
  return plAllOk()?l:l.filter(n=>rosIs(mine,n));
 }
@@ -2118,14 +2119,14 @@ function rdOpsT(all){
  const L=rdUse(all),n=rdPl();if(!L.length)return '<div class="cd"><p>No rounds match these filters.</p></div>';
  const grp=(q,f,sd)=>new Map([...rdGrp(q,f)].filter(([o])=>{const s=opSide(o);return !s||s===sd}));
  const t=(box,title,sub,q,f,us,sd)=>{const l=[...grp(q,f,sd)].map(([o,x])=>({o,x,w:rdW(x)})).filter(x=>x.w.n).sort((a,b)=>b.w.n-a.w.n||a.o.localeCompare(b.o));
-  return box(title,sub,l.length?scTbl(us?['Operator','Our win %','Rounds','Opening duels']:['Operator','Our win %','Rounds','Won after OPK','Won after OPD'],l.map(({o,x,w})=>{const hit=k=>x.filter(y=>rdOpn(y,k)&&norm(y.ps.find(p=>norm(p.n)===norm(y.ow))?.op||'')===norm(o)),a=hit('k'),b=hit('d');return [`<button class="thb rdopb" data-a="rdop" data-o="${esc(o)}" data-k="${us?'op':'top'}" data-s="${us?sd:sd==='attack'?'defense':'attack'}" title="See these rounds"><span class="opr">${opIcon(o)}${esc(o)}</span></button>`,rdCell(w),x.length,...(us?[a.length+b.length?`<span style="color:#4ade80">${a.length}</span><span class="mu"> – </span><span style="color:#ff6b6b">${b.length}</span>`:'<span class="mu">—</span>']:[rdCell(x.filter(y=>rdOpn(y,'k'))),rdCell(x.filter(y=>rdOpn(y,'d')))])]}),[1,2,3,4]):'<p class="mu">None recorded.</p>')};
+  return box(title,sub,l.length?scTbl(us?['Operator',n?'Win % on it':'Our win %',n?'Their rounds':'Rounds','Opening duels']:['Operator','Our win %','Rounds','Won after OPK','Won after OPD'],l.map(({o,x,w})=>{const hit=k=>x.filter(y=>rdOpn(y,k)&&norm(y.ps.find(p=>norm(p.n)===norm(y.ow))?.op||'')===norm(o)),a=hit('k'),b=hit('d');return [`<button class="thb rdopb" data-a="rdop" data-o="${esc(o)}" data-k="${us?'op':'top'}" data-s="${us?sd:sd==='attack'?'defense':'attack'}" title="See these rounds"><span class="opr">${opIcon(o)}${esc(o)}</span></button>`,rdCell(w),x.length,...(us?[a.length+b.length?`<span style="color:#4ade80">${a.length}</span><span class="mu"> – </span><span style="color:#ff6b6b">${b.length}</span>`:'<span class="mu">—</span>']:[rdCell(x.filter(y=>rdOpn(y,'k'))),rdCell(x.filter(y=>rdOpn(y,'d')))])]}),[1,2,3,4]):'<p class="mu">None recorded.</p>')};
  const A=rdSide(L,'attack'),B=rdSide(L,'defense'),th=x=>[...new Set(x.theirs)];
  const T=[],oa=rdBest(grp(A,rdOur,'attack')),od=rdBest(grp(B,rdOur,'defense')),ea=rdBest(grp(A,th,'defense')),ed=rdBest(grp(B,th,'attack'));
  if(oa?.lo)T.push([RD_G,`Best attacker: <b>${esc(oa.hi.k)}</b>, ${oa.hi.w.p}% of rounds won.`],[RD_B,`Weakest attacker: <b>${esc(oa.lo.k)}</b>, ${oa.lo.w.p}%.`]);
  if(od?.lo)T.push([RD_G,`Best defender: <b>${esc(od.hi.k)}</b>, ${od.hi.w.p}% of rounds won.`],[RD_B,`Weakest defender: <b>${esc(od.lo.k)}</b>, ${od.lo.w.p}%.`]);
  if(ea?.lo&&ea.lo.w.p<50)T.push([RD_B,`Hardest defender to attack into: <b>${esc(ea.lo.k)}</b> (we win ${ea.lo.w.p}%).`]);
  if(ed?.lo&&ed.lo.w.p<50)T.push([RD_B,`Hardest attacker to stop: <b>${esc(ed.lo.k)}</b> (we win ${ed.lo.w.p}%).`]);
- return `${rdTake(T)}<h2 class="oph" style="margin-bottom:8px">${n?esc(n)+' playing':'Operators we play'}</h2>${rdOv(t(rdCard,'Attackers','',A,rdOur,1,'attack')+t(rdCard,'Defenders','',B,rdOur,1,'defense'))}
+ return `${rdTake(T)}<h2 class="oph" style="margin-bottom:8px">${n?esc(n)+'’s operators':'Operators we play'}</h2>${n?`<p class="mu" style="font-size:12.5px;margin:-4px 0 10px">Only rounds where ${esc(n)} played. Win % on it: how many of those rounds were won when ${esc(n)} was on that operator. Opening duels are ${esc(n)}’s own.</p>`:''}${rdOv(t(rdCard,'Attackers','',A,rdOur,1,'attack')+t(rdCard,'Defenders','',B,rdOur,1,'defense'))}
  ${rdFold('ops:vs','Against their operators','how we do against each enemy operator',rdOv(t(rdSub,'Against defenders','when we attack',A,th,0,'defense')+t(rdSub,'Against attackers','when we defend',B,th,0,'attack')))}<p class="mu" style="font-size:12.5px">Click an operator to see every round with them, won and lost. Hover a number to see the rounds won and lost. Faded numbers are from fewer than 5 rounds. The best and weakest need at least 5 rounds.</p>`;
 }
 function rdWeakT(all){
