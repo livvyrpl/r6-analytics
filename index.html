@@ -657,6 +657,13 @@ main .asrm{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}ma
 #lvlog .fi{height:30px;font-size:12.5px}
 body.lvon main,body.lvon main.mwide,body.lvon main.mfit,body.lvon footer{padding-left:304px!important}
 @media(max-width:900px){#lvlog{position:static;width:auto;margin:0 16px 16px}body.lvon main,body.lvon main.mwide,body.lvon main.mfit,body.lvon footer{padding-left:var(--side)!important}}
+/* trends on a game or scrim page */
+.trnd{gap:10px}.trnd h2{font-size:15px;font-weight:600}
+.trg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px 24px}
+.trg h3{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px}
+.trg ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.trg li{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.45}
+.trg li>i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px}
 </style>
 </head>
 <body>
@@ -1102,7 +1109,7 @@ function scrimDetail(){
  <div class="scrp">${head}
  <div id="sgaps">${scrGapBox(s)}</div>
  ${scr.mrErr?`<div class="cd"><p>${esc(scr.mrErr)}</p></div>`:''}${s.maps.length?'':`<div class="cd mvc"><p class="mu">No maps yet.${can?' Click Edit to add them.':''}</p></div>`}
- ${hero}${facts?`<div class="mvk">${facts}</div>`:''}${bans}${rounds}${rdy?scrOpH(s,k1,k2):''}${vn}
+ ${hero}${facts?`<div class="mvk">${facts}</div>`:''}${bans}${rdy?trSafe(()=>trendsH(scrTrendR(s),'','across the whole scrim')):''}${rounds}${rdy?scrOpH(s,k1,k2):''}${vn}
  ${s.our_bans.length||s.their_bans.length?`<div class="cd facts" style="display:grid">${s.our_bans.length?fact('Older bans (ours)',s.our_bans.join(', ')):''}${s.their_bans.length?fact('Older bans (theirs)',s.their_bans.join(', ')):''}</div>`:''}
  <div class="scrn"><section class="cd mvc" style="gap:6px"><h2 style="font-size:15px;font-weight:600">General notes</h2>${s.notes.trim()?`<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(s.notes)}</p>`:'<p class="mu">No notes.</p>'}</section>
  <section class="cd mvc" style="gap:8px"><h2 style="font-size:15px;font-weight:600">Player notes</h2>${scr.dErr?`<p>${esc(scr.dErr)}</p>`:!scr.pn?'<p class="mu">Loading…</p>':scrPnH(s,pnList,can)}</section></div></div>`;
@@ -8735,7 +8742,7 @@ function matchView(r,only){
  const sideRow=(x,c,k)=>{const rc=mvRGB(c).join(','),bx=(l,v)=>`<span class="bx" style="--rc:${rc}"><b>${v??0}</b><small>${l}</small></span>`;return `<div><span class="who">${mvLogo(x,c).replace('class="mvlg','class="mvlgs')}<b style="color:${c};text-shadow:0 0 12px ${c}66">${esc(x.name)}</b></span>${bx('Attack',r[k+'_atk'])}${bx('Defense',r[k+'_def'])}${ot?bx('OT attack',r[k+'_ot_atk'])+bx('OT defense',r[k+'_ot_def']):''}</div>`};
  const sides=hasSides?`<section class="cd mvc" style="gap:8px;margin-bottom:16px"><h2 style="font-size:15px;font-weight:600">Rounds won on each side</h2><div class="mvsd">${sideRow(T1,c1,'t1')}${sideRow(T2,c2,'t2')}</div></section>`:'';
  const chk=`<p style="font-size:12.5px;margin:0 0 12px">${checkTag(r)}${r.check_status==='mismatch'||oppIssues([{r,res,score:r.round_score,foe:r.opponent,map:r.map,date:r.match_date}]).length?' <button class="no" style="height:26px;font-size:12px;margin-left:6px" data-a="smok">Mark as reviewed</button>':''}</p>`;
- return `<div class="row wrap" style="justify-content:flex-end;gap:8px;margin-bottom:12px">${canEditS()?'<button class="go" data-a="smedit">Edit</button>':''}<button class="no" data-a="smback">${sco.fromPrep?'Back to Anti-Strat':'Back'}</button></div>${mvSeries(r,c1,c2)}${hero}<div id="wrtop">${wrongTop(r)}</div>${fixB(r)}${chk}${facts?`<div class="mvk">${facts}</div>`:''}${bans}${sides}${sbView(r,T1,T2,c1,c2)}${gmOpH(r,c1,c2)}${rdView(r,c1,c2)}`;
+ return `<div class="row wrap" style="justify-content:flex-end;gap:8px;margin-bottom:12px">${canEditS()?'<button class="go" data-a="smedit">Edit</button>':''}<button class="no" data-a="smback">${sco.fromPrep?'Back to Anti-Strat':'Back'}</button></div>${mvSeries(r,c1,c2)}${hero}<div id="wrtop">${wrongTop(r)}</div>${fixB(r)}${chk}${facts?`<div class="mvk">${facts}</div>`:''}${bans}${sides}${trSafe(()=>trendsH(gmTrendR(r),r.team,'this map','margin-bottom:16px'))}${sbView(r,T1,T2,c1,c2)}${gmOpH(r,c1,c2)}${rdView(r,c1,c2)}`;
 }
 function rdView(g,c1='#e07cc0',c2='#9b6bff',edit=false){
  const rs=gameRounds(g),addB='';
@@ -10293,6 +10300,64 @@ function scrOpH(s,k1=SR_US){
  const wrow=(l,f)=>`<tr class="odw"><th scope="row">${l}</th>${M.map(x=>`<td>${pcC(wn(x[f]),x[f].length)}</td>`).join('')}${tot?`<td class="ser">${pcC(wn(f==='K'?K:D),(f==='K'?K:D).length)}</td>`:''}<td class="ser"></td><td></td></tr>`;
  const pl=[...P.values()].map(p=>`<tr><th scope="row">${esc(p.n)}</th>${p.v.map(v=>`<td>${opPill(v)}</td>`).join('')}${tot?`<td class="ser">${opPill(opSum(p.v))}</td>`:''}<td class="ser">${pcC(p.kW,p.kN)}</td><td>${pcC(p.dW,p.dN)}</td></tr>`).join('');
  return `<section class="cd mvc odc" style="--tc:rgb(${k1})"><div class="odh"><h2>Opening duels</h2><span class="mu">${esc(maps[0].G.us)} · OPK: got the round's first kill · OPD: died first</span></div>${tiles}${opBar(all)}<div class="odsc"><table class="odtb">${hd}<tbody>${team}${tot?wrow('Won after OPK','K')+wrow('Won after OPD','D'):''}${pl}</tbody></table></div></section>`;
+}
+// TRENDS on a game or scrim page: what happened often in its rounds, good and bad, the biggest first.
+// Rounds: [{map,n,sd,res,site,open:'k'|'d'|'',ow (our player in the opening),D:[{n,tr,by}]|null (deaths and trades),pl:true|false|null,ours,theirs}]
+function trendsH(R,who,where,st=''){
+ R=R.filter(x=>x.res==='W'||x.res==='L');if(R.length<4)return '';
+ const out=[],W=l=>l.filter(x=>x.res==='W').length,of=l=>W(l)+' of '+l.length,add=(g,sc,t)=>out.push({g,sc,t}),maps=[...new Set(R.map(x=>x.map))],multi=maps.length>1;
+ // sides
+ const A=R.filter(x=>x.sd==='attack'),D=R.filter(x=>x.sd==='defense');
+ if(A.length>=3&&D.length>=3){const a=W(A)/A.length,d=W(D)/D.length,g=Math.abs(a-d);if(g>=.25){const[hi,hl,lo,ll]=a>d?['attack',A,'defense',D]:['defense',D,'attack',A];add(true,hl.length*g,'Strong on '+hi+': won '+of(hl)+' rounds');add(false,ll.length*g,'Struggled on '+lo+': won only '+of(ll)+' rounds')}}
+ // opening duels, and what happened after them
+ const OK=R.filter(x=>x.open==='k'),OD=R.filter(x=>x.open==='d'),on=OK.length+OD.length,dd=OK.length-OD.length;
+ if(on>=5&&dd>=3)add(true,dd*1.2,'Won the opening duel in '+OK.length+' of '+on+' rounds');
+ if(on>=5&&dd<=-3)add(false,-dd*1.2,'Lost the opening duel in '+OD.length+' of '+on+' rounds');
+ if(OD.length>=3){const w=W(OD)/OD.length;if(w<=.25)add(false,OD.length*(.5-w)*1.5,'After dying first: won only '+of(OD)+' rounds');else if(w>=.5)add(true,OD.length*(w-.3),'Came back after dying first: won '+of(OD)+' rounds')}
+ if(OK.length>=3){const w=W(OK)/OK.length;if(w<=.5)add(false,OK.length*(.75-w),'Didn\'t convert the first kill: won only '+of(OK)+' rounds after it');else if(w>=.85)add(true,OK.length*(w-.6),'Converted the first kill: won '+of(OK)+' rounds after it')}
+ const op=new Map();R.forEach(x=>{if(!x.ow)return;const k=norm(x.ow),p=op.get(k)||op.set(k,{n:x.ow,k:[],d:[]}).get(k);(x.open==='k'?p.k:p.d).push(x)});
+ for(const p of op.values()){if(p.d.length>=3&&p.d.length>=p.k.length+2)add(false,p.d.length*1.1,esc(p.n)+' died first in '+p.d.length+' rounds (won '+W(p.d)+')');if(p.k.length>=3&&p.k.length>=p.d.length+2)add(true,p.k.length*1.1,esc(p.n)+' got the first kill in '+p.k.length+' rounds (won '+W(p.k)+')')}
+ // sites
+ const S=new Map();R.forEach(x=>{const v=String(x.site||'').trim();if(!v||isNA(v)||!x.sd)return;const k=x.sd+'|'+norm(v)+'|'+norm(x.map);(S.get(k)||S.set(k,{v,sd:x.sd,map:x.map,l:[]}).get(k)).l.push(x)});
+ for(const q of S.values()){if(q.l.length<3)continue;const w=W(q.l)/q.l.length,at=(q.sd==='attack'?'Attacking ':'Defending ')+esc(q.v)+(multi?' on '+esc(q.map):'');if(w<=.25)add(false,q.l.length*(.5-w)*2,at+': won only '+of(q.l));else if(w>=.75)add(true,q.l.length*(w-.5)*2,at+': won '+of(q.l))}
+ // deaths and trades
+ const DD=R.flatMap(x=>x.D||[]);
+ if(DD.length>=6){const t=DD.filter(d=>d.tr).length,r=t/DD.length;if(r<=.2)add(false,DD.length*(.4-r),'Only '+t+' of '+DD.length+' deaths were traded');else if(r>=.5)add(true,DD.length*(r-.3),'Traded each other well: '+t+' of '+DD.length+' deaths traded')}
+ const P=new Map(),pg=n=>{const k=norm(n);return P.get(k)||P.set(k,{n,d:0,t:0,m:0}).get(k)};DD.forEach(d=>{const p=pg(d.n);p.d++;if(d.tr){p.t++;if(String(d.by||'').trim()&&!isNA(d.by))pg(d.by).m++}});
+ for(const p of P.values()){if(p.d>=4&&!p.t)add(false,p.d*.8,esc(p.n)+' died '+p.d+' times and was never traded');if(p.m>=3)add(true,p.m*.9,esc(p.n)+' traded a teammate '+p.m+' times')}
+ // plants
+ const AP=A.filter(x=>x.pl!=null),PL=AP.filter(x=>x.pl);
+ if(AP.length>=4&&PL.length/AP.length<=.35)add(false,AP.length*(.6-PL.length/AP.length),'Planted in only '+PL.length+' of '+AP.length+' attack rounds');
+ if(PL.length>=3){const w=W(PL)/PL.length;if(w<=.4)add(false,PL.length*(.7-w),'After planting: won only '+of(PL)+' rounds');else if(w>=.8)add(true,PL.length*(w-.5),'Closed out plants: won '+of(PL)+' rounds after planting')}
+ const DP=D.filter(x=>x.pl===true);if(DP.length>=3){const w=W(DP)/DP.length;if(w<=.25)add(false,DP.length*(.5-w)*1.5,'When they planted: won only '+of(DP)+' rounds (retakes)');else if(w>=.6)add(true,DP.length*(w-.3),'Retook well: won '+of(DP)+' rounds after they planted')}
+ // streaks
+ for(const m of maps){const l=R.filter(x=>x.map===m).sort((a,b)=>a.n-b.n);let run=[];const best={W:[],L:[]};for(const x of l){if(run.length&&run[0].res!==x.res)run=[];run.push(x);if(run.length>best[x.res].length)best[x.res]=[...run]}
+  const rr=b=>' (rounds '+b[0].n+'–'+b[b.length-1].n+(multi?' on '+esc(m):'')+')';
+  if(best.L.length>=4)add(false,best.L.length*1.2,'Lost '+best.L.length+' rounds in a row'+rr(best.L));if(best.W.length>=4)add(true,best.W.length*1.2,'Won '+best.W.length+' rounds in a row'+rr(best.W))}
+ // operators
+ const O=new Map(),T=new Map(),put=(M,o,x)=>{if(o&&!isNA(o))(M.get(o)||M.set(o,[]).get(o)).push(x)};R.forEach(x=>{new Set(x.ours).forEach(o=>put(O,o,x));new Set(x.theirs).forEach(o=>put(T,o,x))});
+ for(const[o,l] of O){if(l.length<4)continue;const w=W(l)/l.length;if(w<=.25)add(false,l.length*(.5-w),'Rounds with '+esc(o)+': won only '+of(l));else if(w>=.8)add(true,l.length*(w-.5),'Rounds with '+esc(o)+': won '+of(l))}
+ for(const[o,l] of T){if(l.length<4)continue;const w=W(l)/l.length;if(w<=.2)add(false,l.length*(.5-w),'When they had '+esc(o)+': won only '+of(l)+' rounds')}
+ const G=out.filter(x=>x.g).sort((a,b)=>b.sc-a.sc).slice(0,4),B=out.filter(x=>!x.g).sort((a,b)=>b.sc-a.sc).slice(0,4);
+ const li=(x,c)=>'<li><i style="background:'+c+'"></i><span>'+x.t+'</span></li>',none='<li class="mu">Nothing stands out.</li>';
+ return '<section class="cd mvc trnd" style="'+st+'"><div class="row wrap" style="justify-content:space-between;align-items:baseline;gap:6px"><h2>Trends'+(who?' · '+esc(who):'')+'</h2><span class="mu" style="font-size:12px">What happened often, '+where+' ('+plural(R.length,'round')+(multi?' on '+maps.length+' maps':'')+')</span></div>'
+  +(G.length||B.length?'<div class="trg"><div><h3 style="color:'+RD_G+'">Going well</h3><ul>'+(G.map(x=>li(x,RD_G)).join('')||none)+'</ul></div><div><h3 style="color:'+RD_B+'">Needs work</h3><ul>'+(B.map(x=>li(x,RD_B)).join('')||none)+'</ul></div></div>':'<p class="mu">Nothing stands out yet: no pattern happened often enough. More rounds, openings, sites and deaths filled in give more to find.</p>')+'</section>';
+}
+// a trends card that fails is left out instead of breaking the page
+const trSafe=f=>{try{return f()}catch(e){console.warn('trends',e);return ''}};
+// a scrim's rounds for the trends, every map
+function scrTrendR(s){
+ return s.maps.flatMap(m=>{const G=scrRg(s,m),has=v=>!!String(v||'').trim()&&!isNA(v),ours=v=>has(v)&&!rgEx(G,v)&&G.cols.a.some(x=>x&&norm(x)===norm(v)),pd=G.rows.some(r=>r.pl==='yes'),dd=G.rows.some(r=>Object.keys(r.dt||{}).length);
+  return G.rows.map(r=>{let open='',ow='';if(ours(r.ok)){open='k';ow=r.ok}else if(ours(r.od)){open='d';ow=r.od}else if(has(r.ok)&&!rgEx(G,r.ok))open='d';else if(has(r.od)&&!rgEx(G,r.od))open='k';
+   const D=dd?Object.keys(r.dt||{}).map(j=>({n:String(G.cols.a[j]||'').trim(),tr:!!r.dt[j]?.t,by:rgEx(G,r.dt[j]?.by)?'':r.dt[j]?.by||''})).filter(d=>d.n&&!rgEx(G,d.n)):null;
+   return{map:mapCanon(m)||m,n:r.n,sd:r.side,res:r.res,site:r.site,open,ow,D,pl:pd?r.pl==='yes':null,ours:r.a.filter(has),theirs:r.b.filter(has)}})});
+}
+// a game's rounds for the trends, from the page's first team's side (one row per round)
+function gmTrendR(g){
+ const by=new Map();gameRounds(g).forEach(x=>{if(!by.has(x.round_number)||sameName(x.team,g.team))by.set(x.round_number,x)});
+ return [...by.values()].map(x=>{const o=roundFor(g,x),f=o.facts||x.facts||null,sd=startNorm(o.side);let open='',ow='';
+  if(f&&f.os&&sd){open=f.os===sd?'k':'d';ow=plBare(String((open==='k'?f.ok:f.od)||''))}
+  return{map:mapCanon(g.map)||g.map||'',n:x.round_number,sd,res:normRes(o.result),site:o.site||'',open,ow,D:null,pl:f&&sd?!!f.pl:null,ours:[1,2,3,4,5].flatMap(i=>opNames(o['operator_'+i])),theirs:opNames(o.opponent_operators)}});
 }
 // a game: from each map's scoreboard (Entry K / Entry D), across every map of its series, in this page's team order
 function gmOpH(r,c1,c2){
