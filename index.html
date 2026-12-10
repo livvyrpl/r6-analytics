@@ -631,7 +631,9 @@ main .asrm{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}ma
 .lvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
 .lvclk{font-family:var(--hf);font-weight:800;font-size:24px;line-height:1;font-variant-numeric:tabular-nums;min-width:118px}
 .lvclk small{display:block;font-size:11px;font-weight:600;color:var(--mu);letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}
-.lvpl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.lvpl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(96px,.75fr);gap:12px}
+.lvpb{height:68px;width:100%;border:0;border-radius:6px;background:#c2410c;color:#fff;font-weight:800;font-size:16px;letter-spacing:.02em;cursor:pointer;font-family:inherit}.lvpb:hover{background:#d9541a}.lvpb:active{transform:scale(.97)}.lvpb:disabled{opacity:.35;cursor:not-allowed;transform:none}
+#lvlog li.p{border-left:3px solid #f59e0b}
 @media(max-width:760px){.lvpl{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .lvc{display:flex;flex-direction:column;gap:6px;text-align:center;min-width:0}
 .lvc>b{font-family:var(--hf);font-size:17px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -10130,24 +10132,29 @@ const LV_TRADE=10,LV_PREP=45,LV_ACT=180;
 let lv=null,lvNoCol=false,lvTk=0;
 const lvMs=x=>{x=Math.max(0,Math.round(x));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')};
 // Siege's clock: 45 seconds of prep counting down, then 3:00 of action counting down (+ after it runs out)
-const lvClock=t=>{if(t==null)return 'no time';if(t<LV_PREP)return 'Prep '+lvMs(LV_PREP-t);const a=LV_ACT-(t-LV_PREP);return a>=0?lvMs(a):'+'+lvMs(-a)};
-const lvParse=v=>{v=String(v||'').trim().toLowerCase();if(!v)return null;const m=v.match(/^(prep|p)?\s*(\+)?\s*(\d{1,2})(?::(\d{1,2}))?$/);if(!m)return undefined;const x=m[4]!=null?+m[3]*60+ +m[4]:+m[3];return m[1]?Math.max(0,LV_PREP-x):m[2]?LV_PREP+LV_ACT+x:Math.max(0,LV_PREP+LV_ACT-x)};
+const LV_DEF=45;
+// after a plant Siege's clock shows the defuser's 45 seconds
+const lvClock=(t,tp)=>{if(t==null)return 'no time';if(tp!=null&&t>=tp){const d=LV_DEF-(t-tp);return 'Def '+(d>=0?lvMs(d):'+'+lvMs(-d))}if(t<LV_PREP)return 'Prep '+lvMs(LV_PREP-t);const a=LV_ACT-(t-LV_PREP);return a>=0?lvMs(a):'+'+lvMs(-a)};
+const lvParse=(v,tp)=>{v=String(v||'').trim().toLowerCase();if(!v)return null;const m=v.match(/^(prep|p|def|d)?\s*(\+)?\s*(\d{1,2})(?::(\d{1,2}))?$/);if(!m)return undefined;const x=m[4]!=null?+m[3]*60+ +m[4]:+m[3];if(m[1]==='def'||m[1]==='d')return tp==null?undefined:m[2]?tp+LV_DEF+x:Math.max(tp,tp+LV_DEF-x);return m[1]?Math.max(0,LV_PREP-x):m[2]?LV_PREP+LV_ACT+x:Math.max(0,LV_PREP+LV_ACT-x)};
 const lvSort=L=>[...(L||[])].sort((a,b)=>a.t!=null&&b.t!=null&&a.t!==b.t?a.t-b.t:a.s-b.s);
+const lvTp=r=>{const p=(r?.lg||[]).find(e=>e.e==='p');return p&&p.t!=null?p.t:null};
 const lvNm=(G,e)=>String(G.cols.a[e.j]||'').trim()||e.n||'P'+(e.j+1);
 const lvG=()=>lv&&RG.get(lv.key)||null;
 const lvRow=G=>G&&lv?G.rows.find(r=>r.n===lv.n)||null:null;
 // what each line of the log means: [tags], and for a death the trade
 function lvInfo(G,r){
- const L=lvSort(r.lg),f=L[0],fk=L.find(e=>e.e==='k'),fd=L.find(e=>e.e==='d'),tag=new Map(),trd=new Map();
+ const L=lvSort(r.lg),KD=L.filter(e=>e.e!=='p'),f=KD[0],fk=L.find(e=>e.e==='k'),fd=L.find(e=>e.e==='d'),tag=new Map(),trd=new Map();
  const add=(e,t)=>{if(e)(tag.get(e.id)||tag.set(e.id,[]).get(e.id)).push(t)};
  if(f)add(f,f.e==='k'?'Round OPK':'Round OPD');add(fk,'Team OPK');add(fd,'Team OPD');
  for(const d of L.filter(e=>e.e==='d')){const k=d.t!=null&&L.find(e=>e.e==='k'&&e.j!==d.j&&e.t!=null&&e.t>=d.t&&e.t-d.t<=LV_TRADE);if(k){trd.set(d.id,k);add(k,'Trade')}}
- return{L,f,fk,fd,tag,trd};
+ return{L,KD,f,fk,fd,tag,trd,tp:lvTp(r)};
 }
 // the round's boxes worked out from its log (only when the log changes, so typing over them by hand sticks)
 function lvDerive(G,r){
- const{L,f,fk,fd,trd}=lvInfo(G,r);
- if(!L.length){r.ok=r.od=r.tk=r.td='';r.dt={};return}
+ const{L,KD,f,fk,fd,trd}=lvInfo(G,r);
+ // the plant ticks Planted (who planted you pick after the round); taking it out of the log unticks it
+ const hp=L.some(e=>e.e==='p'),had=r._lp===undefined?r.pl==='yes':r._lp;if(hp)r.pl='yes';else if(had){r.pl='';r.pb='';r.df=false;r.db=''}r._lp=hp;
+ if(!KD.length){r.ok=r.od=r.tk=r.td='';r.dt={};return}
  r.ok=f.e==='k'?lvNm(G,f):G.them;r.od=f.e==='d'?lvNm(G,f):G.them;r.tk=fk?lvNm(G,fk):'';r.td=fd?lvNm(G,fd):'';
  r.dt={};for(const d of L.filter(e=>e.e==='d')){const k=trd.get(d.id);r.dt[d.j]=k?{t:1,by:lvNm(G,k)}:{t:0}}
 }
@@ -10160,8 +10167,8 @@ function lvSb(G){
 }
 function lvApply(G,r){lvDerive(G,r);lvSb(G);rgQueue(G,r);rgPaint(G)}
 function lvTick(){clearInterval(lvTk);lvTk=0;const G=lvG(),r=lvRow(G);if(!r||!lv.t0[r.n])return;
- lvTk=setInterval(()=>{const el=document.getElementById('lvclk'),G=lvG(),r=lvRow(G),t0=r&&lv?.t0[r.n];if(!el||!t0){clearInterval(lvTk);lvTk=0;return}el.innerHTML=lvClkH((Date.now()-t0)/1000)},250)}
-const lvClkH=t=>t==null?'<small>Clock</small>Not started':t<LV_PREP?'<small>Prep phase</small>'+lvMs(LV_PREP-t):'<small>Action phase</small>'+lvClock(t);
+ lvTk=setInterval(()=>{const el=document.getElementById('lvclk'),G=lvG(),r=lvRow(G),t0=r&&lv?.t0[r.n];if(!el||!t0){clearInterval(lvTk);lvTk=0;return}el.innerHTML=lvClkH((Date.now()-t0)/1000,lvTp(r))},250)}
+const lvClkH=(t,tp)=>t==null?'<small>Clock</small>Not started':tp!=null&&t>=tp?'<small>Bomb planted: defuser</small>'+lvClock(t,tp).slice(4):t<LV_PREP?'<small>Prep phase</small>'+lvMs(LV_PREP-t):'<small>Action phase</small>'+lvClock(t);
 function lvPanel(G){
  const k=G.key;
  if(!lv||lv.key!==k)return `<div class="lvp off"><button type="button" class="go" style="height:36px" data-a="lvon" data-rg="${k}">● Log live</button><span class="mu" style="font-size:12.5px;flex:1 1 300px">Click Kill or Death under a player as it happens. Openings, deaths, trades and the scoreboard fill in by themselves; you pick operators, W/L and site.</span></div>`;
@@ -10170,23 +10177,24 @@ function lvPanel(G){
  const opDead=L.filter(e=>e.e==='k').length>=5;
  const col=j=>{const n=String(G.cols.a[j]||'').trim(),ex=rgEx(G,n),kc=L.filter(e=>e.e==='k'&&e.j===j).length,dead=L.some(e=>e.e==='d'&&e.j===j),nm=ex?'Ex-player':n||'Player '+(j+1);
   return `<div class="lvc${dead?' dead':''}"><b title="${esc(nm)}">${esc(nm)}</b><div class="lvbt"><button type="button" class="lvk" data-a="lvev" data-e="k" data-j="${j}" data-rg="${k}" aria-label="${esc(nm)} got a kill"${!r||opDead?' disabled':''}>KILL</button><button type="button" class="lvd" data-a="lvev" data-e="d" data-j="${j}" data-rg="${k}" aria-label="${esc(nm)} died"${!r||dead?' disabled':''}>DEATH</button></div><small>${kc?plural(kc,'kill'):''}${kc&&dead?' · ':''}${dead?'dead':''}</small></div>`};
+ const pe=L.find(e=>e.e==='p'),pcol=`<div class="lvc"><b>Bomb</b><button type="button" class="lvpb" data-a="lvev" data-e="p" data-j="-1" data-rg="${k}" aria-label="Bomb planted"${!r||pe?' disabled':''}>PLANT</button><small>${pe?'planted'+(pe.t!=null?' at '+esc(lvClock(pe.t)):'')+(r.pb?' by '+esc(r.pb):''):''}</small></div>`;
  return `<div class="lvp"><div class="lvbar"><b style="font-size:15px">Live logging</b>
   ${G.rows.length?`<select class="fi" style="height:36px;width:auto" data-lvrd="1" data-plain aria-label="Round being logged">${opts}</select>`:'<span class="mu">Add a round to start.</span>'}
   <button type="button" class="no" style="height:36px" data-a="lvnext" data-rg="${k}">+ Next round</button>
-  <span class="lvclk" id="lvclk" aria-live="off">${lvClkH(t0?(Date.now()-t0)/1000:null)}</span>
+  <span class="lvclk" id="lvclk" aria-live="off">${lvClkH(t0?(Date.now()-t0)/1000:null,lvTp(r))}</span>
   ${r?(t0?`<button type="button" class="no" style="height:36px" data-a="lvgo" data-rg="${k}" title="Start the clock again from the start of prep">Restart prep</button><button type="button" class="no" style="height:36px" data-a="lvstop" data-rg="${k}">Stop clock</button>`:`<button type="button" class="go" style="height:36px" data-a="lvgo" data-rg="${k}" title="Press when the prep phase starts: kills then get Siege's round time, which trades need">▶ Start prep</button>`):''}
   <span style="flex:1"></span><button type="button" class="no" style="height:36px" data-a="lvoff" data-rg="${k}">Stop logging live</button></div>
-  <div class="lvpl">${[0,1,2,3,4].map(col).join('')}</div>
-  <p class="mu" style="font-size:12px;margin:0">${t0?'':'Press Start prep when the round\'s prep phase begins, so each kill gets its time: trades (a teammate\'s kill within '+LV_TRADE+' seconds of a death) need it. '}The log on the left shows every click; fix or delete one there. Openings, deaths and trades are worked out again whenever the log changes, and the scoreboard counts the rounds logged live. You can still type over any box below.</p></div>`;
+  <div class="lvpl">${[0,1,2,3,4].map(col).join('')}${pcol}</div>
+  <p class="mu" style="font-size:12px;margin:0">${t0?'':'Press Start prep when the round\'s prep phase begins, so each kill gets its time: trades (a teammate\'s kill within '+LV_TRADE+' seconds of a death) need it. '}Press PLANT when the bomb goes down: the clock switches to the defuser, and Planted is ticked (pick who planted after the round). The log on the left shows every click; fix or delete one there. Openings, deaths and trades are worked out again whenever the log changes, and the scoreboard counts the rounds logged live. You can still type over any box below.</p></div>`;
 }
 function lvLogH(G){
  const r=lvRow(G);if(!r)return `<h2>Live log</h2><p class="mu" style="font-size:12.5px">Add a round with + Next round.</p>`;
- const{L,tag,trd}=lvInfo(G,r),opt=(v,l,on)=>`<option value="${v}"${on?' selected':''}>${esc(l)}</option>`;
+ const{L,tag,trd,tp}=lvInfo(G,r),opt=(v,l,on)=>`<option value="${v}"${on?' selected':''}>${esc(l)}</option>`;
  const li=e=>{const nm=lvNm(G,e),tg=(tag.get(e.id)||[]).map(t=>`<span class="lvtag">${t}</span>`).join(''),tr=trd.get(e.id);
-  if(lv.ed===e.id)return `<li class="${e.e}"><div class="lvrow"><select class="fi" id="lvej" data-plain aria-label="Player">${[0,1,2,3,4].map(j=>opt(j,String(G.cols.a[j]||'').trim()||'Player '+(j+1),j===e.j)).join('')}</select><select class="fi" id="lvee" data-plain aria-label="Kill or death" style="width:84px">${opt('k','Kill',e.e==='k')+opt('d','Death',e.e==='d')}</select></div><div class="lvrow"><input class="fi" id="lvet" value="${e.t==null?'':esc(lvClock(e.t))}" placeholder="2:14 or Prep 0:30" aria-label="Time on the round clock" autocomplete="off"><button type="button" class="go lvsm" data-a="lvsave">Save</button><button type="button" class="no lvsm" data-a="lvcan">Cancel</button></div></li>`;
-  return `<li class="${e.e}"><div class="lvrow"><span class="lvt">${esc(lvClock(e.t))}</span><span class="lvtx"><b>${esc(nm)}</b> ${e.e==='k'?'got a kill':'died'}${tr?` · <span class="mu">traded by ${esc(lvNm(G,tr))}</span>`:''}</span><button type="button" class="no lvsm" data-a="lved" data-id="${e.id}" aria-label="Change this line">Edit</button><button type="button" class="no lvsm" data-a="lvx" data-id="${e.id}" aria-label="Delete this line">×</button></div>${tg?`<div>${tg}</div>`:''}</li>`};
+  if(lv.ed===e.id)return `<li class="${e.e}"><div class="lvrow"><select class="fi" id="lvej" data-plain aria-label="Player">${[0,1,2,3,4].map(j=>opt(j,String(G.cols.a[j]||'').trim()||'Player '+(j+1),j===e.j)).join('')}</select><select class="fi" id="lvee" data-plain aria-label="Kill, death or plant" style="width:84px">${opt('k','Kill',e.e==='k')+opt('d','Death',e.e==='d')+opt('p','Plant',e.e==='p')}</select></div><div class="lvrow"><input class="fi" id="lvet" value="${e.t==null?'':esc(lvClock(e.t,e.e==='p'?null:tp))}" placeholder="2:14, Prep 0:30, Def 0:20" aria-label="Time on the round clock" autocomplete="off"><button type="button" class="go lvsm" data-a="lvsave">Save</button><button type="button" class="no lvsm" data-a="lvcan">Cancel</button></div></li>`;
+  return `<li class="${e.e}"><div class="lvrow"><span class="lvt">${esc(lvClock(e.t,e.e==='p'?null:tp))}</span><span class="lvtx">${e.e==='p'?`<b>Bomb planted</b>${r.pb?' by '+esc(r.pb):''}`:`<b>${esc(nm)}</b> ${e.e==='k'?'got a kill':'died'}`}${tr?` · <span class="mu">traded by ${esc(lvNm(G,tr))}</span>`:''}</span><button type="button" class="no lvsm" data-a="lved" data-id="${e.id}" aria-label="Change this line">Edit</button><button type="button" class="no lvsm" data-a="lvx" data-id="${e.id}" aria-label="Delete this line">×</button></div>${tg?`<div>${tg}</div>`:''}</li>`};
  const k=L.filter(e=>e.e==='k').length,d=L.filter(e=>e.e==='d').length;
- return `<h2>Live log</h2><p class="mu" style="font-size:12.5px;margin:0">${esc(G.map)} · Round ${r.n}${r.res?' · '+(r.res==='W'?'won':'lost'):''} · ${plural(k,'kill')}, ${plural(d,'death')}</p>
+ return `<h2>Live log</h2><p class="mu" style="font-size:12.5px;margin:0">${esc(G.map)} · Round ${r.n}${r.res?' · '+(r.res==='W'?'won':'lost'):''} · ${plural(k,'kill')}, ${plural(d,'death')}${tp!=null||L.some(e=>e.e==='p')?', planted':''}</p>
  <ol>${L.map(li).join('')||'<li class="mu" style="border-style:dashed">Nothing logged for this round yet.</li>'}</ol>
  <div class="row wrap" style="gap:6px"><button type="button" class="no lvsm" data-a="lvadd">+ Add a missed one</button>${L.length?'<button type="button" class="no lvsm" data-a="lvundo">Undo last click</button>':''}</div>
  ${(()=>{const R=G.rows.filter(x=>x.lg?.length&&x!==r);return R.length?`<p class="mu" style="font-size:12px;margin:0">Also logged: ${R.map(x=>'round '+x.n).join(', ')}. Pick one above to see or fix it.</p>`:''})()}`;
@@ -10208,14 +10216,15 @@ const LV_A={
  lvev:d=>{const G=lvG(),r=lvRow(G);if(!r||!G.can)return;const j=+d.j,L=r.lg||(r.lg=[]);
   if(d.e==='d'&&L.some(e=>e.e==='d'&&e.j===j))return toast('Already marked dead this round.');
   if(d.e==='k'&&L.filter(e=>e.e==='k').length>=5)return toast('All 5 of theirs are already dead this round.');
-  const t0=lv.t0[r.n];L.push({id:rgKey(),s:L.reduce((m,e)=>Math.max(m,e.s||0),0)+1,t:t0?Math.round((Date.now()-t0)/100)/10:null,e:d.e,j,n:String(G.cols.a[j]||'').trim()});lvApply(G,r)},
+  if(d.e==='p'&&L.some(e=>e.e==='p'))return toast('The plant is already logged this round.');
+  const t0=lv.t0[r.n];L.push({id:rgKey(),s:L.reduce((m,e)=>Math.max(m,e.s||0),0)+1,t:t0?Math.round((Date.now()-t0)/100)/10:null,e:d.e,j,n:j>=0?String(G.cols.a[j]||'').trim():''});lvApply(G,r)},
  lvx:d=>{const G=lvG(),r=lvRow(G);if(!r)return;r.lg=(r.lg||[]).filter(e=>e.id!==d.id);lv.ed='';lvApply(G,r)},
  lvundo:()=>{const G=lvG(),r=lvRow(G);if(!r||!r.lg?.length)return;const m=r.lg.reduce((a,e)=>!a||(e.s||0)>(a.s||0)?e:a,null);r.lg=r.lg.filter(e=>e!==m);lv.ed='';lvApply(G,r)},
  lvadd:()=>{const G=lvG(),r=lvRow(G);if(!r)return;const L=r.lg||(r.lg=[]),e={id:rgKey(),s:L.reduce((m,e)=>Math.max(m,e.s||0),0)+1,t:null,e:'k',j:0,n:String(G.cols.a[0]||'').trim()};L.push(e);lv.ed=e.id;lvApply(G,r);document.getElementById('lvej')?.focus()},
  lved:d=>{lv.ed=d.id;lvSync();document.getElementById('lvej')?.focus()},
  lvcan:()=>{lv.ed='';lvSync()},
- lvsave:()=>{const G=lvG(),r=lvRow(G),e=r?.lg?.find(x=>x.id===lv.ed);if(!e)return;const t=lvParse($('#lvet')?.value);if(t===undefined)return toast('Type the time as on the round clock, like 2:14, or Prep 0:30 for prep. Leave it empty for no time.');
-  const j=+$('#lvej').value,ev=$('#lvee').value;if(ev==='d'&&r.lg.some(x=>x!==e&&x.e==='d'&&x.j===j))return toast('That player is already marked dead this round.');
+ lvsave:()=>{const G=lvG(),r=lvRow(G),e=r?.lg?.find(x=>x.id===lv.ed);if(!e)return;const ev=$('#lvee').value,op=r.lg.find(x=>x!==e&&x.e==='p'),t=lvParse($('#lvet')?.value,ev==='p'||!op||op.t==null?null:op.t);if(t===undefined)return toast('Type the time as on the round clock, like 2:14, Prep 0:30 for prep, or Def 0:20 after the plant. Leave it empty for no time.');
+  const j=+$('#lvej').value;if(ev==='d'&&r.lg.some(x=>x!==e&&x.e==='d'&&x.j===j))return toast('That player is already marked dead this round.');if(ev==='p'&&op)return toast('The plant is already logged this round.');
   Object.assign(e,{j,e:ev,t,n:String(G.cols.a[j]||'').trim()});lv.ed='';lvApply(G,r)}
 };
 // SCRIM ROUNDS: kept per scrim and map; the column players and the scoreboard sit on the scrim's map row
