@@ -708,12 +708,12 @@ async function load(){
  const{data:{session}}=await sb.auth.getSession();
  if(!session){me=null;view='dash';viewing=false;scr=null;sch=null;pl=null;ros=null;an=null;stra=null;cov=null;sco=null;rost=null;sdirty=false;return render()}
  const uid=session.user.id;
- me=(await sb.from('profiles').select('*').eq('id',uid).maybeSingle()).data;
+ me=(await sb.from('profiles').select('id,display_name,site_role,suspended,created_at').eq('id',uid).maybeSingle()).data;
  if(!me||me.suspended)return render();
  const[t,m]=await Promise.all([sb.from('teams').select('*').order('name'),sb.from('team_members').select('*')]);
  teams=t.data||[];allMem=m.data||[];mem={};allMem.filter(x=>x.user_id===uid).forEach(x=>mem[x.team_id]=x.roles);
  {const ss=await sb.from('site_settings').select('*').maybeSingle();siteSet=ss.error?null:ss.data}setTimeout(()=>mapPhotosShrink(),4000);
- if(staff()){profs=(await sb.from('profiles').select('*').order('email')).data||[];invs=(await sb.from('invites').select('*')).data||[];allScout=(await sb.from('scout_teams').select('*')).data||[]}
+ if(staff()){profs=(await sb.from('profiles').select('id,display_name,site_role,suspended,created_at').order('display_name',{nullsFirst:false})).data||[];await profEmails();invs=(await sb.from('invites').select('*')).data||[];allScout=(await sb.from('scout_teams').select('*')).data||[]}
  cur=teams.find(x=>cur&&x.id===cur.id)||teams.find(x=>mem[x.id])||(staff()?null:teams[0])||null;
  render();
 }
@@ -1157,7 +1157,7 @@ async function loadDetail(id){
  {const rr=await sb.from('scrim_rounds').select('*').eq('scrim_id',id);if(scr?.id!==id)return;scr.rr=rr.error?null:rr.data||[];scr.rrSid=id;scr.rrErr=rr.error?scrRgErr(rr.error):''}
  const pl=allMem.filter(m=>m.team_id===tid&&plR(m.roles)).map(m=>m.user_id);
  const ids=[...new Set([...pl,...n.data.filter(x=>x.notes.trim()).map(x=>x.user_id)])];
- const p=ids.length?await sb.from('profiles').select('id,email,display_name').in('id',ids):{data:[]};
+ const p=ids.length?await sb.from('profiles').select('id,display_name').in('id',ids):{data:[]};
  if(scr?.id!==id)return;
  if(p.error){scr.dErr=sErr(p.error);return}
  scr.notes=Object.fromEntries(n.data.map(x=>[x.user_id,x.notes]));scr.pn=n.data;scr.pnNew=n.data.length&&!('roster_id' in n.data[0])?false:true;if(!scr.pnf||scr.pnf.sid!==id)scr.pnf={sid:id,roster:'',map:'',text:'',edit:null};
@@ -1411,7 +1411,7 @@ async function fetchSch(){
  if(sch?.tid!==tid)return;
  if(r.error){sch.err=schE(r.error);sch.list=[];return}
  const mids=allMem.filter(m=>m.team_id===tid).map(m=>m.user_id),ids=[...new Set([...mids,...r.data.map(e=>e.user_id).filter(Boolean)])];
- const p=ids.length?await sb.from('profiles').select('id,email,display_name').in('id',ids):{data:[]};
+ const p=ids.length?await sb.from('profiles').select('id,display_name').in('id',ids):{data:[]};
  if(sch?.tid!==tid)return;
  sch.names=Object.fromEntries((p.data||[]).map(x=>[x.id,x.display_name||'Team member']));
  const ro=await sb.from('team_roster').select('*').eq('team_id',tid);if(sch?.tid!==tid)return;sch.roster=ro.data||[];sch.ex=rosEx(sch.roster);
@@ -1464,7 +1464,7 @@ async function openPlayer(page){
 async function loadPlayer(){
  const s=pl,key=s.uid,rid0=plRid(key),uid=plUid(key),tid=s.tid,ids=[...new Set([...allMem.filter(m=>m.team_id===tid&&plR(m.roles)).map(m=>m.user_id),...(uid?[uid]:[])])];
  let none={data:[]},[p,g,n,e,r,sn,lk,vn]=await Promise.all([
-  ids.length?sb.from('profiles').select('id,email,display_name').in('id',ids):none,
+  ids.length?sb.from('profiles').select('id,display_name').in('id',ids):none,
   uid?sb.from('journal_goals').select('*').eq('team_id',tid).eq('user_id',uid):rid0?sb.from('journal_goals').select('*').eq('team_id',tid).eq('roster_id',rid0):none,
   uid?sb.from('journal_notes').select('*').eq('team_id',tid).eq('user_id',uid):none,
   sb.from('schedule_entries').select('*').eq('team_id',tid),
@@ -6497,7 +6497,7 @@ async function openCover(){
  view='cover';cov={tid:cur.id,ready:false};render();
  if(!canEditSch())return;
  const s=cov,tid=s.tid,ids=[...new Set(allMem.filter(m=>m.team_id===tid&&plR(m.roles)).map(m=>m.user_id))],none={data:[]};
- const[e,c,g,t,o,p]=await Promise.all([sb.from('schedule_entries').select('*').eq('team_id',tid).then(q=>tdrQ(tid,q,'entry_date')),sb.from('scrims').select('*').eq('team_id',tid).then(q=>tdrQ(tid,q,'scrim_date')),sb.from('journal_goals').select('*').eq('team_id',tid),sb.from('strats').select('*').eq('team_id',tid),sb.from('strat_opens').select('*').eq('team_id',tid).eq('user_id',me.id),ids.length?sb.from('profiles').select('id,email,display_name').in('id',ids):none]);
+ const[e,c,g,t,o,p]=await Promise.all([sb.from('schedule_entries').select('*').eq('team_id',tid).then(q=>tdrQ(tid,q,'entry_date')),sb.from('scrims').select('*').eq('team_id',tid).then(q=>tdrQ(tid,q,'scrim_date')),sb.from('journal_goals').select('*').eq('team_id',tid),sb.from('strats').select('*').eq('team_id',tid),sb.from('strat_opens').select('*').eq('team_id',tid).eq('user_id',me.id),ids.length?sb.from('profiles').select('id,display_name').in('id',ids):none]);
  const rq=await sb.from('team_roster').select('*').eq('team_id',tid);
  if(cov!==s)return;
  const nm=Object.fromEntries((p.data||[]).map(x=>[x.id,x.display_name||'Team member'])),td=today(),end=addD(td,6),ev=e.data||[];
@@ -7659,7 +7659,7 @@ const rosKind=(c,v,id,name)=>`<select class="fi" style="flex:0 1 120px;width:aut
 async function openTset(){
  view='tset';rost={tid:cur.id,list:null,players:[],err:''};render();
  if(!canEditSch())return;
- const s=rost,tid=s.tid,mems=allMem.filter(m=>m.team_id===tid),ids=[...new Set(mems.map(m=>m.user_id))],[r,p,iv]=await Promise.all([sb.from('team_roster').select('*').eq('team_id',tid),ids.length?sb.from('profiles').select('id,email,display_name').in('id',ids):{data:[]},sb.rpc('roster_invited',{p_team:tid})]);s.invited=iv?.error?[]:(iv?.data||[]);
+ const s=rost,tid=s.tid,mems=allMem.filter(m=>m.team_id===tid),ids=[...new Set(mems.map(m=>m.user_id))],[r,p,iv]=await Promise.all([sb.from('team_roster').select('*').eq('team_id',tid),ids.length?sb.from('profiles').select('id,display_name').in('id',ids):{data:[]},sb.rpc('roster_invited',{p_team:tid})]);s.invited=iv?.error?[]:(iv?.data||[]);
  if(rost!==s)return;
  s.err=r.error?(/schema cache|does not exist/i.test(r.error.message)?'The roster table is not set up yet. Paste stage9.sql into the Supabase SQL Editor and run it.':r.error.message):'';
  s.list=(r.data||[]).sort((a,b)=>a.name.localeCompare(b.name));
@@ -9131,9 +9131,9 @@ const ivCap=()=>{const f=adm.inv;if(!f)return;const e=$('#ive'),r=$('#ivr');if(e
 async function ivSave(b){
  ivCap();const f=adm.inv,email=f.email.toLowerCase();
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return toast('Enter a full email address');
- if(profs.some(p=>p.email.toLowerCase()===email))return toast('That person already has an account. Give them teams in Manage users.');
+ if(await userIdByEmail(email))return toast('That person already has an account. Give them teams in Manage users.');
  if(!f.edit&&invs.some(i=>i.email===email))return toast('That email is already invited. Click Edit on it below.');
- b.disabled=true;const r=await sb.from('invites').upsert({email,site_role:f.site_role,assignments:f.a.map(a=>({team_id:a.team_id,roles:a.roles}))}).select().single();b.disabled=false;
+ const old=invs.find(i=>i.email===email)?.assignments||[];b.disabled=true;const r=await sb.from('invites').upsert({email,site_role:f.site_role,assignments:f.a.map(a=>{const o=old.find(x=>x.team_id===a.team_id&&x.roster_id);return{team_id:a.team_id,roles:a.roles,...(o?{roster_id:o.roster_id}:{})}})}).select().single();b.disabled=false;
  if(r.error)return toast(/row-level security/i.test(r.error.message)?'Only the owner can invite admins.':r.error.message);
  invs=[...invs.filter(i=>i.email!==email),r.data];adm.inv=null;render();toast(f.edit?'Invite saved':'Invite created. Send them the sign-up link.');
 }
@@ -9287,9 +9287,9 @@ async function logLoad(more){
 }
 const art=w=>(/^[aeiou]/i.test(w)?'an ':'a ')+w;
 function logLine(x){
- const nm=ADM_NOUN[x.tbl]||[x.tbl.replace(/_/g,' '),x.tbl.replace(/_/g,' ')],n=x.n||1,t=teams.find(y=>y.id===x.team_id),sum=x.summary?` <span style="color:var(--tx)">“${esc(x.summary)}”</span>`:'';
- const what=x.action==='changed'?`changed ${n>1?art(nm[0])+sum+` <span class="mu">(${n} edits)</span>`:art(nm[0])+sum}`:n>1?`${x.action} ${n} ${nm[1]}${x.summary?` <span class="mu">(first: “${esc(x.summary)}”)</span>`:''}`:`${x.action} ${art(nm[0])}${sum}`;
- return `<div class="lgr"><span class="mu lgt" title="${esc(new Date(x.at).toLocaleString())}">${esc(ago(x.at))}</span><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b style="font-weight:600">${esc(x.user_email||'Someone')}</b> <span class="mu">${what}</span></span>${t?`<span class="opr" style="flex:none;font-size:12px">${tile(t,20)}${esc(t.name)}</span>`:''}</div>`;
+ const nm=ADM_NOUN[x.tbl]||[x.tbl.replace(/_/g,' '),x.tbl.replace(/_/g,' ')],n=x.n||1,t=teams.find(y=>y.id===x.team_id),sm=!owner()&&/@/.test(x.summary||'')?'a member':x.summary,sum=sm?` <span style="color:var(--tx)">“${esc(sm)}”</span>`:'';
+ const what=x.action==='changed'?`changed ${n>1?art(nm[0])+sum+` <span class="mu">(${n} edits)</span>`:art(nm[0])+sum}`:n>1?`${x.action} ${n} ${nm[1]}${x.summary?` <span class="mu">(first: “${esc(sm)}”)</span>`:''}`:`${x.action} ${art(nm[0])}${sum}`;
+ return `<div class="lgr"><span class="mu lgt" title="${esc(new Date(x.at).toLocaleString())}">${esc(ago(x.at))}</span><span style="flex:1;min-width:0;overflow-wrap:anywhere"><b style="font-weight:600">${esc(profs.find(p=>p.id===x.user_id)?.display_name||(owner()?x.user_email:'')||'Someone')}</b> <span class="mu">${what}</span></span>${t?`<span class="opr" style="flex:none;font-size:12px">${tile(t,20)}${esc(t.name)}</span>`:''}</div>`;
 }
 function actlogV(){
  if(!adm.log){logLoad();return admHead('Activity log','Who changed what, and when.')+'<p class="mu">Loading…</p>'}
@@ -9531,18 +9531,25 @@ function shareV(){
 const srch=ph=>`<input class="fi" type="search" data-c="filter" aria-label="${ph}" placeholder="${ph}">`;
 function teamsV(){return `<div class="row wrap" style="margin-bottom:20px"><div><h1 class="serif" style="font-size:24px">Teams</h1><p class="mu">Every team on the site, including all scouted teams. Open one to see its dashboard.</p></div><span class="sp"></span><button class="go" data-a="go" data-v="create">New team</button></div>${srch('Search teams')}
  <div class="g" style="margin-top:16px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${teams.length?teams.map(t=>`<div data-s="${esc((t.name+' '+(t.region||'')+' '+(t.league||'')).toLowerCase())}" style="position:relative"><button class="c" data-a="open" data-id="${t.id}" style="flex-direction:column;align-items:flex-start;height:100%"><span class="row" style="width:100%">${tile(t)}<b style="flex:1">${esc(t.name)}</b><span style="color:var(--pk);font-size:12px">Open dashboard</span></span><small>${esc(t.region||'No region')} · ${esc(t.league||'No league')} · ${plural(allMem.filter(m=>m.team_id===t.id).length,'member')}</small></button><button class="actx" style="position:absolute;right:10px;bottom:8px;color:#ff8a8a" data-a="tdel" data-id="${t.id}" aria-label="Delete ${esc(t.name)}">Delete</button></div>`).join(''):'<p class="mu">No teams yet. Create the first one.</p>'}</div>`}
+// the roster names linked to the picked person, one per team
+function urLoad(uid){if(adm.ur?.uid===uid)return;adm.ur={uid,rows:null};sb.from('team_roster').select('id,team_id,name,kind').eq('linked_user_id',uid).then(q=>{if(adm.ur?.uid!==uid)return;adm.ur.rows=q.error?[]:q.data||[];if(view==='users'&&sel===uid)render()})}
 function usersV(){
+ if(sel)urLoad(sel);
  const u=profs.find(p=>p.id===sel),ms=allMem.filter(m=>m.user_id===sel),free=teams.filter(t=>!ms.find(m=>m.team_id===t.id));
  const nm=p=>p.display_name||'No name set';
  return `<div class="row wrap" style="margin-bottom:20px"><div><h1 class="serif" style="font-size:24px">Manage users</h1><p class="mu">Give each person one or more teams, and one or more roles on each. New people are added from Create team.</p></div></div><div class="two">
- <div class="cd">${srch('Search names')}<div>${profs.map(p=>`<button class="u" data-a="pick" data-id="${p.id}" data-s="${esc((nm(p)+' '+p.email).toLowerCase())}"${p.id===sel?' aria-current="true"':''}><span class="av">${esc(nm(p)[0].toUpperCase())}</span><span><b>${esc(nm(p))}</b><div class="mu">${p.site_role}${p.suspended?' · suspended':''} · ${allMem.filter(m=>m.user_id===p.id).length} teams</div></span></button>`).join('')}</div>
+ <div class="cd">${srch('Search names')}<div>${profs.map(p=>`<button class="u" data-a="pick" data-id="${p.id}" data-s="${esc((nm(p)+' '+p.email).toLowerCase())}"${p.id===sel?' aria-current="true"':''}><span class="av">${esc(nm(p)[0].toUpperCase())}</span><span><b>${esc(nm(p))}</b>${p.email?`<div class="mu" style="font-size:12px;overflow-wrap:anywhere">${esc(p.email)}</div>`:''}<div class="mu">${p.site_role}${p.suspended?' · suspended':''} · ${allMem.filter(m=>m.user_id===p.id).length} teams</div></span></button>`).join('')}</div>
  ${invs.length?`<div><div class="lb">Invited, not signed up yet</div>${invs.map(i=>`<div class="row" style="padding:6px 0"><span class="mu" style="flex:1">Invite${(i.assignments||[]).length?' to '+esc((i.assignments||[]).map(a=>teams.find(t=>t.id===a.team_id)?.name||'a team').join(', ')):''}</span><button class="no" style="height:32px" data-a="delinv" data-id="${esc(i.email)}">Cancel</button></div>`).join('')}</div>`:''}</div>
- <div class="cd">${u?`<div class="row"><span class="av" style="width:52px;height:52px">${esc(nm(u)[0].toUpperCase())}</span><div><h2 class="serif" style="font-size:24px">${esc(nm(u))}</h2></div></div>
+ <div class="cd">${u?`<div class="row"><span class="av" style="width:52px;height:52px">${esc(nm(u)[0].toUpperCase())}</span><div style="min-width:0"><h2 class="serif" style="font-size:24px">${esc(nm(u))}</h2>${u.email?`<p class="mu" style="font-size:13px;overflow-wrap:anywhere">${esc(u.email)}</p>`:''}</div></div>
+ <div><label for="unm">Name</label><div class="row" style="gap:8px"><input id="unm" class="fi" maxlength="60" value="${esc(u.display_name||'')}" placeholder="Give them a name so you know who they are"><button class="go" data-a="unmsave" data-id="${u.id}" style="white-space:nowrap">Save name</button></div><p class="mu" style="font-size:12px;margin-top:4px">${u.email?'Only you and their coaches can see the email.':'Their email is only shown to the owner and their coaches.'}</p></div>
  <div><h3 style="font-size:15px;margin-bottom:4px">Site role</h3><p class="mu" style="margin-bottom:10px">Admins see every team and all data and can assign teams and roles. Only the owner changes admins.</p>
  ${u.site_role==='owner'?'<span class="badge">Owner</span>':`<div class="row" style="gap:8px">${['member','admin'].map(r=>`<button class="ch" aria-pressed="${u.site_role===r}" data-a="srole" data-r="${r}"${owner()?'':' disabled'}>${r==='admin'?'Admin':'Member'}</button>`).join('')}</div>`}</div>
- <div><h3 style="font-size:15px;margin-bottom:10px">Team access</h3><div style="display:flex;flex-direction:column;gap:10px">${ms.map(m=>{const t=teams.find(x=>x.id===m.team_id);return t?`<div class="tr"><div class="row">${tile(t,28)}<b style="flex:1">${esc(t.name)}</b><button class="no" style="height:32px" data-a="rmteam" data-t="${t.id}">Remove team</button></div><div class="row wrap" style="gap:8px">${ALL.map(r=>`<button class="ch" aria-pressed="${m.roles.includes(r)}" data-a="role" data-t="${t.id}" data-r="${r}">${R[r]}</button>`).join('')}</div></div>`:''}).join('')||'<p class="mu">Not on any team yet.</p>'}</div>
+ <div><h3 style="font-size:15px;margin-bottom:10px">Team access</h3><div style="display:flex;flex-direction:column;gap:10px">${ms.map(m=>{const t=teams.find(x=>x.id===m.team_id);return t?`<div class="tr"><div class="row">${tile(t,28)}<b style="flex:1">${esc(t.name)}</b><button class="no" style="height:32px" data-a="rmteam" data-t="${t.id}">Remove team</button></div><div class="row wrap" style="gap:8px">${ALL.map(r=>`<button class="ch" aria-pressed="${m.roles.includes(r)}" data-a="role" data-t="${t.id}" data-r="${r}">${R[r]}</button>`).join('')}</div>${urRow(u,t)}</div>`:''}).join('')||'<p class="mu">Not on any team yet.</p>'}</div>
  ${free.length||scoutOnly().length?`<div class="row" style="margin-top:12px"><select id="addt" class="fi" aria-label="Team to add">${free.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}${scoutOnly().length?`<optgroup label="From scouting, added to the site when picked">${scoutOnly().map(t=>`<option value="scout:${t.id}">${esc(t.name)}</option>`).join('')}</optgroup>`:''}</select><button class="no" data-a="addteam" style="white-space:nowrap">Add team</button></div>`:''}</div>
  ${u.site_role==='owner'?'':`<div class="row" style="border-top:1px solid var(--bd);padding-top:16px"><button class="no" data-a="susp">${u.suspended?'Restore access':'Suspend'}</button></div>`}`:'<p class="mu">Pick a person on the left.</p>'}</div></div>`}
+// on this team's roster as: name and Player / Ex-player / Staff
+const urRow=(u,t)=>{const L=adm.ur?.uid===u.id?adm.ur.rows:null;if(!L)return '<p class="mu" style="font-size:12px">Loading roster…</p>';const r=L.find(x=>x.team_id===t.id),k=r?.kind||'player';
+ return `<div class="row wrap" style="gap:8px;align-items:flex-end;border-top:1px solid var(--bd);padding-top:8px"><div style="flex:2 1 180px;min-width:0"><label for="urn-${t.id}">${r?'On the roster as':'Not on the roster yet: add as'}</label><input id="urn-${t.id}" class="fi" style="height:34px" maxlength="60" value="${esc(r?.name||u.display_name||'')}" placeholder="Roster name (in-game name)"></div><div style="flex:0 1 130px"><label for="urk-${t.id}">Roster type</label><select id="urk-${t.id}" class="fi" style="height:34px">${[['player','Player'],['ex','Ex-player'],['staff','Staff']].map(([v,l])=>`<option value="${v}"${k===v?' selected':''}>${l}</option>`).join('')}</select></div><button class="no" style="height:34px" data-a="ursave" data-t="${t.id}" data-id="${r?.id||''}">${r?'Save':'Add to roster'}</button></div>`};
 const prow=p=>`<div class="tr pr"><div class="row"><div style="flex:1"><label>Email (sends an invite)</label><input class="fi pe" type="email" value="${esc(p.email)}" placeholder="person@email.com"></div><button class="no" data-a="rmp" style="align-self:end">Remove</button></div><div class="row wrap" style="gap:8px">${ALL.map(r=>`<button type="button" class="ch" data-a="prole" data-r="${r}" aria-pressed="${p.roles.includes(r)}">${R[r]}</button>`).join('')}</div></div>`;
 function createV(){fm=fm||{color:COL[0],people:[{email:'',roles:['coach']},{email:'',roles:['player']}]};
  return `<div class="row wrap" style="margin-bottom:20px"><div><h1 class="serif" style="font-size:24px">Create team</h1><p class="mu">Set up the team, then add its players and staff.</p></div><span class="sp"></span><button class="no" data-a="go" data-v="teamsV">Back to teams</button></div><div class="two2"><div style="display:flex;flex-direction:column;gap:20px"><div class="cd">
@@ -9553,10 +9560,14 @@ function createV(){fm=fm||{color:COL[0],people:[{email:'',roles:['coach']},{emai
  <div class="cd"><h2 style="font-size:18px">Players and staff</h2><p class="mu">Tick every role each person holds. If they already have an account they are added right away. Otherwise they are invited and join the team when they sign up.</p><div id="people" style="display:flex;flex-direction:column;gap:12px">${fm.people.map(prow).join('')}</div><button class="no" data-a="addp" style="align-self:flex-start">+ Add person</button></div></div>
  <div class="row" style="justify-content:flex-end;margin-top:20px"><button class="go" data-a="mk">Create team</button></div>`}
 function cap(){if(!$('#tn'))return;Object.assign(fm,{name:$('#tn').value,region:$('#rg').value,league:$('#lg').value});fm.people=[...document.querySelectorAll('.pr')].map(r=>({email:r.querySelector('.pe').value,roles:[...r.querySelectorAll('[aria-pressed=true]')].map(b=>b.dataset.r)}))}
+// emails: only the owner and a person's coaches can read them (stage80.sql); everyone else gets names only
+async function profEmails(){const q=await sb.rpc('user_emails',{p_ids:profs.map(p=>p.id)});const m=new Map((q.error?[]:q.data||[]).map(x=>[x.id,x.email]));profs.forEach(p=>p.email=m.get(p.id)||'')}
+// does this email already have an account? (owner and admins)
+async function userIdByEmail(e){const q=await sb.rpc('user_id_by_email',{p_email:e});if(!q.error)return q.data||null;return profs.find(x=>(x.email||'').toLowerCase()===e)?.id||null}
 async function assign(email,tid,roles){
  roles=roleFix(roles||[]);
- const pr=profs.find(x=>x.email.toLowerCase()===email);
- if(pr)return sb.from('team_members').upsert({team_id:tid,user_id:pr.id,roles});
+ const uid=await userIdByEmail(email);
+ if(uid)return sb.from('team_members').upsert({team_id:tid,user_id:uid,roles});
  const inv=(await sb.from('invites').select('*').eq('email',email).maybeSingle()).data;
  return sb.from('invites').upsert({email,site_role:inv?.site_role||'member',assignments:(inv?.assignments||[]).filter(a=>a.team_id!==tid).concat([{team_id:tid,roles}])});
 }
@@ -9769,7 +9780,7 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},stscan:()=>stSca
  out:async()=>{await rpForget();nav.stack=[];nav.cur=null;nav.sig='';return sb.auth.signOut()},
  mode:()=>{mode=mode==='in'?'up':'in';render()},
  open:d=>{cur=teams.find(t=>t.id===d.id);viewing=true;view='dash';render()},
- pick:d=>{sel=d.id;render()},
+ pick:d=>{sel=d.id;render()},ursave:async(d,b)=>{const n=($('#urn-'+d.t)?.value||'').trim(),k=$('#urk-'+d.t)?.value||'player';if(!n)return toast('Type their roster name first');b.disabled=true;const q=d.id?await sb.from('team_roster').update({name:n.slice(0,60),kind:k}).eq('id',d.id).select().single():await sb.from('team_roster').insert({team_id:d.t,name:n.slice(0,60),kind:k,linked_user_id:sel}).select().single();b.disabled=false;if(q.error)return toast(/team_roster_team_id_name_key|duplicate|unique/i.test(q.error.message)?'That name is already on this team\'s roster. Open Team Settings and use Merge into to put them together.':q.error.message);const L=adm.ur?.rows||[];adm.ur.rows=[...L.filter(x=>x.id!==q.data.id),q.data];toast('Roster saved: '+n);render()},unmsave:async(d,b)=>{const v=($('#unm')?.value||'').trim();b.disabled=true;const q=await sb.rpc('set_user_name',{p_user:d.id,p_name:v});b.disabled=false;if(q.error)return toast(/set_user_name|schema cache|does not exist/i.test(q.error.message)?'Naming people needs a database update: paste stage80.sql into the Supabase SQL Editor and run it.':q.error.message);const p=profs.find(x=>x.id===d.id);if(p)p.display_name=v||null;if(me?.id===d.id)me.display_name=v||null;toast(v?'Name saved: '+v:'Name cleared');render()},
  settings:()=>{const d=$('#dlg');d.innerHTML=`<h2 class="serif" style="font-size:26px;margin-bottom:14px">Settings</h2><label for="dn">Display name</label><input id="dn" class="fi" value="${esc(me.display_name||'')}"><div class="row" style="margin-top:16px"><button class="go" data-a="savename">Done</button><button class="no" data-a="out">Sign out</button><button class="no" data-a="close">Close</button></div>`;d.showModal()},
  profile:()=>{const d=$('#dlg');d.innerHTML=`<h2 class="serif" style="font-size:26px;margin-bottom:10px">${esc(me.display_name||'Your profile')}</h2><p style="margin:12px 0">Site role: ${me.site_role}</p>${staffReal()?`<button class="ch" style="height:34px;margin-bottom:12px" role="switch" aria-checked="${ownerViewOn()}" data-a="ownerview"><span class="dsw" aria-hidden="true"><i></i></span>${me.site_role==='owner'?'Owner':'Admin'} view</button><p class="mu" style="font-size:12.5px;margin:-4px 0 12px">${ownerViewOn()?'On: you see and can open everything.':'Off: the site shows you what your team roles alone would show. Admin stays at the top; switch this back on here.'}</p>`:''}${teams.filter(t=>mem[t.id]).map(t=>`<p>${esc(t.name)}: ${mem[t.id].map(r=>R[r]).join(', ')||'no role'}</p>`).join('')}<button class="no" style="margin-top:16px" data-a="close">Close</button>`;d.showModal()},
  close:()=>$('#dlg').close(),
@@ -9778,7 +9789,7 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},stscan:()=>stSca
  susp:async()=>{const u=profs.find(p=>p.id===sel);const r=await sb.rpc('set_suspended',{target:sel,flag:!u.suspended});r.error?toast(r.error.message):load()},
  role:async d=>{const m=allMem.find(x=>x.team_id===d.t&&x.user_id===sel),roles=roleTog(m.roles,d.r);const r=await sb.from('team_members').upsert({team_id:d.t,user_id:sel,roles});r.error?toast(r.error.message):load()},
  rmteam:async d=>{const r=await sb.from('team_members').delete().match({team_id:d.t,user_id:sel});r.error?toast(r.error.message):load()},
- addteam:async()=>{let id=$('#addt').value;if(id.startsWith('scout:')){const x=allScout.find(t=>t.id===id.slice(6)),n=await sb.from('teams').insert({name:x.name,region:x.region||null,league:x.league||null,color:normHex(x.color)||COL[0],logo_url:x.logo_url||null,aliases:x.aliases||[]}).select().single();if(n.error)return toast(n.error.message);await linkScout(n.data);id=n.data.id}const r=await sb.from('team_members').upsert({team_id:id,user_id:sel,roles:['player']});r.error?toast(r.error.message):load()},
+ addteam:async()=>{let id=$('#addt').value;if(id.startsWith('scout:')){const x=allScout.find(t=>t.id===id.slice(6)),n=await sb.from('teams').insert({name:x.name,region:x.region||null,league:x.league||null,color:normHex(x.color)||COL[0],logo_url:x.logo_url||null,aliases:x.aliases||[]}).select().single();if(n.error)return toast(n.error.message);await linkScout(n.data);id=n.data.id}const r=await sb.from('team_members').upsert({team_id:id,user_id:sel,roles:['player']});adm.ur=null;r.error?toast(r.error.message):load()},
  delinv:async d=>{await sb.from('invites').delete().eq('email',d.id);invs=invs.filter(i=>i.email!==d.id);if(adm.inv?.email===d.id)adm.inv=null;load()},
 shpick:d=>shPick(d.id),shall:d=>shAll(d.k),shgo:()=>shGo(),shstop:d=>shStop(d.k),shopen:d=>{adm.sh.open=adm.sh.open===d.k?'':d.k;render()},admgo:d=>{if(d.v==='share')adm.sh=null;if(d.v==='mteams')adm.mt=null;if(d.v==='bprints')adm.bp=null;if(d.v==='pulls')adm.pl=null;if(d.v==='actlog')adm.log=null;A.go(d)},
 rprole:async d=>{const m=allMem.find(x=>x.team_id===d.t&&x.user_id===d.u);if(!m)return;const roles=roleTog(m.roles,d.r);const r=await sb.from('team_members').upsert({team_id:d.t,user_id:d.u,roles});if(r.error)return toast(r.error.message);m.roles=roles;if(d.u===me.id)mem[d.t]=roles;render();toast('Roles saved')},
