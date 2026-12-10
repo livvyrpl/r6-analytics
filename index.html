@@ -1991,8 +1991,10 @@ function oStCtx(t){
 }
 // the team's players from the replays of those games
 async function oStGp(o){
- const ids=[...new Set(o.rdG.map(x=>x.g.id))],out=[];
- for(let i=0;i<ids.length;i+=100){const q=await allRows(()=>sb.from('player_round_stats').select('player_username,team_name,match_date,map,scout_match_id,round_number,operator,side,kills,deaths,headshots,kost_point,tok,tod,rok,rod,traded,trade_kills').eq('owner_team_id',o.tid).in('scout_match_id',ids.slice(i,i+100)).order('id'));if(sco?.ot!==o)return;if(q.error)break;out.push(...q.data.filter(x=>o.hit(x.team_name)))}
+ const ids=[...new Set(o.rdG.map(x=>x.g.id))],out=[],sd=new Map(o.rdG.map(x=>[x.g.id+'|'+x.r.round_number,startNorm(x.r.side)]));
+ // their players: by team name, or (when the replay named the team differently) by being on their side that round
+ const theirs=x=>{if(o.hit(x.team_name))return true;const s=sd.get(x.scout_match_id+'|'+x.round_number);return !!s&&startNorm(x.side)===s};
+ for(let i=0;i<ids.length;i+=100){const q=await allRows(()=>sb.from('player_round_stats').select('player_username,team_name,match_date,map,scout_match_id,round_number,operator,side,kills,deaths,headshots,kost_point,tok,tod,rok,rod,traded,trade_kills').eq('owner_team_id',o.tid).in('scout_match_id',ids.slice(i,i+100)).order('id'));if(sco?.ot!==o)return;if(q.error)break;out.push(...q.data.filter(theirs))}
  o.gp=out;o.rdMemo=null;if(rdCx()===o)render();
 }
 function oTabSt(t){
@@ -2016,7 +2018,7 @@ const rdTabs=()=>`<div class="row" style="gap:8px;margin-bottom:16px;overflow-x:
 // the players with rounds who can be picked: everyone for coaches and captains, only themselves for a player
 function rdNames(all){
  const exK=an.exK||new Set(),m=new Map();all.forEach(x=>x.ps.forEach(p=>{const k=norm(p.n);if(k&&k!=='n/a'&&!exK.has(k))m.set(k,p.n)}));{const cn=an.canon||(n=>n);rdPx().forEach(x=>{const n=plBare(cn(x.player_username)),k=norm(n);if(k&&!exK.has(k)&&!m.has(k))m.set(k,n)})}
- const RS=new Set((an.ros||[]).filter(r=>r.kind!=='ex'&&!['coach','analyst','staff'].includes(r.kind)).map(r=>norm(plBare(r.name))));if(RS.size)for(const [k,n] of m)if(!RS.has(norm(n)))m.delete(k);
+ const RS=new Set((an.ros||[]).filter(r=>r.kind!=='ex'&&!['coach','analyst','staff'].includes(r.kind)).map(r=>norm(plBare(r.name))));if(RS.size&&[...m.values()].some(n=>RS.has(norm(n))))for(const [k,n] of m)if(!RS.has(norm(n)))m.delete(k);
  const mine=rosMine(an.ros),l=[...m.values()].sort((a,b)=>a.localeCompare(b));
  return plAllOk()?l:l.filter(n=>rosIs(mine,n));
 }
@@ -3458,7 +3460,7 @@ const tiMed=l=>{if(!l.length)return null;const s=[...l].sort((a,b)=>a-b),m=s.len
 const tiCol=(p,n,min=5)=>n<min||p==null?'var(--mu)':p>=60?'#4ade80':p<=40?'#ff6b6b':'var(--tx)';
 const tiWr=(w,min=5)=>w.n?`<b style="color:${tiCol(w.p,w.n,min)}">${w.p}%</b> <span class="mu">${w.w}-${w.l}</span>`:'<span class="mu">—</span>';
 // player names by the roster: ours by our team roster (and its aliases), a scouted team by its Scouting roster (and its other names), ex-players, coaches and analysts left out; with no roster, the same name in other capitals counts once
-function tiNm(){const t=prepTeam();if(t?.id==='__us'){if(!prep.ros){const f=n=>n?plBare(n):'';f.ok=()=>false;return f}const c=rosCanonOf(prep.ros),act=new Set(prep.ros.filter(rosActive).map(r=>plBare(r.name))),f=n=>n?plBare(c(n)):'';f.ok=n=>!!n&&(!act.size||act.has(n));return f}const ro=(Array.isArray(t?.roster)?t.roster:[]).filter(r=>r&&r.name);if(ro.length){const m=new Map();ro.forEach(r=>[r.name,...(r.aka||[])].forEach(a=>{const k=norm(plBare(a));if(k&&!m.has(k))m.set(k,r)}));const f=n=>{if(!n)return '';const r=m.get(norm(plBare(n)));return plBare(r?r.name:n)};f.ok=n=>{const r=n&&m.get(norm(n));return !!r&&!['Ex-player','Coach','Analyst'].includes(r.role)};return f}const seen=new Map(),f=n=>{if(!n)return '';const b=plBare(n),k=norm(b);if(!seen.has(k))seen.set(k,b);return seen.get(k)};f.ok=n=>!!n;return f}
+function tiNm(){const t=prepTeam();if(t?.id==='__us'){if(!prep.ros){const f=n=>n?plBare(n):'';f.ok=()=>false;return f}const c=rosCanonOf(prep.ros),act=new Set(prep.ros.filter(rosActive).map(r=>plBare(r.name))),f=n=>n?plBare(c(n)):'';f.ok=n=>!!n&&(!act.size||act.has(n));return f}const ro=(Array.isArray(t?.roster)?t.roster:[]).filter(r=>r&&r.name);if(ro.length){const m=new Map();ro.forEach(r=>[r.name,...(r.aka||[])].forEach(a=>{const k=norm(plBare(a));if(k&&!m.has(k))m.set(k,r)}));const f=n=>{if(!n)return '';const r=m.get(norm(plBare(n)));return plBare(r?r.name:n)};const P=prep.tiPs?.[t.id],hit=!!P?.m&&[...P.m.values()].some(l=>l.some(x=>m.has(norm(plBare(x.player_username)))));f.ok=n=>{if(!n)return false;const r=m.get(norm(n));return r?!['Ex-player','Coach','Analyst'].includes(r.role):!hit};return f}const seen=new Map(),f=n=>{if(!n)return '';const b=plBare(n),k=norm(b);if(!seen.has(k))seen.set(k,b);return seen.get(k)};f.ok=n=>!!n;return f}
 // the player numbers of a round, for this team only (same side as the team that round)
 function tiPl(x){const P=prep.tiPs?.[prep.team];const g=P?.g?.get(x.r.match_id),l=(g!=null&&P.m.get(g+'|'+x.r.round_number))||P?.m.get(norm(x.r.match_id)+'|'+x.r.round_number)||[];const s=l.filter(r=>r.side===x.side);if(s.length)return s;const k=scKeys(prepTeam());return l.filter(r=>k.has(norm(r.team_name)))}
 // who got the round's first kill: k = this team did; who = their player involved; at = round clock then; oe = seconds into the round
