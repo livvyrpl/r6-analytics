@@ -892,7 +892,7 @@ const EVEN_FILL='.ov,.facts,.mas,.tiles,.mvk,.asgrid,.asov,.assts,.asmos:not(.dg
 function evenUp(){
  const m=document.querySelector('main');if(!m)return;
  const top=[...m.querySelectorAll('.cd')].filter(x=>!x.parentElement.closest('.cd'));
- m.classList.toggle('mform',top.length>0&&top.every(x=>/max-width: ?(720|820)px/.test(x.getAttribute('style')||'')));
+ m.classList.remove('mform');
  m.querySelectorAll(EVEN_FILL+','+EVEN_MID).forEach(g=>{
   if(g.id==='prepdl'||g.hasAttribute('data-noeven'))return;
   if(g._tpl===undefined)g._tpl=g.style.gridTemplateColumns;
