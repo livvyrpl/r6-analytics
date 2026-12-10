@@ -69,7 +69,7 @@ main{max-width:1180px;margin:0 auto;padding:16px 20px calc(16px + var(--actpad,0
 /* PAGE WIDTH (whole site): pages keep their width, but one that would need a sideways scrollbar uses the whole window instead (mfit),
    with at least an inch (96px) each side on a computer, less on a phone */
 main.mfit{max-width:none;padding-left:var(--side);padding-right:var(--side)}
-:root{--side:clamp(48px,4vw,96px)}@media(max-width:1100px){:root{--side:32px}}main,main.mwide,main.mfit{max-width:none;padding-left:var(--side);padding-right:var(--side)}@media(max-width:640px){:root{--side:16px}}
+:root{--side:96px}@media(max-width:1100px){:root{--side:32px}}main,main.mwide,main.mfit{max-width:none;padding-left:var(--side);padding-right:var(--side)}@media(max-width:640px){:root{--side:16px}}
 /* SCROLLBARS (whole site): thin, in the team colour */
 *{scrollbar-width:thin;scrollbar-color:rgba(var(--pk-rgb),.6) rgba(255,255,255,.04)}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:rgba(255,255,255,.04);border-radius:999px}::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(var(--pk-rgb),.75),rgba(var(--pk-rgb),.45));border-radius:999px;border:2px solid transparent;background-clip:padding-box}::-webkit-scrollbar-thumb:hover{background:rgba(var(--pk-rgb),.9);background-clip:padding-box;border:2px solid transparent}::-webkit-scrollbar-corner{background:transparent}
