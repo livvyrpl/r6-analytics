@@ -625,6 +625,36 @@ main .asrm{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}ma
 .phf{display:grid;grid-template-columns:repeat(5,auto);border-top:1px solid rgba(var(--pk-rgb),.22)}.phf button{border:0;background:none;color:var(--mu);font:inherit;font-size:13px;font-weight:600;padding:12px 4px;cursor:pointer;min-width:0}.phf button+button{border-left:1px solid rgba(255,255,255,.06)}.phf button:hover{background:rgba(var(--pk-rgb),.12);color:var(--pk)}.phf button.m{color:var(--pk)}
 .phside{display:grid;gap:16px;min-width:0}.phside.row2{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
 @media (max-width:520px){.phb,.phc .phh{padding-left:14px;padding-right:14px}.phops{grid-template-columns:1fr}.phf button{font-size:12px}.ph3 b{font-size:22px}}
+/* live round logging (scrims) */
+.lvp{border:1px solid var(--bd);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:12px;background:rgba(255,255,255,.025)}
+.lvp.off{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.lvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.lvclk{font-family:var(--hf);font-weight:800;font-size:24px;line-height:1;font-variant-numeric:tabular-nums;min-width:118px}
+.lvclk small{display:block;font-size:11px;font-weight:600;color:var(--mu);letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}
+.lvpl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.lvpl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lvc{display:flex;flex-direction:column;gap:6px;text-align:center;min-width:0}
+.lvc>b{font-family:var(--hf);font-size:17px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lvc>small{color:var(--mu);font-size:12px;min-height:16px}
+.lvc.dead>b{opacity:.55}
+.lvbt{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.lvk,.lvd{height:68px;border:0;border-radius:6px;background:#a10e0e;color:#fff;font-weight:800;font-size:16px;letter-spacing:.02em;cursor:pointer;font-family:inherit}
+.lvd{font-size:13.5px}
+.lvk:hover,.lvd:hover{background:#b81414}.lvk:active,.lvd:active{transform:scale(.97)}
+.lvk:disabled,.lvd:disabled{opacity:.35;cursor:not-allowed;transform:none}
+#lvlog{position:fixed;left:12px;top:96px;bottom:56px;width:280px;z-index:40;overflow:auto;background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin}
+#lvlog h2{font-size:15px;font-weight:700;margin:0}
+#lvlog ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#lvlog li{border:1px solid var(--bd);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+#lvlog li.k{border-left:3px solid #4ade80}#lvlog li.d{border-left:3px solid #ff6b6b}
+.lvrow{display:flex;align-items:center;gap:6px}
+.lvt{font-variant-numeric:tabular-nums;color:var(--mu);font-size:12px;min-width:58px}
+.lvtx{flex:1;min-width:0}
+.lvtag{display:inline-block;font-size:10.5px;font-weight:700;padding:0 6px;border-radius:999px;background:rgba(var(--pk-rgb),.18);margin:2px 4px 0 0}
+.lvsm{height:24px;padding:0 7px;font-size:11.5px}
+#lvlog .fi{height:30px;font-size:12.5px}
+body.lvon main,body.lvon main.mwide,body.lvon main.mfit,body.lvon footer{padding-left:304px!important}
+@media(max-width:900px){#lvlog{position:static;width:auto;margin:0 16px 16px}body.lvon main,body.lvon main.mwide,body.lvon main.mfit,body.lvon footer{padding-left:var(--side)!important}}
 </style>
 </head>
 <body>
@@ -795,7 +825,7 @@ let mainFitT=0;window.addEventListener('resize',()=>{clearTimeout(mainFitT);main
 function render(){
  const a=$('#app'),was=render.sig,keep=[];let y=0;
  if(a&&a.firstChild){y=window.scrollY||0;const seen=new Map();for(const e of a.querySelectorAll(scrollSel)){const k=scrollKey(e),i=seen.get(k)||0;seen.set(k,i+1);if(e.scrollTop>0||e.scrollLeft>0)keep.push([k,i,e.scrollTop,e.scrollLeft])}}
- render0();evenUp();rpMount();asShotDraw();document.querySelector('main')?.classList.toggle('mwide',!!document.querySelector('.rgw,.askr')||!!document.getElementById('sftabs'));mainFit();if(document.getElementById('sftabs'))sfShow();if(view==='prep'&&prep){asKeyDraw();asPvDraw();if(prep.kind==='drone')dpImgDraw()}if(prep&&document.querySelector('canvas[data-tiimg]'))tiImgDraw();if(view==='bprints'){rpcDraw();rppDraw();bpCropDraw();bpMgDraw()}
+ render0();evenUp();rpMount();asShotDraw();document.querySelector('main')?.classList.toggle('mwide',!!document.querySelector('.rgw,.askr')||!!document.getElementById('sftabs'));mainFit();if(document.getElementById('sftabs'))sfShow();lvSync();if(view==='prep'&&prep){asKeyDraw();asPvDraw();if(prep.kind==='drone')dpImgDraw()}if(prep&&document.querySelector('canvas[data-tiimg]'))tiImgDraw();if(view==='bprints'){rpcDraw();rppDraw();bpCropDraw();bpMgDraw()}
  const now=JSON.stringify(navPlace());render.sig=now;
  if(was!==now||!a)return;
  if(keep.length){const seen=new Map(),want=new Map(keep.map(x=>[x[0]+'#'+x[1],x]));for(const e of a.querySelectorAll(scrollSel)){const k=scrollKey(e),i=seen.get(k)||0;seen.set(k,i+1);const w=want.get(k+'#'+i);if(w){e.scrollTop=w[2];e.scrollLeft=w[3]}}}
@@ -1125,7 +1155,7 @@ function sfShow(){
  tb.innerHTML=bl.map((b,j)=>{const m=nameOf(b),sc=b.querySelector('[data-f=score]')?.value.trim(),ph=m&&mapImg(m,320);return `<button type="button" class="sftab" data-a="sfmap" data-i="${j}" aria-pressed="${j===i}"${bl.length>1?` draggable="true" data-dmap="${j}" title="Drag to change the map order"`:''}>${ph?`<img src="${esc(ph)}" alt="" loading="lazy">`:''}<span><small>Map ${j+1}</small><b>${esc(m?mapCanon(m)||m:'New map')}</b></span>${sc?`<em>${esc(sc)}</em>`:''}</button>`}).join('')+'<button type="button" class="sftab add" data-a="fmapadd">+ Add map</button>';
  bl.forEach((b,j)=>b.hidden=j!==i);
  const m=nameOf(bl[i]);let hit=false;document.querySelectorAll('.sfrp').forEach(p=>{const on=!!m&&norm(p.dataset.map)===norm(m);p.hidden=!on;hit=hit||on});
- const ph=$('#sfrph');if(ph)ph.hidden=hit||!bl.length;
+ const ph=$('#sfrph');if(ph)ph.hidden=hit||!bl.length;lvSync();
 }
 function scrimForm(embed=false){
  const s=scr.id?curScrim():null;
@@ -9846,7 +9876,7 @@ function rgH(G){
  const dr=G.headEdit&&can,dg=(t,j)=>dr?` data-dcol="${t}${j}" data-rg="${k}"`:'',hd=(t,j)=>dr?`<span class="rgdg" draggable="true" data-dcol="${t}${j}" data-rg="${k}" title="Drag to move this player's column">⠿⠿⠿</span>`:'';
  const th=(t,j)=>t==='b'&&G.fixB?`<th scope="col" class="rgb" style="text-align:center" title="${esc(G.them)} player ${j+1}">${j+1}</th>`:t==='a'&&rgEx(G,G.cols.a[j])?`<th scope="col" class="rga"${dg(t,j)}><div class="rghw">${hd(t,j)}<span class="mu" title="An ex-player played here">Ex-player</span></div></th>`:`<th scope="col" class="rg${t}"${dg(t,j)}>${dr?`<div class="rghw">${hd(t,j)}<input class="fi rgi rgh" data-rg="${k}" data-h="${t}${j}"${t==='a'&&G.roster?` list="rgR-${k}"`:t==='b'&&G.oppRoster?.length?` list="rgQ-${k}"`:''} maxlength="60" value="${esc(G.cols[t][j]||'')}" placeholder="${t==='a'?'P':'O'}${j+1}" title="${esc(G.cols[t][j]||'')}" aria-label="${t==='a'?'Our':'Their'} player ${j+1}" autocomplete="off"></div>`:esc(cn(t,j))}</th>`;
  const want=G.target?G.target-G.rows.length:0,cols=4+10+(G.opening?4:0)+(can?1:0);
- return `<div id="rg-${k}" class="rgw">${lists}
+ return `<div id="rg-${k}" class="rgw">${lists}${G.livable&&can?lvPanel(G):''}
  <div class="rgkey"><span class="rga">● ${esc(G.us)}: side shown</span><span class="rgb">● ${esc(G.them)}: other side</span>${G.headEdit&&can&&G.keyTxt?`<span class="mu" style="font-weight:400">${esc(G.keyTxt)}</span>`:G.headEdit&&can?`<span class="mu" style="font-weight:400">${G.headAuto&&G.cols.a.some(Boolean)?'Your columns come from your active players 1 to 5 (Team Settings); type over one for a sub':'Type each of your columns\' player at the top'}${G.roster?' (your roster players are suggested)':''}${G.fixB?'. Their players are 1 to 5. Drag the grip above a name to move your player\'s column. Team OPK and OPD: your team\'s first kill and death (one of your players). Round OPK and OPD: the round\'s first kill and death (one of your players, or '+esc(G.them)+')':''}</span>`:''}</div>
  <div class="rgsc"><table class="rgt rgf"><colgroup><col style="width:30px"><col style="width:52px"><col style="width:46px"><col style="width:9%">${'<col>'.repeat(10)}${G.opening?'<col style="width:7%">'.repeat(4):''}${can?'<col style="width:34px">':''}</colgroup><thead><tr><th scope="col">#</th><th scope="col">Side</th><th scope="col">W/L</th><th scope="col">Site</th>${[0,1,2,3,4].map(j=>th('a',j)).join('')}${[0,1,2,3,4].map(j=>th('b',j)).join('')}${G.opening?'<th scope="col" title="Our team\'s first kill this round">Team OPK</th><th scope="col" title="Our team\'s first death this round">Team OPD</th><th scope="col" title="The round\'s first kill: one of ours or the other team">Round OPK</th><th scope="col" title="The round\'s first death: one of ours or the other team">Round OPD</th>':''}${can?'<th scope="col"><span style="position:absolute;left:-9999px">Delete</span></th>':''}</tr></thead>
  <tbody>${G.rows.map((r,i)=>rgRow(G,r,i,lst,cn)).join('')||`<tr><td colspan="${cols}" class="mu" style="padding:8px">No rounds yet.${can?' Add them below.':''}</td></tr>`}</tbody></table></div>
@@ -10023,7 +10053,7 @@ function rgSbH(G){
  const pl=[...G.cols.a.map((n,j)=>({t:'a',j,n})),...G.cols.b.map((n,j)=>({t:'b',j,n}))],cnt=(f,n)=>n?G.rows.filter(r=>norm(r[f])===norm(n)).length:0,v=(p,f)=>G.sb.find(x=>x.t===p.t&&x.j===p.j)?.[f]??'';
  return `<div class="rgsbw"><div class="row" style="justify-content:space-between;align-items:center;gap:8px"><span class="lb" style="margin:0">Scoreboard</span>${G.can?`<span class="row" style="gap:6px"><button class="no" style="height:26px;font-size:12px" data-a="ocrrg" data-rg="${k}">Fill from screenshot</button><button class="no" style="height:26px;font-size:12px" data-a="rgsbx" data-rg="${k}">Remove scoreboard</button></span>`:''}</div><div class="rgsc"><table class="rgt"><thead><tr><th scope="col">Player</th><th scope="col">K</th><th scope="col">D</th><th scope="col">A</th><th scope="col">Team OPK</th><th scope="col">Team OPD</th><th scope="col">Round OPK</th><th scope="col">Round OPD</th><th scope="col">Plants</th><th scope="col">Defuses</th></tr></thead><tbody>${pl.map(p=>{const nm=rgEx(G,p.n)?'Ex-player':p.n||(p.t==='a'?'Our':'Their')+' player '+(p.j+1);return `<tr><td class="rgsbn rg${p.t}">${esc(nm)}</td>${['k','d','a'].map(f=>`<td><input class="fi rgi rgnum" data-rg="${k}" data-sb="${p.t}${p.j}${f}" inputmode="numeric" maxlength="3" value="${esc(String(v(p,f)))}" aria-label="${esc(nm)} ${f==='k'?'kills':f==='d'?'deaths':'assists'}"${G.can?'':' disabled'}></td>`).join('')}<td class="rgn">${cnt('tk',p.n)}</td><td class="rgn">${cnt('td',p.n)}</td><td class="rgn">${cnt('ok',p.n)}</td><td class="rgn">${cnt('od',p.n)}</td><td class="rgn">${p.t==='a'&&p.n?G.rows.filter(r=>r.pl==='yes'&&r.side!=='defense'&&norm(r.pb)===norm(p.n)).length:'—'}</td><td class="rgn">${p.t==='a'&&p.n?G.rows.filter(r=>r.df&&r.side!=='attack'&&norm(r.db)===norm(p.n)).length:'—'}</td></tr>`}).join('')}</tbody></table></div></div>`;
 }
-function rgPaint(G){const el=document.getElementById('rg-'+G.key);if(el)el.outerHTML=rgH(G);const c=document.getElementById('rgc-'+G.key);if(c)c.textContent=plural(G.rows.length,'round');G.after?.(G)}
+function rgPaint(G){const el=document.getElementById('rg-'+G.key);if(el)el.outerHTML=rgH(G);const c=document.getElementById('rgc-'+G.key);if(c)c.textContent=plural(G.rows.length,'round');G.after?.(G);lvSync()}
 function rgMark(G,i){const r=G.rows[i];if(!r)return;document.querySelectorAll(`.rgi[data-rg="${G.key}"][data-i="${i}"]`).forEach(x=>{const f=x.dataset.f;if(!/^[ab]\d$/.test(f))return;x.classList.toggle('rgbad',rgBad(r,f[0],+f[1],f[0]==='a'?r.side:otherSide(r.side)))})}
 function rgQueue(G,r){asSoon('rg:'+r._k,async()=>{if(r.gone)return;try{await G.save(G,r)}catch(e){toast(e.message);throw e}},500)}
 document.addEventListener('change',e=>{const t=e.target;if(!t.classList?.contains('rgi'))return;const G=RG.get(t.dataset.rg);if(!G||!G.can)return;
@@ -10091,14 +10121,111 @@ const RG_A={
  ocrrg:d=>{const G=RG.get(d.rg);if(G)ocrOpen('scrim',G)},ocrsb:()=>ocrOpen('game'),ocrswap:()=>{if(!ocr?.rows)return;ocr.swap=!ocr.swap;ocrSlots();ocrPaint()},ocragain:()=>{if(!ocr)return;if(ocr.img)URL.revokeObjectURL(ocr.img);ocr.img=null;ocr.rows=null;ocrPaint()},ocrx:()=>$('#dlg').close(),ocrgo:()=>ocrApply(),rgsb:d=>{const G=RG.get(d.rg);if(!G)return;G.sb=[];rgPaint(G);asSoon('rgsb:'+G.key,()=>G.saveSb(G),300)},
  rgsbx:d=>{const G=RG.get(d.rg);if(!G||!confirm('Remove this map\'s scoreboard?'))return;G.sb=null;rgPaint(G);asSoon('rgsb:'+G.key,()=>G.saveSb(G),100)}
 };
+// LIVE ROUND LOGGING (scrims): a Kill and a Death button under each of our 5 players, clicked while the round is played.
+// Each click is kept on the round (live_log: [{id,s,t,e:'k'|'d',j,n}], t = seconds since prep started, s = click order).
+// From the log: Round OPK/OPD (the round's first kill or death), Team OPK/OPD (our first kill and first death), Died for
+// each of ours, Traded when a teammate got a kill within 10 seconds of the death (and who), and the map's scoreboard
+// (kills and deaths of the rounds logged). Everything stays editable; editing the log works it all out again.
+const LV_TRADE=10,LV_PREP=45,LV_ACT=180;
+let lv=null,lvNoCol=false,lvTk=0;
+const lvMs=x=>{x=Math.max(0,Math.round(x));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0')};
+// Siege's clock: 45 seconds of prep counting down, then 3:00 of action counting down (+ after it runs out)
+const lvClock=t=>{if(t==null)return 'no time';if(t<LV_PREP)return 'Prep '+lvMs(LV_PREP-t);const a=LV_ACT-(t-LV_PREP);return a>=0?lvMs(a):'+'+lvMs(-a)};
+const lvParse=v=>{v=String(v||'').trim().toLowerCase();if(!v)return null;const m=v.match(/^(prep|p)?\s*(\+)?\s*(\d{1,2})(?::(\d{1,2}))?$/);if(!m)return undefined;const x=m[4]!=null?+m[3]*60+ +m[4]:+m[3];return m[1]?Math.max(0,LV_PREP-x):m[2]?LV_PREP+LV_ACT+x:Math.max(0,LV_PREP+LV_ACT-x)};
+const lvSort=L=>[...(L||[])].sort((a,b)=>a.t!=null&&b.t!=null&&a.t!==b.t?a.t-b.t:a.s-b.s);
+const lvNm=(G,e)=>String(G.cols.a[e.j]||'').trim()||e.n||'P'+(e.j+1);
+const lvG=()=>lv&&RG.get(lv.key)||null;
+const lvRow=G=>G&&lv?G.rows.find(r=>r.n===lv.n)||null:null;
+// what each line of the log means: [tags], and for a death the trade
+function lvInfo(G,r){
+ const L=lvSort(r.lg),f=L[0],fk=L.find(e=>e.e==='k'),fd=L.find(e=>e.e==='d'),tag=new Map(),trd=new Map();
+ const add=(e,t)=>{if(e)(tag.get(e.id)||tag.set(e.id,[]).get(e.id)).push(t)};
+ if(f)add(f,f.e==='k'?'Round OPK':'Round OPD');add(fk,'Team OPK');add(fd,'Team OPD');
+ for(const d of L.filter(e=>e.e==='d')){const k=d.t!=null&&L.find(e=>e.e==='k'&&e.j!==d.j&&e.t!=null&&e.t>=d.t&&e.t-d.t<=LV_TRADE);if(k){trd.set(d.id,k);add(k,'Trade')}}
+ return{L,f,fk,fd,tag,trd};
+}
+// the round's boxes worked out from its log (only when the log changes, so typing over them by hand sticks)
+function lvDerive(G,r){
+ const{L,f,fk,fd,trd}=lvInfo(G,r);
+ if(!L.length){r.ok=r.od=r.tk=r.td='';r.dt={};return}
+ r.ok=f.e==='k'?lvNm(G,f):G.them;r.od=f.e==='d'?lvNm(G,f):G.them;r.tk=fk?lvNm(G,fk):'';r.td=fd?lvNm(G,fd):'';
+ r.dt={};for(const d of L.filter(e=>e.e==='d')){const k=trd.get(d.id);r.dt[d.j]=k?{t:1,by:lvNm(G,k)}:{t:0}}
+}
+// the map's scoreboard: our players' kills and deaths over the rounds logged live (assists are left as they are)
+function lvSb(G){
+ const R=G.rows.filter(r=>r.lg?.length);if(!R.length)return;G.sb=G.sb||[];
+ for(let j=0;j<5;j++){if(!String(G.cols.a[j]||'').trim())continue;let x=G.sb.find(y=>y.t==='a'&&y.j===j);if(!x)G.sb.push(x={t:'a',j});
+  x.k=R.reduce((n,r)=>n+r.lg.filter(e=>e.e==='k'&&e.j===j).length,0);x.d=R.reduce((n,r)=>n+r.lg.filter(e=>e.e==='d'&&e.j===j).length,0)}
+ asSoon('rgsb:'+G.key,()=>G.saveSb(G),600);
+}
+function lvApply(G,r){lvDerive(G,r);lvSb(G);rgQueue(G,r);rgPaint(G)}
+function lvTick(){clearInterval(lvTk);lvTk=0;const G=lvG(),r=lvRow(G);if(!r||!lv.t0[r.n])return;
+ lvTk=setInterval(()=>{const el=document.getElementById('lvclk'),G=lvG(),r=lvRow(G),t0=r&&lv?.t0[r.n];if(!el||!t0){clearInterval(lvTk);lvTk=0;return}el.innerHTML=lvClkH((Date.now()-t0)/1000)},250)}
+const lvClkH=t=>t==null?'<small>Clock</small>Not started':t<LV_PREP?'<small>Prep phase</small>'+lvMs(LV_PREP-t):'<small>Action phase</small>'+lvClock(t);
+function lvPanel(G){
+ const k=G.key;
+ if(!lv||lv.key!==k)return `<div class="lvp off"><button type="button" class="go" style="height:36px" data-a="lvon" data-rg="${k}">● Log live</button><span class="mu" style="font-size:12.5px;flex:1 1 300px">Click Kill or Death under a player as it happens. Openings, deaths, trades and the scoreboard fill in by themselves; you pick operators, W/L and site.</span></div>`;
+ const r=lvRow(G),t0=r&&lv.t0[r.n],info=r?lvInfo(G,r):null,L=info?.L||[];
+ const opts=G.rows.map(x=>`<option value="${x.n}"${r&&x.n===r.n?' selected':''}>Round ${x.n}${x.res?' ('+x.res+')':''}${x.lg?.length?' · logged':''}</option>`).join('');
+ const opDead=L.filter(e=>e.e==='k').length>=5;
+ const col=j=>{const n=String(G.cols.a[j]||'').trim(),ex=rgEx(G,n),kc=L.filter(e=>e.e==='k'&&e.j===j).length,dead=L.some(e=>e.e==='d'&&e.j===j),nm=ex?'Ex-player':n||'Player '+(j+1);
+  return `<div class="lvc${dead?' dead':''}"><b title="${esc(nm)}">${esc(nm)}</b><div class="lvbt"><button type="button" class="lvk" data-a="lvev" data-e="k" data-j="${j}" data-rg="${k}" aria-label="${esc(nm)} got a kill"${!r||opDead?' disabled':''}>KILL</button><button type="button" class="lvd" data-a="lvev" data-e="d" data-j="${j}" data-rg="${k}" aria-label="${esc(nm)} died"${!r||dead?' disabled':''}>DEATH</button></div><small>${kc?plural(kc,'kill'):''}${kc&&dead?' · ':''}${dead?'dead':''}</small></div>`};
+ return `<div class="lvp"><div class="lvbar"><b style="font-size:15px">Live logging</b>
+  ${G.rows.length?`<select class="fi" style="height:36px;width:auto" data-lvrd="1" data-plain aria-label="Round being logged">${opts}</select>`:'<span class="mu">Add a round to start.</span>'}
+  <button type="button" class="no" style="height:36px" data-a="lvnext" data-rg="${k}">+ Next round</button>
+  <span class="lvclk" id="lvclk" aria-live="off">${lvClkH(t0?(Date.now()-t0)/1000:null)}</span>
+  ${r?(t0?`<button type="button" class="no" style="height:36px" data-a="lvgo" data-rg="${k}" title="Start the clock again from the start of prep">Restart prep</button><button type="button" class="no" style="height:36px" data-a="lvstop" data-rg="${k}">Stop clock</button>`:`<button type="button" class="go" style="height:36px" data-a="lvgo" data-rg="${k}" title="Press when the prep phase starts: kills then get Siege's round time, which trades need">▶ Start prep</button>`):''}
+  <span style="flex:1"></span><button type="button" class="no" style="height:36px" data-a="lvoff" data-rg="${k}">Stop logging live</button></div>
+  <div class="lvpl">${[0,1,2,3,4].map(col).join('')}</div>
+  <p class="mu" style="font-size:12px;margin:0">${t0?'':'Press Start prep when the round\'s prep phase begins, so each kill gets its time: trades (a teammate\'s kill within '+LV_TRADE+' seconds of a death) need it. '}The log on the left shows every click; fix or delete one there. Openings, deaths and trades are worked out again whenever the log changes, and the scoreboard counts the rounds logged live. You can still type over any box below.</p></div>`;
+}
+function lvLogH(G){
+ const r=lvRow(G);if(!r)return `<h2>Live log</h2><p class="mu" style="font-size:12.5px">Add a round with + Next round.</p>`;
+ const{L,tag,trd}=lvInfo(G,r),opt=(v,l,on)=>`<option value="${v}"${on?' selected':''}>${esc(l)}</option>`;
+ const li=e=>{const nm=lvNm(G,e),tg=(tag.get(e.id)||[]).map(t=>`<span class="lvtag">${t}</span>`).join(''),tr=trd.get(e.id);
+  if(lv.ed===e.id)return `<li class="${e.e}"><div class="lvrow"><select class="fi" id="lvej" data-plain aria-label="Player">${[0,1,2,3,4].map(j=>opt(j,String(G.cols.a[j]||'').trim()||'Player '+(j+1),j===e.j)).join('')}</select><select class="fi" id="lvee" data-plain aria-label="Kill or death" style="width:84px">${opt('k','Kill',e.e==='k')+opt('d','Death',e.e==='d')}</select></div><div class="lvrow"><input class="fi" id="lvet" value="${e.t==null?'':esc(lvClock(e.t))}" placeholder="2:14 or Prep 0:30" aria-label="Time on the round clock" autocomplete="off"><button type="button" class="go lvsm" data-a="lvsave">Save</button><button type="button" class="no lvsm" data-a="lvcan">Cancel</button></div></li>`;
+  return `<li class="${e.e}"><div class="lvrow"><span class="lvt">${esc(lvClock(e.t))}</span><span class="lvtx"><b>${esc(nm)}</b> ${e.e==='k'?'got a kill':'died'}${tr?` · <span class="mu">traded by ${esc(lvNm(G,tr))}</span>`:''}</span><button type="button" class="no lvsm" data-a="lved" data-id="${e.id}" aria-label="Change this line">Edit</button><button type="button" class="no lvsm" data-a="lvx" data-id="${e.id}" aria-label="Delete this line">×</button></div>${tg?`<div>${tg}</div>`:''}</li>`};
+ const k=L.filter(e=>e.e==='k').length,d=L.filter(e=>e.e==='d').length;
+ return `<h2>Live log</h2><p class="mu" style="font-size:12.5px;margin:0">${esc(G.map)} · Round ${r.n}${r.res?' · '+(r.res==='W'?'won':'lost'):''} · ${plural(k,'kill')}, ${plural(d,'death')}</p>
+ <ol>${L.map(li).join('')||'<li class="mu" style="border-style:dashed">Nothing logged for this round yet.</li>'}</ol>
+ <div class="row wrap" style="gap:6px"><button type="button" class="no lvsm" data-a="lvadd">+ Add a missed one</button>${L.length?'<button type="button" class="no lvsm" data-a="lvundo">Undo last click</button>':''}</div>
+ ${(()=>{const R=G.rows.filter(x=>x.lg?.length&&x!==r);return R.length?`<p class="mu" style="font-size:12px;margin:0">Also logged: ${R.map(x=>'round '+x.n).join(', ')}. Pick one above to see or fix it.</p>`:''})()}`;
+}
+// the log sits in the empty space on the left while a map is being logged live
+function lvSync(){
+ const G=lvG(),el=G&&document.getElementById('rg-'+G.key),vis=!!el&&el.offsetParent!==null;let a=document.getElementById('lvlog');
+ if(!vis){if(a)a.remove();document.body.classList.remove('lvon');return}
+ if(!a){a=document.createElement('aside');a.id='lvlog';a.setAttribute('aria-label','Live log');document.body.appendChild(a)}
+ const f=document.activeElement&&a.contains(document.activeElement)&&document.activeElement.id;a.innerHTML=lvLogH(G);if(f)document.getElementById(f)?.focus();document.body.classList.add('lvon');
+}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset?.lvrd||!lv)return;lv.n=+t.value;lv.ed='';const G=lvG();if(G){rgPaint(G);lvTick()}});
+const LV_A={
+ lvon:d=>{const old=lvG();lv={key:d.rg,n:0,t0:{},ed:''};const G=lvG();if(!G)return;const last=[...G.rows].sort((a,b)=>b.n-a.n).find(r=>!r.res&&!r.lg?.length)||[...G.rows].sort((a,b)=>b.n-a.n)[0];lv.n=last?last.n:0;if(old&&old!==G)rgPaint(old);rgPaint(G)},
+ lvoff:()=>{const G=lvG();lv=null;clearInterval(lvTk);lvTk=0;if(G)rgPaint(G);else lvSync()},
+ lvnext:()=>{const G=lvG();if(!G)return;A.rgadd({rg:G.key});lv.n=G.rows.reduce((m,x)=>Math.max(m,x.n),0);lv.ed='';rgPaint(G);lvTick()},
+ lvgo:()=>{const G=lvG(),r=lvRow(G);if(!r)return;lv.t0[r.n]=Date.now();rgPaint(G);lvTick()},
+ lvstop:()=>{const G=lvG(),r=lvRow(G);if(!r)return;delete lv.t0[r.n];rgPaint(G);lvTick()},
+ lvev:d=>{const G=lvG(),r=lvRow(G);if(!r||!G.can)return;const j=+d.j,L=r.lg||(r.lg=[]);
+  if(d.e==='d'&&L.some(e=>e.e==='d'&&e.j===j))return toast('Already marked dead this round.');
+  if(d.e==='k'&&L.filter(e=>e.e==='k').length>=5)return toast('All 5 of theirs are already dead this round.');
+  const t0=lv.t0[r.n];L.push({id:rgKey(),s:L.reduce((m,e)=>Math.max(m,e.s||0),0)+1,t:t0?Math.round((Date.now()-t0)/100)/10:null,e:d.e,j,n:String(G.cols.a[j]||'').trim()});lvApply(G,r)},
+ lvx:d=>{const G=lvG(),r=lvRow(G);if(!r)return;r.lg=(r.lg||[]).filter(e=>e.id!==d.id);lv.ed='';lvApply(G,r)},
+ lvundo:()=>{const G=lvG(),r=lvRow(G);if(!r||!r.lg?.length)return;const m=r.lg.reduce((a,e)=>!a||(e.s||0)>(a.s||0)?e:a,null);r.lg=r.lg.filter(e=>e!==m);lv.ed='';lvApply(G,r)},
+ lvadd:()=>{const G=lvG(),r=lvRow(G);if(!r)return;const L=r.lg||(r.lg=[]),e={id:rgKey(),s:L.reduce((m,e)=>Math.max(m,e.s||0),0)+1,t:null,e:'k',j:0,n:String(G.cols.a[0]||'').trim()};L.push(e);lv.ed=e.id;lvApply(G,r);document.getElementById('lvej')?.focus()},
+ lved:d=>{lv.ed=d.id;lvSync();document.getElementById('lvej')?.focus()},
+ lvcan:()=>{lv.ed='';lvSync()},
+ lvsave:()=>{const G=lvG(),r=lvRow(G),e=r?.lg?.find(x=>x.id===lv.ed);if(!e)return;const t=lvParse($('#lvet')?.value);if(t===undefined)return toast('Type the time as on the round clock, like 2:14, or Prep 0:30 for prep. Leave it empty for no time.');
+  const j=+$('#lvej').value,ev=$('#lvee').value;if(ev==='d'&&r.lg.some(x=>x!==e&&x.e==='d'&&x.j===j))return toast('That player is already marked dead this round.');
+  Object.assign(e,{j,e:ev,t,n:String(G.cols.a[j]||'').trim()});lv.ed='';lvApply(G,r)}
+};
 // SCRIM ROUNDS: kept per scrim and map; the column players and the scoreboard sit on the scrim's map row
 const scrRgErr=e=>/\bdefused(_by)?\b/i.test(e.message)&&/schema cache|does not exist/i.test(e.message)?'Defuses need a database update. Paste stage69.sql into the Supabase SQL Editor and run it.':/\bplant(ed_by)?\b/i.test(e.message)&&/schema cache|does not exist/i.test(e.message)?'Plants need a database update. Paste stage68.sql into the Supabase SQL Editor and run it.':/team_opening/i.test(e.message)?'Team OPK and OPD need a database update. Paste stage64.sql into the Supabase SQL Editor and run it.':/deaths/i.test(e.message)?'Deaths and trades need a database update. Paste stage61.sql into the Supabase SQL Editor and run it.':/scrim_rounds|our_players|their_players|scoreboard|schema cache|does not exist/i.test(e.message)?'Scrim rounds need a database update. Paste stage60.sql into the Supabase SQL Editor and run it.':sErr(e);
 const scrMr=m=>(scr.mr||[]).find(x=>norm(x.map)===norm(m));
 function scrRg(s,m){
  return rgGet('sc'+s.id.slice(0,8)+squash(m),[scr.rr,scr.mr],()=>{
   const mr=scrMr(m),mine=(scr.rr||[]).filter(x=>x.scrim_id===s.id&&norm(x.map)===norm(m)),sc=parseScore(mr?.score);
-  const rows=mine.sort((a,b)=>a.round_number-b.round_number).map(x=>({id:x.id,n:x.round_number,side:x.side||'',res:x.result||'',site:x.site||'',a:rgPad(x.our_ops),b:rgPad(x.their_ops),ok:x.opening_kill||'',od:x.opening_death||'',tk:x.team_opening_kill||'',td:x.team_opening_death||'',tk0:'team_opening_kill' in x,dt:x.deaths&&typeof x.deaths==='object'?{...x.deaths}:{},dt0:!!x.deaths,pl:x.plant||'',pb:x.planted_by||'',pl0:'plant' in x,df:!!x.defused,db:x.defused_by||'',df0:'defused' in x}));
-  return{rows,sid:s.id,map:m,us:cur?.name||'Us',them:s.opponent,cols:{a:mr?.our_players?.some(Boolean)?rgPad(mr.our_players):rgPad((()=>{const pl=(scr.roster||[]).filter(r=>(r.kind||'player')==='player'),num=pl.filter(r=>r.sort_order>=1&&r.sort_order<=5);if(!num.length)return pl.sort(rosOrd).map(r=>r.name);const o=['','','','',''];num.forEach(r=>{if(!o[r.sort_order-1])o[r.sort_order-1]=r.name});return o})()),b:[1,2,3,4,5].map(i=>'Opp '+i)},headAuto:!mr?.our_players?.some(Boolean),exK:new Set((scr.roster||[]).filter(r=>r.kind==='ex').flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))]))),fixB:true,trades:true,headEdit:true,opening:true,sbable:true,sb:Array.isArray(mr?.scoreboard)?mr.scoreboard.map(x=>({...x})):null,
+  const rows=mine.sort((a,b)=>a.round_number-b.round_number).map(x=>({id:x.id,n:x.round_number,side:x.side||'',res:x.result||'',site:x.site||'',a:rgPad(x.our_ops),b:rgPad(x.their_ops),ok:x.opening_kill||'',od:x.opening_death||'',tk:x.team_opening_kill||'',td:x.team_opening_death||'',tk0:'team_opening_kill' in x,dt:x.deaths&&typeof x.deaths==='object'?{...x.deaths}:{},dt0:!!x.deaths,lg:Array.isArray(x.live_log)?x.live_log.map(e=>({...e})):[],lg0:'live_log' in x,pl:x.plant||'',pb:x.planted_by||'',pl0:'plant' in x,df:!!x.defused,db:x.defused_by||'',df0:'defused' in x}));
+  return{rows,sid:s.id,map:m,us:cur?.name||'Us',them:s.opponent,cols:{a:mr?.our_players?.some(Boolean)?rgPad(mr.our_players):rgPad((()=>{const pl=(scr.roster||[]).filter(r=>(r.kind||'player')==='player'),num=pl.filter(r=>r.sort_order>=1&&r.sort_order<=5);if(!num.length)return pl.sort(rosOrd).map(r=>r.name);const o=['','','','',''];num.forEach(r=>{if(!o[r.sort_order-1])o[r.sort_order-1]=r.name});return o})()),b:[1,2,3,4,5].map(i=>'Opp '+i)},headAuto:!mr?.our_players?.some(Boolean),exK:new Set((scr.roster||[]).filter(r=>r.kind==='ex').flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))]))),fixB:true,trades:true,headEdit:true,opening:true,sbable:true,livable:true,sb:Array.isArray(mr?.scoreboard)?mr.scoreboard.map(x=>({...x})):null,
    roster:(scr.roster||[]).filter(rosActive).sort(rosOrd).map(r=>r.name),can:canEditScr(),target:sc?sc.a+sc.b:0,
    sites:[...siteDefaults(m),...mine.map(x=>x.site).filter(Boolean)],save:scrRgSave,del:scrRgDel,saveHead:G=>scrMrUp(G,{our_players:G.cols.a}),saveSb:G=>scrMrUp(G,{scoreboard:G.sb?G.sb.map(x=>({...x,name:G.cols[x.t][x.j]||''})):null})}});
 }
@@ -10108,10 +10235,12 @@ async function scrMrUp(G,v){
  if(scr.allMr){const a=scr.allMr.find(x=>x.scrim_id===G.sid&&norm(x.map)===norm(G.map));if(a)Object.assign(a,q.data);else scr.allMr.push(q.data)}
 }
 async function scrRgSave(G,r){
- const row={scrim_id:G.sid,team_id:scr.tid,map:G.map,round_number:r.n,side:r.side,result:r.res,site:r.site,our_ops:r.a,their_ops:r.b,opening_kill:r.ok,opening_death:r.od,...(r.tk0||r.tk||r.td?{team_opening_kill:r.tk||'',team_opening_death:r.td||''}:{}),...(r.dt0||Object.keys(r.dt||{}).length?{deaths:r.dt||{}}:{}),...(r.pl0||r.pl?{plant:r.pl||'',planted_by:r.pb||''}:{}),...(r.df0||r.df?{defused:!!r.df,defused_by:r.db||''}:{})};
- const q=r.id?await sb.from('scrim_rounds').update(row).eq('id',r.id).select().single():await sb.from('scrim_rounds').insert(row).select().single();
+ const row={scrim_id:G.sid,team_id:scr.tid,map:G.map,round_number:r.n,side:r.side,result:r.res,site:r.site,our_ops:r.a,their_ops:r.b,opening_kill:r.ok,opening_death:r.od,...(r.tk0||r.tk||r.td?{team_opening_kill:r.tk||'',team_opening_death:r.td||''}:{}),...(r.dt0||Object.keys(r.dt||{}).length?{deaths:r.dt||{}}:{}),...(r.pl0||r.pl?{plant:r.pl||'',planted_by:r.pb||''}:{}),...(r.df0||r.df?{defused:!!r.df,defused_by:r.db||''}:{}),...(!lvNoCol&&(r.lg0||r.lg?.length)?{live_log:r.lg||[]}:{})};
+ let q=r.id?await sb.from('scrim_rounds').update(row).eq('id',r.id).select().single():await sb.from('scrim_rounds').insert(row).select().single();
+ // without stage81.sql the round still saves, just without its live log
+ if(q.error&&'live_log' in row&&/live_log/i.test(q.error.message||'')){lvNoCol=true;toast('The live log needs a database update: paste stage81.sql into the Supabase SQL Editor and run it. The round itself is saved.');delete row.live_log;q=r.id?await sb.from('scrim_rounds').update(row).eq('id',r.id).select().single():await sb.from('scrim_rounds').insert(row).select().single()}
  if(q.error)throw new Error(q.error.code==='23505'?`Round ${r.n} is already saved for this map`:scrRgErr(q.error));
- r.id=q.data.id;if(row.deaths)r.dt0=true;if('plant' in q.data)r.pl0=true;if('defused' in q.data)r.df0=true;if('team_opening_kill' in q.data)r.tk0=true;
+ r.id=q.data.id;if(row.deaths)r.dt0=true;if('live_log' in q.data)r.lg0=true;if('plant' in q.data)r.pl0=true;if('defused' in q.data)r.df0=true;if('team_opening_kill' in q.data)r.tk0=true;
  // the columns taken from the roster are kept with the map once it has rounds, so a later roster change doesn't move them
  if(G.headAuto&&G.cols.a.some(Boolean)){G.headAuto=false;scrMrUp(G,{our_players:G.cols.a}).catch(()=>{})}const i=scr.rr.findIndex(x=>x.id===q.data.id);if(i<0)scr.rr.push(q.data);else scr.rr[i]=q.data;
  
@@ -10290,7 +10419,7 @@ new MutationObserver(ms=>{for(const m of ms){const t=m.target;if(m.type==='attri
  for(const n of m.addedNodes)if(n.nodeType===1){if(n.nodeName==='SELECT')tsMake(n);else if(n.nodeName==='OPTION'||n.nodeName==='OPTGROUP'){const s=n.closest('select');if(s){if(s._ts)tsFill(s);else tsMake(s)}}else if(n.querySelector)n.querySelectorAll('select').forEach(tsMake)}}
 }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
 document.querySelectorAll('select').forEach(tsMake);
-Object.assign(A,RG_A);
+Object.assign(A,RG_A,LV_A);
 const LEAVE=new Set(['navback','go','open','out','savename','sdash','sback','sform','sedit','scancel','sopen','schcancel','updnow','schedule','pmysch','pover','pjournal','pstats','pmystats','pnotes','pmine','aover','astats','ateam','aimport','aparse','asopen','scout','tset','smatch','smback','somap','fixmap','smok','gapopen','gapback','gapfix','tdel','sct','slm','slr','slv','sx','sopp','sotab','soadd','soedit','socancel','cover','strats','stropen','stadd','stedit','stcancel','stback','stview','phub','phopen','gform','gedit','gcancel','gnoteopen','gnotecancel']),leaveOk=()=>!sdirty||(confirm('You have unsaved changes. Leave without saving?')&&!(sdirty=false));
 document.addEventListener('click',e=>{document.querySelectorAll('details.tmenu[open]').forEach(d=>{if(!d.contains(e.target)||e.target.closest('.tmenu-b [data-a]'))d.open=false})});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||!A[b.dataset.a])return;const a=b.dataset.a;if(boxOff(a)){toast('That is temporarily unavailable.');return}if(autoPending()&&!b.closest('[data-auto]'))await autoFlush();else if(LEAVE.has(a)&&sdirty&&document.querySelector('[data-auto]'))await autoFlush();if(LEAVE.has(a)&&!leaveOk())return;if(view==='dash'&&b.closest('.dgr'))deckFresh();if(RD_ACTS.has(a))rdWith(()=>A[a](b.dataset,b));else A[a](b.dataset,b);if(AUTO_AFTER.has(a))setTimeout(()=>{const f=document.querySelector('[data-auto]');if(f)autoQueue(f,250)},0)});
