@@ -69,7 +69,7 @@ main{max-width:1180px;margin:0 auto;padding:16px 20px calc(16px + var(--actpad,0
 /* PAGE WIDTH (whole site): pages keep their width, but one that would need a sideways scrollbar uses the whole window instead (mfit),
    with at least an inch (96px) each side on a computer, less on a phone */
 main.mfit{max-width:none;padding-left:var(--side);padding-right:var(--side)}
-:root{--side:max(96px,4vw)}@media(max-width:1100px){:root{--side:40px}}@media(max-width:640px){:root{--side:16px}}
+:root{--side:clamp(48px,4vw,96px)}@media(max-width:1100px){:root{--side:32px}}main,main.mwide,main.mfit{max-width:none;padding-left:var(--side);padding-right:var(--side)}@media(max-width:640px){:root{--side:16px}}
 /* SCROLLBARS (whole site): thin, in the team colour */
 *{scrollbar-width:thin;scrollbar-color:rgba(var(--pk-rgb),.6) rgba(255,255,255,.04)}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:rgba(255,255,255,.04);border-radius:999px}::-webkit-scrollbar-thumb{background:linear-gradient(180deg,rgba(var(--pk-rgb),.75),rgba(var(--pk-rgb),.45));border-radius:999px;border:2px solid transparent;background-clip:padding-box}::-webkit-scrollbar-thumb:hover{background:rgba(var(--pk-rgb),.9);background-clip:padding-box;border:2px solid transparent}::-webkit-scrollbar-corner{background:transparent}
@@ -458,7 +458,7 @@ body.upd main{padding-bottom:88px}body.upd #toast{bottom:68px}
 .drb{gap:8px;margin-bottom:8px;padding:10px 12px}.drb .fi{height:36px;padding:0 8px;width:150px}.drb label{font-size:12px;margin:0 0 2px}
 .mbar{display:grid;grid-template-columns:minmax(0,110px) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12.5px;padding:2px 0}.mbar i{display:block;height:8px;border-radius:4px;background:var(--pk);min-width:2px}
 .plr{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid var(--bd)}.plr .pn{flex:2 1 150px;min-width:0}.plr .pr{flex:0 1 110px}.plr .aka{font-size:12px;color:var(--mu);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-footer{max-width:1180px;margin:0 auto;padding:0 24px 24px;font-size:11.5px;color:var(--mu)}
+footer{max-width:none;margin:0 auto;padding:0 var(--side) 24px;font-size:11.5px;color:var(--mu)}
 .stv{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:20px;align-items:start}.stc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.stc.one{grid-template-columns:minmax(0,1fr)}@media(max-width:640px){.stc{grid-template-columns:minmax(0,1fr)}}.stf{display:block;width:100%;aspect-ratio:16/10;min-height:220px;border:1px solid var(--bd);border-radius:12px;background:var(--cd)}
 @media(max-width:900px){.stv{grid-template-columns:minmax(0,1fr)}}
 .opph .no{background:rgba(10,8,13,.55)}.opph{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px;border:1px solid;border-radius:12px;margin-bottom:8px}
