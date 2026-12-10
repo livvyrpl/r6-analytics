@@ -636,10 +636,11 @@ const SUPABASE_URL='https://hyfycayfadqjhxucpfnm.supabase.co',SUPABASE_KEY='sb_p
 // Anything saved shows an update, even when the action has no message of its own
 const WRITE_WORDS={invites:'Invite saved',journal_goals:'Goal saved',journal_notes:'Note saved',player_round_stats:'Player stats saved',schedule_entries:'Schedule saved',scout_matches:'Match saved',scout_rounds:'Rounds saved',scout_settings:'Settings saved',scout_teams:'Team saved',scout_vetoes:'Vetoes saved',scrim_map_results:'Scrim saved',scrim_player_notes:'Notes saved',scrims:'Scrim saved',strats:'Strat saved',team_members:'Team access saved',team_roster:'Roster saved',teams:'Team saved',profiles:'Profile saved'};
 // SAVE STATUS, bottom left: "Saving…" while anything is being saved, then "Saved"
-const sv={n:0,bad:'',t:0};
+const sv={n:0,bad:'',t:0,quiet:0,why:''};
+const SV_WHAT={team_roster:'a roster change',invites:'the invite',scrims:'a scrim change',scrim_map_results:'a scrim change',scout_matches:'a game change',scout_rounds:'a round change',player_round_stats:'player numbers',schedule_entries:'a schedule change',journal_goals:'a goal',journal_notes:'a note',strats:'a strat change',teams:'a team change',team_members:'a team access change',scout_teams:'a team change',scout_vetoes:'a veto change',profiles:'a profile change',roster_give_access:'giving access'};
 function svPaint(){let e=document.getElementById('savest');if(!e){e=document.createElement('div');e.id='savest';e.setAttribute('role','status');e.setAttribute('aria-live','polite');document.body.append(e)}
  const busy=sv.n>0||(typeof autoPending==='function'&&autoPending())||asBusy();clearTimeout(sv.t);
- e.className=busy?'on busy':sv.bad?'on bad':'on';e.innerHTML=busy?'<i></i>Saving…':sv.bad?'<i></i>Not saved: '+esc(sv.bad):'<i></i>Saved';
+ e.className=busy?'on busy':sv.bad?'on bad':'on';e.innerHTML=busy?'<i></i>Saving…':sv.bad?'<i></i>Not saved: '+esc(sv.bad):'<i></i>Saved';e.title=!busy&&sv.bad&&sv.why?'Reason: '+sv.why:'';
  if(!busy&&!sv.bad)sv.t=setTimeout(()=>e.classList.remove('on'),2500)}
 const svWrite=(u,o)=>{const m=/\/rest\/v1\/(?!rpc\/(?:scout_fill|map_key|logo_shows|site_team_usage))/.exec(String(u)),how=String(o?.method||'GET').toUpperCase();return !!m&&!['GET','HEAD'].includes(how)&&!/[?&]select=[^&]*&.*limit=0/.test(String(u))};
 function noteWrite(u,o,r){
@@ -650,7 +651,7 @@ function noteWrite(u,o,r){
  const word=how==='DELETE'?WRITE_WORDS[m[1]].replace('saved','removed'):WRITE_WORDS[m[1]];
  clearTimeout(noteWrite.t);noteWrite.t=setTimeout(()=>{if(Date.now()-(toast.last||0)>900)toast(word)},700);
 }
-const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{global:{fetch:(u,o)=>{const w=svWrite(u,o);if(w){sv.n++;svPaint()}return fetch(u,o).then(r=>{noteWrite(u,o,r);if(w){sv.n--;if(!r.ok)sv.bad='the database refused it';else if(sv.bad==='the database refused it')sv.bad='';svPaint()}return r},e=>{if(w){sv.n--;sv.bad='no connection';svPaint()}throw e})}}});
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{global:{fetch:(u,o)=>{const w=svWrite(u,o)&&!sv.quiet;if(w){sv.n++;svPaint()}return fetch(u,o).then(r=>{noteWrite(u,o,r);if(w){sv.n--;if(!r.ok){const t=(/\/rest\/v1\/(?:rpc\/)?([a-z_]+)/.exec(String(u))||[])[1]||'';sv.bad='the database refused '+(SV_WHAT[t]||'a change');sv.why='';r.clone().json().then(j=>{sv.why=j?.message||'';svPaint()}).catch(()=>{})}else if(/^the database refused/.test(sv.bad))sv.bad='';svPaint()}return r},e=>{if(w){sv.n--;sv.bad='no connection';svPaint()}throw e})}}});
 const R={coach:'Coach',assistant_coach:'Assistant Coach',analyst:'Analyst',captain:'Captain',player:'Player'},ALL=Object.keys(R);
 // a captain is also a player: own goals, journal, stats and off days
 const plR=l=>(l||[]).includes('player')||(l||[]).includes('captain');
@@ -7668,7 +7669,8 @@ async function openTset(){
 }
 // everyone on the team (Manage Users) gets a roster name, linked to their account: Player accounts as players, the rest as staff.
 // A roster name with the same name is linked instead. Then every name in our replays that isn't on the roster is added as a player.
-async function rosSync(s,mems,profs){
+async function rosSync(s,mems,profs){sv.quiet++;try{return await rosSync1(s,mems,profs)}finally{sv.quiet--}}
+async function rosSync1(s,mems,profs){
  const added=[];
  for(const m of mems){if(s.list.some(x=>x.linked_user_id===m.user_id))continue;let nm=String(profs.find(x=>x.id===m.user_id)?.display_name||'').trim().slice(0,60);if(!nm){let i=1;nm='Team member';while(s.list.some(x=>norm(x.name)===norm(nm)))nm='Team member '+(++i)}
   const same=s.list.find(x=>!x.linked_user_id&&rosNames(x).some(n=>norm(n)===norm(nm)));
@@ -9573,7 +9575,7 @@ const A={
  rosx:d=>{rost.open=rost.open===d.id?null:d.id;const c=$('#rosc');if(c)c.innerHTML=rostInner()},
  rosunkadd:async(d,b)=>{const n=d.n;if(rost.list.some(r=>rosNames(r).some(x=>norm(x)===norm(n))))return toast(n+' is already on the roster');b.disabled=true;const r=await sb.from('team_roster').insert({team_id:rost.tid,name:n}).select().single();b.disabled=false;if(r.error)return toast(r.error.message);rost.list.push(r.data);rost.unk=(rost.unk||[]).filter(u=>norm(u.n)!==norm(n));const c=$('#rosc');if(c)c.innerHTML=rostInner();toast(n+' added to the roster')},
  rosdel:d=>{const r=rost.list.find(x=>x.id===d.id);askDel('Remove '+r.name+' from the roster?','Stats already saved under this name stay, but the linked player will no longer see them.','rosdelyes',d.id)},
- rosacc:async(d,b)=>{const e=($('#rem-'+d.id)?.value||'').trim();if(!e)return toast('Type their email first');b.disabled=true;const q=await sb.rpc('roster_give_access',{p_roster:d.id,p_email:e});b.disabled=false;if(q.error)return toast(/roster_give_access|schema cache|does not exist/i.test(q.error.message)?'Giving access needs a database update: paste stage59.sql into the Supabase SQL Editor and run it.':q.error.message);toast(q.data==='linked'?'Linked: they can sign in and see their page now.':'Invite made: send them the sign-up link. Their name links when they sign up.');await openTset()},rosdelyes:async(d,b)=>{b.disabled=true;const r=await sb.from('team_roster').delete().eq('id',d.id).select();$('#dlg').close();if(r.error||!r.data.length)return toast('You do not have permission to change the roster.');rost.list=rost.list.filter(x=>x.id!==d.id);$('#rosc').innerHTML=rostInner()},
+ rosacc:async(d,b)=>{const e=($('#rem-'+d.id)?.value||'').trim();if(!e)return toast('Type their email first');b.disabled=true;const q=await sb.rpc('roster_give_access',{p_roster:d.id,p_email:e});b.disabled=false;if(q.error)return toast(/roster_give_access|schema cache|does not exist/i.test(q.error.message)?'Giving access needs a database update: paste stage59.sql into the Supabase SQL Editor and run it.':q.error.message);if(q.data==='linked')toast('Linked: they can sign in and see their page now.');else{const u=signupLink();let ok=false;try{await navigator.clipboard.writeText(u);ok=true}catch{}toast(`Invite made. Their sign-up link is ${u}${ok?' (copied)':''}: they sign up there with ${e} and their name links on its own.`)}await openTset()},rosdelyes:async(d,b)=>{b.disabled=true;const r=await sb.from('team_roster').delete().eq('id',d.id).select();$('#dlg').close();if(r.error||!r.data.length)return toast('You do not have permission to change the roster.');rost.list=rost.list.filter(x=>x.id!==d.id);$('#rosc').innerHTML=rostInner()},
  tsw:(d,b)=>{sdirty=true;$('#tsx').value=d.c;document.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x===b))},
  lpopen:()=>{sco.lp={step:'link',url:'',range:'12',pages:[],on:new Set(),teams:[],tOn:new Set(),rosters:false,fails:[],sum:{},prog:{i:0,n:0}};render();$('#lpu')?.focus()},
  lpclose:()=>{if(sco.lp?.running)return;sco.lp=null;render()},
