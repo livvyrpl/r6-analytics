@@ -684,6 +684,7 @@ body.lvon main,body.lvon main.mwide,body.lvon main.mfit,body.lvon footer{padding
 .trp>.m.z{background:rgba(255,255,255,.05);color:var(--mu)}
 .trkey{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--mu)}.trkey span{display:inline-flex;align-items:center;gap:6px}.trkey i{width:10px;height:10px;border-radius:3px;display:inline-block}
 @media(max-width:560px){.trtl{grid-template-columns:repeat(2,minmax(0,1fr))}.trp{grid-template-columns:minmax(70px,1fr) auto auto}.trp>.trbar{grid-column:1/-1;order:5}}
+.srmore{margin-top:2px}.srmore>summary{cursor:pointer;font-size:12.5px;color:var(--mu);list-style:none;display:inline-flex;align-items:center;gap:6px;padding:4px 0}.srmore>summary::-webkit-details-marker{display:none}.srmore>summary::after{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px)}.srmore[open]>summary::after{transform:rotate(-135deg)}.srmore>summary:hover{color:var(--tx)}.srmb{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -1129,7 +1130,7 @@ function scrimDetail(){
  <div class="scrp">${head}
  <div id="sgaps">${scrGapBox(s)}</div>
  ${scr.mrErr?`<div class="cd"><p>${esc(scr.mrErr)}</p></div>`:''}${s.maps.length?'':`<div class="cd mvc"><p class="mu">No maps yet.${can?' Click Edit to add them.':''}</p></div>`}
- ${hero}${facts?`<div class="mvk">${facts}</div>`:''}${bans}${rdy?trSafe(()=>trendsH(scrTrendR(s),'','across the whole scrim')):''}${rounds}${rdy?scrOpH(s,k1,k2):''}${rdy?trSafe(()=>scrTrH(s,c1)):''}${vn}
+ ${hero}${facts?`<div class="mvk">${facts}</div>`:''}${bans}${rdy?trSafe(()=>trendsH(scrTrendR(s),'','across the whole scrim')):''}${rounds}${rdy?scrOpH(s,k1,k2):''}${rdy?trSafe(()=>scrTrH(s,c1)):''}${rdy?trSafe(()=>scrPlH(s)):''}${vn}
  ${s.our_bans.length||s.their_bans.length?`<div class="cd facts" style="display:grid">${s.our_bans.length?fact('Older bans (ours)',s.our_bans.join(', ')):''}${s.their_bans.length?fact('Older bans (theirs)',s.their_bans.join(', ')):''}</div>`:''}
  <div class="scrn"><section class="cd mvc" style="gap:6px"><h2 style="font-size:15px;font-weight:600">General notes</h2>${s.notes.trim()?`<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(s.notes)}</p>`:'<p class="mu">No notes.</p>'}</section>
  <section class="cd mvc" style="gap:8px"><h2 style="font-size:15px;font-weight:600">Player notes</h2>${scr.dErr?`<p>${esc(scr.dErr)}</p>`:!scr.pn?'<p class="mu">Loading…</p>':scrPnH(s,pnList,can)}</section></div></div>`;
@@ -10401,6 +10402,20 @@ function trView(key,cols,teams,sub){
 }
 const trWrap=(h,id)=>'<section'+(id?' id="'+id+'"':'')+' class="cd mvc" style="gap:12px;margin-bottom:16px">'+h+'</section>';
 // a scrim: our players on every map and overall, from Died and Traded (the live log fills those in)
+// after the plant on a scrim: our plants (post-plant) and theirs (retakes), every map and each map, and who planted
+function scrPlH(s){
+ const R=[];s.maps.forEach(m=>{const G=scrRg(s,m),rows=G.rows.filter(r=>r.side&&(r.res==='W'||r.res==='L'));if(!G.rows.some(r=>r.pl==='yes'||r.pl==='no'))return;
+  rows.forEach(r=>R.push({map:mapCanon(m)||m,sd:r.side,res:r.res,pl:r.pl==='yes',pb:r.pl==='yes'&&r.side==='attack'&&r.pb&&!rgEx(G,r.pb)?String(r.pb).trim():''}))});
+ if(!R.length)return '';
+ const A=R.filter(x=>x.sd==='attack'),B=R.filter(x=>x.sd==='defense'),ap=A.filter(x=>x.pl),bp=B.filter(x=>x.pl);
+ const often=(l,a,b)=>`<div class="stat"><span class="mu">${l}</span><b>${b.length?rdP(a.length,b.length)+'%':'—'}</b><span class="mu" style="font-size:12px">${b.length?a.length+' of '+plural(b.length,'round'):'No rounds'}</span></div>`;
+ const tiles=rdTiles(rdTile('Won after our plant',ap)+rdTile('Won when they planted',bp,'retakes')+often('We plant in',ap,A)+often('They plant on us in',bp,B));
+ const maps=[...rdGrp(R,x=>x.map)],cnt=(p,q)=>p.length?p.length+'<span class="mu"> of '+q.length+'</span>':'<span class="mu">0</span>';
+ const mt=maps.length>1?`<span class="lb" style="margin:0">Each map</span>`+scTbl(['Map','Our plants','Won after our plant','Their plants','Retakes won'],maps.map(([m,q])=>{const a=q.filter(x=>x.sd==='attack'),b=q.filter(x=>x.sd==='defense'),p=a.filter(x=>x.pl),r=b.filter(x=>x.pl);return[esc(m),cnt(p,a),rdCell(p),cnt(r,b),rdCell(r)]}),[1,2,3,4]):'';
+ const who=[...rdGrp(ap.filter(x=>x.pb),x=>x.pb)].sort((a,b)=>b[1].length-a[1].length);
+ const wt=who.length?`<span class="lb" style="margin:0">Who planted</span>`+scTbl(['Player','Plants','Won after their plant'],who.map(([n,q])=>[esc(n),q.length,rdCell(q)]),[1,2]):'';
+ return trWrap(`<h2 style="font-size:15px;font-weight:600">After the plant <span class="mu" style="font-weight:400;font-size:12.5px">${maps.length>1?'every map':esc(maps[0][0])} · from the Planted box on the rounds</span></h2>${tiles.replace('margin-bottom:16px','margin-bottom:0')}${mt}${wt}`);
+}
 function scrTrH(s,col){
  const cn=rosCanonOf(scr.roster||[]),P=new Map(),n0=s.maps.length,get=n=>{const c=cn(n),k=norm(c);return P.get(k)||P.set(k,{n:c,v:Array(n0).fill(null)}).get(k)};let any=false;
  s.maps.forEach((m,i)=>{const G=scrRg(s,m);if(!G.rows.some(r=>Object.keys(r.dt||{}).length))return;
@@ -10468,10 +10483,13 @@ function srView(G,KU=SR_US,KT=SR_THEM){
  return `<div class="srv"><div class="row wrap" style="justify-content:space-between;align-items:baseline;gap:8px"><h3 style="font-size:15px;font-weight:600">${esc(G.map)} <span class="mu" style="font-weight:400;font-size:13px">${rows.length?plural(rows.length,'round')+(w+l?' · '+w+'-'+l:''):'No rounds'}</span></h3>${pl('a')||(!G.fixB&&pl('b'))?`<span class="mu" style="font-size:12px"><span style="color:rgb(${KU})">${esc(G.us)}</span> ${esc(pl('a')||'—')}${G.fixB?'':` · <span style="color:rgb(${KT})">${esc(G.them)}</span> ${esc(pl('b')||'—')}`}</span>`:''}</div>
  ${rows.length?`<div class="mvr" role="group" aria-label="Rounds on ${esc(G.map)}">${tiles}</div><div class="mvkey"><span style="--rc:${KU}">${esc(G.us)} won</span><span style="--rc:${KT}">${esc(G.them)} won</span><span style="--rc:${SR_NONE}">No data</span><em style="font-style:normal;opacity:.8">ATK/DEF is ${esc(G.us)}'s side · score after each round</em></div>${opT}
  <div style="overflow-x:auto"><table class="tbl mvrt"><thead><tr><th scope="col" class="num">Rd</th><th scope="col">${esc(G.us)} side</th><th scope="col">Won by</th><th scope="col">Site</th>${pln?'<th scope="col">Planted</th>':''}${dfn?'<th scope="col">Defused</th>':''}<th scope="col">${esc(G.us)}</th><th scope="col">${esc(G.them)}</th>${opn?'<th scope="col">Team OPK</th><th scope="col">Team OPD</th><th scope="col">Round OPK</th><th scope="col">Round OPD</th>':''}</tr></thead><tbody>${body}</tbody></table></div>`:''}
- ${(()=>{const has=rows.some(r=>pby(r)||dby(r));if(!has)return '';const P=[0,1,2,3,4].map(j=>({j,n:G.cols.a[j]||'P'+(j+1)})).filter(p=>!rgEx(G,p.n)).filter(p=>rows.some(r=>norm(pby(r))===norm(p.n)||norm(dby(r))===norm(p.n)));
-  return `<span class="lb" style="margin:4px 0 0">Plants and defuses</span><div style="overflow-x:auto"><table class="tbl"><thead><tr><th scope="col">Player</th>${pln?'<th scope="col" class="num">Plants</th>':''}${dfn?'<th scope="col" class="num">Defuses</th>':''}</tr></thead><tbody>${P.map(p=>{const d=rows.filter(r=>r.dt?.[p.j]),tr=d.filter(r=>r.dt[p.j].t).length,mk=rows.reduce((n,r)=>n+Object.values(r.dt||{}).filter(x=>x.t&&x.by&&norm(x.by)===norm(p.n)).length,0);return `<tr><td><b style="font-weight:600;color:rgb(${KU})">${esc(p.n)}</b></td>${pln?`<td class="num">${rows.filter(r=>norm(pby(r))===norm(p.n)).length}</td>`:''}${dfn?`<td class="num">${rows.filter(r=>norm(dby(r))===norm(p.n)).length}</td>`:''}</tr>`}).join('')}</tbody></table></div>`})()}
- ${sb?`<span class="lb" style="margin:4px 0 0">Scoreboard</span>${sb}`:''}</div>`;
+ ${(()=>{const pd=(()=>{const has=rows.some(r=>pby(r)||dby(r));if(!has)return '';const P=[0,1,2,3,4].map(j=>({j,n:G.cols.a[j]||'P'+(j+1)})).filter(p=>!rgEx(G,p.n)).filter(p=>rows.some(r=>norm(pby(r))===norm(p.n)||norm(dby(r))===norm(p.n)));
+  return `<span class="lb" style="margin:4px 0 0">Plants and defuses</span><div style="overflow-x:auto"><table class="tbl"><thead><tr><th scope="col">Player</th>${pln?'<th scope="col" class="num">Plants</th>':''}${dfn?'<th scope="col" class="num">Defuses</th>':''}</tr></thead><tbody>${P.map(p=>{const d=rows.filter(r=>r.dt?.[p.j]),tr=d.filter(r=>r.dt[p.j].t).length,mk=rows.reduce((n,r)=>n+Object.values(r.dt||{}).filter(x=>x.t&&x.by&&norm(x.by)===norm(p.n)).length,0);return `<tr><td><b style="font-weight:600;color:rgb(${KU})">${esc(p.n)}</b></td>${pln?`<td class="num">${rows.filter(r=>norm(pby(r))===norm(p.n)).length}</td>`:''}${dfn?`<td class="num">${rows.filter(r=>norm(dby(r))===norm(p.n)).length}</td>`:''}</tr>`}).join('')}</tbody></table></div>`})(),sbh=sb?`<span class="lb" style="margin:4px 0 0">Scoreboard</span>${sb}`:'';
+  if(!pd&&!sbh)return '';return `<details class="srmore" data-srm="${esc(k)}"${srMoreOpen[k]?' open':''}><summary>${[sbh&&'Scoreboard',pd&&'plants and defuses'].filter(Boolean).join(', ').replace(/^./,c=>c.toUpperCase())}</summary><div class="srmb">${pd}${sbh}</div></details>`})()}</div>`;
 }
+// which map's scoreboard line is open, so it stays open when the page redraws
+const srMoreOpen={};
+document.addEventListener('toggle',e=>{const d=e.target;if(d?.dataset?.srm!=null)srMoreOpen[d.dataset.srm]=d.open},true);
 function scrRoundsH(s,edit){
  if(!s.maps.length)return '';
  const can=canEditScr();if(edit&&!can)return '';
