@@ -685,6 +685,7 @@ body.lvon main,body.lvon main.mwide,body.lvon main.mfit,body.lvon footer{padding
 .trkey{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--mu)}.trkey span{display:inline-flex;align-items:center;gap:6px}.trkey i{width:10px;height:10px;border-radius:3px;display:inline-block}
 @media(max-width:560px){.trtl{grid-template-columns:repeat(2,minmax(0,1fr))}.trp{grid-template-columns:minmax(70px,1fr) auto auto}.trp>.trbar{grid-column:1/-1;order:5}}
 .plsp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}.plcol{display:flex;flex-direction:column;gap:10px;min-width:0;border-top:3px solid var(--plc);padding-top:10px}.plcol>h3{font-size:15px;font-weight:600;color:var(--plc)}.plcol>h3 .mu{font-weight:400;font-size:12.5px;color:var(--mu)}.plt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.plt .stat{min-width:0}
+.rgst{height:30px;width:100%;min-width:0;font-size:12.5px;padding:0 6px}
 .srmore{margin-top:2px}.srmore>summary{cursor:pointer;font-size:12.5px;color:var(--mu);list-style:none;display:inline-flex;align-items:center;gap:6px;padding:4px 0}.srmore>summary::-webkit-details-marker{display:none}.srmore>summary::after{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px)}.srmore[open]>summary::after{transform:rotate(-135deg)}.srmore>summary:hover{color:var(--tx)}.srmb{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 </style>
 </head>
@@ -1021,7 +1022,7 @@ function scrStatsTab(){
  const col=C.find(c=>c[0]===os.k);P.sort((a,b)=>{if(os.k==='name')return a.name.localeCompare(b.name)*os.d;const x=col[2](a),y=col[2](b);return x==null?(y==null?0:1):y==null?-1:(x-y)*os.d||b.rounds-a.rounds});
  const th=(k,l,num=true)=>`<th scope="col"${num?' class="num"':''} aria-sort="${os.k===k?(os.d<0?'descending':'ascending'):'none'}"><button class="thb" data-a="scrso" data-k="${k}">${l}<span aria-hidden="true">${os.k===k?(os.d<0?'▼':'▲'):'↕'}</span></button></th>`;
  const bar=`<div class="row wrap" style="gap:10px;align-items:flex-end;margin-bottom:14px"><div style="flex:0 1 170px"><label for="ssfrom">From</label><input id="ssfrom" class="fi" type="date" style="height:36px" data-c="scrsf" data-k="from" value="${esc(f.from)}"></div><div style="flex:0 1 170px"><label for="ssto">To</label><input id="ssto" class="fi" type="date" style="height:36px" data-c="scrsf" data-k="to" value="${esc(f.to)}"></div><div style="flex:0 1 190px"><label for="ssmap">Map</label><select id="ssmap" class="fi" style="height:36px;padding:0 10px" data-c="scrsf" data-k="map"><option value="">All maps</option>${maps.map(m=>`<option${m===f.map?' selected':''}>${esc(m)}</option>`).join('')}</select></div>${f.from||f.to||f.map?'<button class="no" style="height:36px" data-a="scrsfx">Clear</button>':''}<span class="mu" style="font-size:12.5px;align-self:center">Scrims only · ${plural(past.filter(s=>inR(s.scrim_date)).length,'scrim')} · ${plural(rows.filter(x=>!x._sb).length,'round')}</span></div>`;
- return bar+(P.length?`<section class="cd" style="gap:10px"><h2 style="font-size:15px;font-weight:600">Players <span class="mu" style="font-weight:400;font-size:12.5px">click a heading to sort</span></h2><div style="overflow-x:auto"><table class="tbl"><thead><tr>${th('name','Player',false)}${C.map(c=>th(c[0],c[1])).join('')}</tr></thead><tbody>${P.map(x=>`<tr><td><b style="font-weight:600">${esc(x.name)}</b></td>${C.map(c=>{const v=c[2](x);return `<td class="num">${v==null?'—':c[3](v,x)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div><p class="mu" style="font-size:12.5px">Kills and deaths come from scrim scoreboards; the rest from scrim rounds. OPD traded: of their opening deaths with the death ticked, how many a teammate traded. A dash means nobody filled it in.</p></section><div class="spg" style="margin-top:16px">${P.filter(x=>x.rounds).map(x=>spCard(x)).join('')}</div>`:`<div class="cd"><p class="mu">${plAllOk()?'No scrim rounds or scoreboards in this range. Add them on a scrim with Edit.':'None of your scrim rounds are in this range.'}</p></div>`);
+ return bar+(P.length?`<section class="cd" style="gap:10px"><h2 style="font-size:15px;font-weight:600">Players <span class="mu" style="font-weight:400;font-size:12.5px">click a heading to sort</span></h2><div style="overflow-x:auto"><table class="tbl"><thead><tr>${th('name','Player',false)}${C.map(c=>th(c[0],c[1])).join('')}</tr></thead><tbody>${P.map(x=>`<tr><td><b style="font-weight:600">${esc(x.name)}</b></td>${C.map(c=>{const v=c[2](x);return `<td class="num">${v==null?'—':c[3](v,x)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div><p class="mu" style="font-size:12.5px">Kills and deaths come from scrim scoreboards; the rest from scrim rounds. OPD traded: of their opening deaths with the death ticked, how many a teammate traded. A dash means nobody filled it in.</p></section><div class="spg" style="margin-top:16px">${P.filter(x=>x.rounds).map(x=>spCard(x)).join('')}</div>`:`<div class="cd"><p class="mu">${plAllOk()?'No scrim rounds or scoreboards in this range. Add them on a scrim with Edit.':'None of your scrim rounds are in this range.'}</p></div>`)+trSafe(()=>{const R=rows.filter(x=>!x._sb&&x.round_number).map(x=>({map:mapCanon(x.map)||x.map,sd:startNorm(x.side||''),res:normRes(x.result||''),st:String(x.strat||'').trim(),site:x.site||'',src:'scrim'})),h=stTblH(R,{lib:stpGet(scr.tid)});return h?`<h2 class="oph" style="margin:20px 0 8px">Strats <span class="mu" style="font-size:12.5px;font-weight:400;font-family:Inter,system-ui,sans-serif">scrims only · from the Strat column on the rounds</span></h2>${stTake(R)}${h}`:''});
 }
 
 // SCRIMS: Overview and the list are tabs; Needs info is its own page; a scrim opens as a display and Edit changes it
@@ -1131,7 +1132,7 @@ function scrimDetail(){
  <div class="scrp">${head}
  <div id="sgaps">${scrGapBox(s)}</div>
  ${scr.mrErr?`<div class="cd"><p>${esc(scr.mrErr)}</p></div>`:''}${s.maps.length?'':`<div class="cd mvc"><p class="mu">No maps yet.${can?' Click Edit to add them.':''}</p></div>`}
- ${hero}${facts?`<div class="mvk">${facts}</div>`:''}${bans}${rdy?trSafe(()=>trendsH(scrTrendR(s),'','across the whole scrim')):''}${rounds}${rdy?scrOpH(s,k1,k2):''}${rdy?trSafe(()=>scrTrH(s,c1)):''}${rdy?trSafe(()=>scrPlH(s)):''}${vn}
+ ${hero}${facts?`<div class="mvk">${facts}</div>`:''}${bans}${rdy?trSafe(()=>trendsH(scrTrendR(s),'','across the whole scrim')):''}${rounds}${rdy?scrOpH(s,k1,k2):''}${rdy?trSafe(()=>scrTrH(s,c1)):''}${rdy?trSafe(()=>scrPlH(s)):''}${rdy?trSafe(()=>scrStH(s)):''}${vn}
  ${s.our_bans.length||s.their_bans.length?`<div class="cd facts" style="display:grid">${s.our_bans.length?fact('Older bans (ours)',s.our_bans.join(', ')):''}${s.their_bans.length?fact('Older bans (theirs)',s.their_bans.join(', ')):''}</div>`:''}
  <div class="scrn"><section class="cd mvc" style="gap:6px"><h2 style="font-size:15px;font-weight:600">General notes</h2>${s.notes.trim()?`<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(s.notes)}</p>`:'<p class="mu">No notes.</p>'}</section>
  <section class="cd mvc" style="gap:8px"><h2 style="font-size:15px;font-weight:600">Player notes</h2>${scr.dErr?`<p>${esc(scr.dErr)}</p>`:!scr.pn?'<p class="mu">Loading…</p>':scrPnH(s,pnList,can)}</section></div></div>`;
@@ -2010,7 +2011,7 @@ function rdAll(){
   if(f&&f.os&&sd){open=f.os===sd?'k':'d';ow=nm(open==='k'?f.ok:f.od);at=f.at??null;tr=!!f.tr}
   else{const a=ps.find(p=>p.rok),b=ps.find(p=>p.rod);if(a){open='k';ow=a.n}else if(b){open='d';ow=b.n;tr=b.tr}}
   const t=rdTeam(L,opp);
-  out.push({src:'game',id,gid:g.id,key:'g'+g.id,date:g.match_date||'',map:mapCanon(r.map||g.map),site:r.site||'',sd,res:res==='D'?'':res,num:r.round_number,ours:[1,2,3,4,5].flatMap(i=>opNames(r['operator_'+i])),theirs:opNames(r.opponent_operators),opp,tier:tierOf(t)||tierAuto(g.league),league:g.league||'',bans:[g.our_atk_ban,g.our_def_ban,g.opp_atk_ban,g.opp_def_ban].flatMap(opNames),ps,open,ow,tr,at,gap:f&&f.len!=null&&f.oe!=null?Math.max(0,f.len-f.oe):null,pl:f?!!f.pl:null,two:f?.two&&sd?(f.two===sd?'us':'them'):'',fx:!!f,up:f?.up&&sd?f.up[sd]:null,down:f?.up&&sd?f.up[od(sd)]:null,dn:Array.isArray(f?.pd)?f.pd.length:null});
+  out.push({src:'game',id,gid:g.id,key:'g'+g.id,date:g.match_date||'',map:mapCanon(r.map||g.map),site:r.site||'',sd,res:res==='D'?'':res,num:r.round_number,ours:[1,2,3,4,5].flatMap(i=>opNames(r['operator_'+i])),theirs:opNames(r.opponent_operators),opp,tier:tierOf(t)||tierAuto(g.league),league:g.league||'',bans:[g.our_atk_ban,g.our_def_ban,g.opp_atk_ban,g.opp_def_ban].flatMap(opNames),ps,open,ow,tr,at,gap:f&&f.len!=null&&f.oe!=null?Math.max(0,f.len-f.oe):null,st:String(r.strat||'').trim(),pl:f?!!f.pl:null,two:f?.two&&sd?(f.two===sd?'us':'them'):'',fx:!!f,up:f?.up&&sd?f.up[sd]:null,down:f?.up&&sd?f.up[od(sd)]:null,dn:Array.isArray(f?.pd)?f.pd.length:null});
  }
  if(s.src==='all'&&s.sp){const sc=new Map((s.list||[]).map(x=>[x.id,x])),rb=new Map((s.res||[]).map(x=>[x.scrim_id+'|'+norm(x.map),x]));
   for(const r of s.sp){if(r._sb||!r.round_number)continue;const c=sc.get(r.scrim_id);if(!c||c.scrim_date>today())continue;
@@ -2018,7 +2019,7 @@ function rdAll(){
    if(mine(r.opening_kill)){open='k';ow=nm(r.opening_kill)}else if(mine(r.opening_death)){open='d';ow=nm(r.opening_death);const j=cols.findIndex(x=>x&&norm(cn(x))===norm(cn(r.opening_death))),x=r.deaths?.[j];tr=x?!!x.t:null}else if(has(r.opening_kill))open='d';else if(has(r.opening_death))open='k';
    const b=rb.get(r.scrim_id+'|'+norm(r.map))||{},ops=(r.our_ops||[]).map(o=>has(o)?opCanon(o):'');
    const same=(a,b)=>has(a)&&norm(cn(a))===norm(cn(b)),ps=cols.map((n,j)=>has(n)?{n:nm(n),op:ops[j]||'',scr:1,d:r.deaths?.[j]?1:0,tr:!!r.deaths?.[j]?.t,tok:same(r.team_opening_kill,n),tod:same(r.team_opening_death,n),tm:Object.values(r.deaths||{}).filter(x=>x&&x.t&&same(x.by,n)).length,pt:r.plant==='yes'&&has(r.planted_by)?same(r.planted_by,n):null}:null).filter(Boolean);
-   out.push({src:'scrim',sid:r.scrim_id,key:'s'+r.scrim_id+norm(r.map),date:r._d||'',map:mapCanon(r.map),site:siteCanon(r.map,r.site||'')||'',sd:startNorm(r.side||''),res:normRes(r.result||''),num:r.round_number,ours:ops.filter(Boolean),theirs:(r.their_ops||[]).filter(has).map(opCanon),opp:c.opponent,tier:tierOf(rdTeam(L,c.opponent)),league:'Scrim',bans:BANS.flatMap(k=>b[k[0]]||[]).map(opCanon),ps,open,ow,tr,at:null,gap:null,pl:r.plant==='yes'?true:r.plant==='no'?false:null,two:'',fx:false,up:null,down:null})}}
+   out.push({src:'scrim',sid:r.scrim_id,key:'s'+r.scrim_id+norm(r.map),date:r._d||'',map:mapCanon(r.map),site:siteCanon(r.map,r.site||'')||'',sd:startNorm(r.side||''),res:normRes(r.result||''),num:r.round_number,ours:ops.filter(Boolean),theirs:(r.their_ops||[]).filter(has).map(opCanon),opp:c.opponent,tier:tierOf(rdTeam(L,c.opponent)),league:'Scrim',bans:BANS.flatMap(k=>b[k[0]]||[]).map(opCanon),ps,open,ow,tr,at:null,gap:null,st:String(r.strat||'').trim(),pl:r.plant==='yes'?true:r.plant==='no'?false:null,two:'',fx:false,up:null,down:null})}}
  out.sort((a,b)=>b.date.localeCompare(a.date)||a.key.localeCompare(b.key)||a.num-b.num);
  s.rdMemo={key,v:out};return out;
 }
@@ -2075,8 +2076,8 @@ const RD_SIDES=[['','All sides'],['defense','Defense'],['attack','Attack']];
 const RD_WIN=[['Early 3',165,180],['Early 2',135,164],['Early 1',110,134],['Mid 2',80,109],['Mid 1',50,79],['Late 2',15,49],['Late 1',0,14]],RD_BIG=[['Early',135,180],['Mid',60,134],['Late',0,59]];
 const rdClk=s=>s==null?'—':Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0');
 const rdAvg=l=>l.length?l.reduce((a,b)=>a+b,0)/l.length:null;
-const RD_TABS=[['over','Overview'],['pl','Players'],['sites','Maps and sites'],['open','Openings and plants'],['ops','Operators'],['tiwhere','Player spots'],['titarg','Who dies first'],['tibans','Operator bans'],['tipool','Map pool'],['weak','Weak spots'],['find','Find rounds'],['tilist','Playlists'],['drones','Drones'],['reg','Regions']];
-const rdTabs=()=>`<div class="row" style="gap:8px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px" role="group" aria-label="Stats pages">${(an.opp?RD_TABS.filter(x=>x[0]!=='over'&&x[0]!=='reg'):RD_TABS).map(x=>`<button class="ch" style="flex:none" data-a="antab" data-k="${x[0]}" aria-pressed="${(an.tab||'over')===x[0]}">${x[0]==='pl'&&!plAllOk()?'My rounds':x[1]}</button>`).join('')}</div>`;
+const RD_TABS=[['over','Overview'],['pl','Players'],['sites','Maps and sites'],['open','Openings and plants'],['ops','Operators'],['strat','Strats'],['tiwhere','Player spots'],['titarg','Who dies first'],['tibans','Operator bans'],['tipool','Map pool'],['weak','Weak spots'],['find','Find rounds'],['tilist','Playlists'],['drones','Drones'],['reg','Regions']];
+const rdTabs=()=>`<div class="row" style="gap:8px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px" role="group" aria-label="Stats pages">${(an.opp?RD_TABS.filter(x=>x[0]!=='over'&&x[0]!=='reg'&&x[0]!=='strat'):RD_TABS).map(x=>`<button class="ch" style="flex:none" data-a="antab" data-k="${x[0]}" aria-pressed="${(an.tab||'over')===x[0]}">${x[0]==='pl'&&!plAllOk()?'My rounds':x[1]}</button>`).join('')}</div>`;
 // the players with rounds who can be picked: everyone for coaches and captains, only themselves for a player
 function rdNames(all){
  const exK=an.exK||new Set(),m=new Map();all.forEach(x=>x.ps.forEach(p=>{const k=norm(p.n);if(k&&k!=='n/a'&&!exK.has(k))m.set(k,p.n)}));{const cn=an.canon||(n=>n);rdPx().forEach(x=>{const n=plBare(cn(x.player_username)),k=norm(n);if(k&&!exK.has(k)&&!m.has(k))m.set(k,n)})}
@@ -2265,6 +2266,28 @@ function rdOpCmp(L,op,names){
  if(Q.length>1&&bk&&bk!==bw)W.push(`<b>${esc(bk.n)}</b> has the best K/D on it: <b>${bk.kd.toFixed(2)}</b>.`);
  return rdCard(`Who plays ${esc(op)} best`,'each player on our roster, in these rounds · best of players with 5+ rounds in green',(W.length?`<p style="margin:0;font-size:13.5px">${W.join(' ')}</p>`:'')+scTbl(['Player','Rounds','Win %','K/D','Kills per round','KOST','HS %','Round OPK – OPD','Deaths traded','Trades made'],rows,[1,2,3,4,5,6,7,8,9])+'<p class="mu" style="font-size:12.5px;margin:0">K/D, kills per round, KOST and HS % come from game replays; scrims add rounds, win %, openings and trades.</p>');
 }
+// STRATS: win % for each strat, by map and side. R: rounds with map, sd, res, st, site and src ('game' or 'scrim').
+// split: columns for together, games and scrims. lib: the strat library, for each strat's site.
+function stTblH(R,o={}){
+ const S=R.filter(x=>x.st&&x.sd&&x.res);if(!S.length)return '';const lib=o.lib||[];
+ const siteOf=(m,sd,n,l)=>{const y=lib.find(z=>z.name===n&&z.side===sd&&norm(mapCanon(z.map)||z.map)===norm(m));if(y)return y.site||'';const c=[...rdGrp(l,x=>x.site)].sort((a,b)=>b[1].length-a[1].length)[0];return c?c[0]:''};
+ const maps=[...rdGrp(S,x=>x.map)].sort((a,b)=>b[1].length-a[1].length);
+ const head=o.split?['Strat','Site','Rounds','Together','Games','Scrims']:['Strat','Site','Rounds','Win %'],num=o.split?[2,3,4,5]:[2,3];
+ const tb=(m,sd,l)=>{const g=[...rdGrp(l,x=>x.st)].sort((a,b)=>b[1].length-a[1].length);return g.length?`<div style="min-width:0"><span class="lb" style="margin:0 0 4px">${sd==='attack'?'Attack':'Defense'}</span>${scTbl(head,g.map(([n,q])=>[`<b style="font-weight:600">${esc(n)}</b>`,esc(stCap(siteOf(m,sd,n,q))||'—'),q.length,rdCell(q),...(o.split?[rdCell(q.filter(x=>x.src==='game')),rdCell(q.filter(x=>x.src==='scrim'))]:[])]),num)}</div>`:''};
+ return maps.map(([m,l])=>`<section class="cd" style="gap:10px;margin-bottom:16px;min-width:0"><div class="row" style="gap:12px;align-items:center">${mapPhoto(m,'t')}<h2 style="font-size:15px;font-weight:600">${esc(m)} <span class="mu" style="font-weight:400;font-size:12.5px">${plural(l.length,'round')} with a strat · ${rdW(l).p}% won</span></h2></div><div class="plsp">${tb(m,'attack',rdSide(l,'attack'))}${tb(m,'defense',rdSide(l,'defense'))}</div></section>`).join('');
+}
+// what stands out: the best and worst strats with 5 or more rounds
+function stTake(R){const S=R.filter(x=>x.st&&x.sd&&x.res),T=[],b=rdBest(rdGrp(S,x=>x.map+' '+(x.sd==='attack'?'attack':'defense')+': '+x.st));
+ if(b){T.push([RD_G,`Best strat: <b>${esc(b.hi.k)}</b>, ${b.hi.w.p}% of ${b.hi.w.n} rounds won.`]);if(b.lo)T.push([RD_B,`Weakest strat: <b>${esc(b.lo.k)}</b>, ${b.lo.w.p}% of ${b.lo.w.n} rounds won.`])}
+ const none=R.filter(x=>x.sd&&x.res&&!x.st).length;if(none&&S.length)T.push([RD_I,`${plural(none,'round')} have no strat picked yet. Pick one in each round's Strat column (far right of the rounds).`]);return rdTake(T)}
+// Stats > Strats: games and scrims, together and apart (scrims count here even with Include scrims off)
+function rdStratT(){
+ const s=an,m0=s.rdMemo,o=s.src;let A=[];try{s.src='all';s.rdMemo=s.rdMemo2;A=rdAll()||[];s.rdMemo2=s.rdMemo}finally{s.rdMemo=m0;s.src=o}
+ const L=rdUse(A),S=L.filter(x=>x.st&&x.sd&&x.res);
+ if(!S.length)return `<div class="cd"><p>No rounds with a strat yet.</p><p class="mu">Read your strat decks on the Strats page (open a deck, then Read strats from the deck). Then pick the strat in the Strat column on the far right of each scrim's rounds and each game's rounds (Match Library, a game, Edit, Rounds).</p></div>`;
+ const g=S.filter(x=>x.src==='game'),c=S.filter(x=>x.src==='scrim');
+ return rdTiles(rdTile('Rounds won with a strat',S,plural(S.length,'round'))+rdTile('Games',g)+rdTile('Scrims',c))+stTake(L)+stTblH(L,{split:true,lib:stpGet(s.tid)})+'<p class="mu" style="font-size:12.5px">Hover a number to see the rounds won and lost. Faded numbers are from fewer than 5 rounds.</p>';
+}
 // DRONES: is it worth shooting the attackers' drones in prep? Win rate by how many of their prep drones were still up when
 // prep ended (drones not shot). On attack those are our drones; on defense, theirs (fewer = more of them shot).
 const RD_DN=[['0–1',0,1],['2',2,2],['3',3,3],['4',4,4],['5 or more',5,99]];
@@ -2306,6 +2329,7 @@ function rdTabB(){
  if(t==='sites')return rdFilters(all)+rdSitesT(all);
  if(t==='open')return rdFilters(all)+rdOpnT(all);
  if(t==='ops')return rdFilters(all)+rdOpsT(all);
+ if(t==='strat')return rdFilters(all,{noPl:true})+rdStratT();
  if(t==='weak')return rdFilters(all,{noDate:true,noPl:true,noSide:true})+rdWeakT(all);
  if(t==='drones')return rdFilters(all,{noSide:true,noPl:true})+rdDronesT(all);
  return rdFilters(all)+rdFindT(all);
@@ -6543,13 +6567,74 @@ async function openStrats(){
  s.err=r.error?stErr(r.error):'';s.list=(r.data||[]).sort((a,b)=>a.title.localeCompare(b.title));
  if(view==='strats')render();
 }
+// STRATS FROM DECKS: each strat deck can be read (strat-deck Edge Function): its site pages and the strats under
+// each are kept in strat_plays. Rounds pick a strat from them; stats go by the strat's name.
+const STP={};let stNoCol=false;
+function stpGet(tid){if(!tid)return [];const o=STP[tid];if(o)return o.rows||[];const n=STP[tid]={rows:null};
+ sb.from('strat_plays').select('*').eq('team_id',tid).order('sort').then(q=>{n.rows=q.error?[]:q.data||[];n.err=q.error?(/strat_plays/.test(q.error.message||'')?'stage82':q.error.message):'';stpChanged()});return []}
+function stpChanged(){for(const G of RG.values())if(G.strat&&document.getElementById('rg-'+G.key))rgPaint(G);if(view==='strats')render()}
+const stpErr=e=>/strat_plays|schema cache/i.test(e?.message||'')?'Strats from decks need a database update first: paste stage82.sql into the Supabase SQL Editor and run it.':stErr(e);
+// a site page's words against a round's site: "OFFICE" matches "2F Office / 2F Bar"
+const stWords=v=>String(v||'').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!/^(and|the|site|1f|2f|3f|b1|ef)$/.test(w));
+const stSiteHit=(a,b)=>{if(!a||!b)return false;if(norm(a)===norm(b))return true;const B=stWords(b);return stWords(a).some(w=>B.includes(w))};
+// the strats of a map and side: the ones for the round's site first, then the rest
+function stFor(tid,map,side,site){const l=stpGet(tid).filter(x=>x.side===side&&norm(mapCanon(x.map)||x.map)===norm(mapCanon(map)||map));const hit=site?l.filter(x=>stSiteHit(x.site,site)):[];return{hit,rest:l.filter(x=>!hit.includes(x)),all:l}}
+const stCap=v=>{v=String(v||'').trim();return v&&v===v.toUpperCase()&&/[A-Z]/.test(v)?v.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()):v};
+// which pages are site names and which are strats: before the first site page nothing counts (title, template,
+// drone pages); a page with no pictures and one or two short lines is a site; a page with pictures after a site
+// is a strat, named by its biggest text
+function stGuess(sl,deck){
+ const mp=norm(deck.map),sd=/\b(atk|attack|def|defen[cs]e)\b/i;let site='';
+ return sl.map(s=>{const tx=s.texts.map(t=>t.t).join('\n').trim(),lines=tx.split('\n').map(x=>x.trim()).filter(Boolean);
+  const big=(s.texts.find(t=>t.ph)||[...s.texts].sort((a,b)=>(b.sz||0)-(a.sz||0)||a.t.length-b.t.length)[0])?.t.split('\n')[0].trim()||'';
+  const deckish=(mp&&norm(tx).includes(mp))||sd.test(tx);let kind='skip',name=big;
+  if(s.hidden)kind='skip';else if(!s.pics&&lines.length&&lines.length<=2&&tx.length<=40&&!deckish){kind='site';name=stCap(lines.join(' '))}else if(s.pics&&site&&big)kind='strat';
+  if(kind==='site')site=name;return{n:s.n,tx,kind,name:String(name||'').slice(0,120)}})
+}
+// the site each strat row belongs to: the last site page above it
+const stRdSites=rows=>{let site='';return rows.map(r=>{if(r.kind==='site')site=r.name;return r.kind==='strat'?site:''})};
+async function stRead(x){
+ const i=slidesInfo(x.slides_url);if(!i)return toast('This deck has no Google Slides link.');
+ if(i.pub)return toast('Use the deck\'s normal link (docs.google.com/presentation/d/…/edit), not a "Publish to the web" link: Edit the deck and paste the link from Share.');
+ stra.rdBusy=true;render();
+ try{let r;try{r=await sb.functions.invoke('strat-deck',{body:{team_id:stra.tid,deck:i.id}})}catch(e){throw new Error('No answer from the strat deck reader. Try again later.')}
+  if(r.error){const st=r.error.context?.status;let m='';try{m=(await r.error.context?.json?.())?.error||''}catch{}if(m)throw new Error(m);if(st===404)throw new Error('The strat deck reader is not set up yet: create the strat-deck Edge Function in Supabase (paste strat-deck.ts).');throw new Error(r.error.message)}
+  if(r.data?.error)throw new Error(r.data.error);const sl=r.data?.slides||[];if(!sl.length)throw new Error('No pages were found in this deck.');
+  stra.rd={deck:x.id,rows:stGuess(sl,x)}}
+ catch(e){toast(e.message||String(e))}
+ finally{stra.rdBusy=false;if(view==='strats')render()}
+}
+async function stRdSave(){
+ const d=stra.rd,x=d&&stra.list.find(y=>y.id===d.deck);if(!x)return;const sites=stRdSites(d.rows);
+ const rows=d.rows.map((r,i)=>({r,site:sites[i]})).filter(({r})=>r.kind==='strat'&&r.name.trim()).map(({r,site},i)=>({team_id:stra.tid,deck_id:x.id,map:x.map,side:x.side,site:site||'',name:r.name.trim().slice(0,120),slide:r.n,sort:i}));
+ if(!rows.length&&!confirm('No pages are marked as strats. Save anyway (this clears the strats read from this deck)?'))return;
+ stra.rdBusy=true;render();
+ try{const del=await sb.from('strat_plays').delete().eq('deck_id',x.id);if(del.error)throw new Error(stpErr(del.error));
+  if(rows.length){const ins=await sb.from('strat_plays').insert(rows).select();if(ins.error)throw new Error(stpErr(ins.error))}
+  delete STP[stra.tid];stpGet(stra.tid);stra.rd=null;toast(`Saved ${plural(rows.length,'strat')} from ${x.title}`)}
+ catch(e){toast(e.message||String(e))}
+ finally{stra.rdBusy=false;if(view==='strats')render()}
+}
+// the deck's strats by site (everyone), with Read deck for coaches
+function stDeckH(x){
+ const can=canEditSch(),o=STP[stra.tid],l=stpGet(stra.tid).filter(y=>y.deck_id===x.id),by=[...rdGrp(l,y=>y.site||'No site')];
+ const btn=can?`<button class="no" style="height:30px" data-a="stread"${stra.rdBusy?' disabled':''}>${stra.rdBusy?'Reading…':l.length?'Read the deck again':'Read strats from the deck'}</button>`:'';
+ const body=!o||!o.rows?'<p class="mu">Loading…</p>':o.err==='stage82'?'<p class="mu">Needs a database update: paste stage82.sql into the Supabase SQL Editor and run it.</p>':l.length?by.map(([st,q])=>`<div><span class="lb" style="margin:0">${esc(st)}</span><ul style="margin:4px 0 0 18px;padding:0">${q.map(y=>`<li>${esc(y.name)}<span class="mu" style="font-size:12px"> · page ${y.slide??'—'}</span></li>`).join('')}</ul></div>`).join(''):`<p class="mu">No strats read yet.${can?' Read the deck to pick up its site pages and the strats under each, so rounds can be given a strat.':''}</p>`;
+ return `<aside class="cd" style="gap:8px" aria-label="Strats in this deck"><div class="row wrap" style="justify-content:space-between;gap:8px"><h2 style="font-size:15px;font-weight:600">Strats in this deck</h2>${btn}</div>${body}</aside>`;
+}
+// checking what was read before saving: each page as Skip, Site or Strat, with its name
+function stRdH(x){
+ const d=stra.rd,sites=stRdSites(d.rows),n=d.rows.filter(r=>r.kind==='strat').length,o=(v,l,k)=>`<option value="${v}"${k===v?' selected':''}>${l}</option>`;
+ return `<div class="row wrap" style="margin-bottom:16px"><div style="flex:1 1 240px;min-width:0"><h1 class="serif" style="font-size:24px">Check the strats in ${esc(x.title)}</h1><p class="mu">${SIDE[x.side]} · ${esc(x.map)} · ${plural(d.rows.length,'page')} read, ${plural(n,'strat')} found. Pages before the first site page are skipped. Change any page that's wrong, then save.</p></div><div class="row wrap"><button class="no" data-a="strdcan">Cancel</button><button class="go" data-a="strdsave"${stra.rdBusy?' disabled':''}>Save ${plural(n,'strat')}</button></div></div>
+ <section class="cd" style="gap:8px"><div style="overflow-x:auto"><table class="tbl"><thead><tr><th scope="col" class="num">Page</th><th scope="col">Text on the page</th><th scope="col">This page is</th><th scope="col">Name</th><th scope="col">Site</th></tr></thead><tbody>${d.rows.map((r,i)=>`<tr${r.kind==='skip'?' style="opacity:.6"':''}><td class="num">${r.n}</td><td style="white-space:normal;max-width:340px;font-size:12.5px" class="mu">${esc(r.tx.slice(0,140)||'(no text)').replace(/\n/g,' · ')}</td><td><select class="fi" style="height:32px;width:110px" data-c="strdk" data-i="${i}" aria-label="Page ${r.n} is">${o('skip','Skip',r.kind)+o('site','Site name',r.kind)+o('strat','Strat',r.kind)}</select></td><td>${r.kind==='skip'?'':`<input class="fi" style="height:32px;min-width:180px" data-c="strdn" data-i="${i}" maxlength="120" value="${esc(r.name)}" aria-label="Page ${r.n} name">`}</td><td>${r.kind==='strat'?(sites[i]?esc(sites[i]):'<span style="color:#ff6b6b">No site page above it</span>'):r.kind==='site'?'<span class="mu">site</span>':''}</td></tr>`).join('')}</tbody></table></div></section>`;
+}
 const stratMaps=()=>{const out=MAP_POOL.map(m=>m[0]);(stra.list||[]).forEach(x=>{if(!out.some(n=>norm(n)===norm(x.map)))out.push(x.map)});return out};
 function stratCards(){
  const q=norm(stra.q),filtering=!!(q||stra.map||stra.side),can=canEditSch();
  const rows=stra.list.filter(x=>(!stra.map||norm(x.map)===norm(stra.map))&&(!stra.side||x.side===stra.side)&&(!q||norm(x.title+' '+x.map+' '+x.notes).includes(q)));
  if(filtering&&!rows.length)return '<div class="cd"><p class="mu">No strats match these filters.</p></div>';
  const sides=stra.side?[stra.side]:['attack','defense'];
- const col=(m,side)=>{const l=rows.filter(x=>norm(x.map)===norm(m)&&x.side===side);return `<div style="min-width:0;display:flex;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between;min-height:30px"><h3 style="font-size:13px;font-weight:600;color:var(--pk-lt)">${SIDE[side]}</h3>${can?`<button class="no" style="height:30px;padding:0 12px" data-a="stadd" data-map="${esc(m)}" data-side="${side}" aria-label="Add ${SIDE[side].toLowerCase()} strat on ${esc(m)}">Add</button>`:''}</div>${l.length?l.map(x=>`<button class="c" style="padding:12px" data-a="stview" data-id="${x.id}"><b style="overflow-wrap:anywhere;min-width:0">${esc(x.title)}</b></button>`).join(''):`<p class="mu">No ${SIDE[side].toLowerCase()} strats yet.</p>`}</div>`};
+ const col=(m,side)=>{const l=rows.filter(x=>norm(x.map)===norm(m)&&x.side===side);return `<div style="min-width:0;display:flex;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between;min-height:30px"><h3 style="font-size:13px;font-weight:600;color:var(--pk-lt)">${SIDE[side]}</h3>${can?`<button class="no" style="height:30px;padding:0 12px" data-a="stadd" data-map="${esc(m)}" data-side="${side}" aria-label="Add ${SIDE[side].toLowerCase()} strat on ${esc(m)}">Add</button>`:''}</div>${l.length?l.map(x=>{const k=stpGet(stra.tid).filter(y=>y.deck_id===x.id).length;return `<button class="c" style="padding:12px;justify-content:space-between;gap:8px" data-a="stview" data-id="${x.id}"><b style="overflow-wrap:anywhere;min-width:0">${esc(x.title)}</b>${k?`<span class="mu" style="font-size:12px;flex:none">${plural(k,'strat')}</span>`:''}</button>`}).join(''):`<p class="mu">No ${SIDE[side].toLowerCase()} strats yet.</p>`}</div>`};
  const maps=stratMaps().filter(m=>(!stra.map||norm(m)===norm(stra.map))&&(!filtering||rows.some(x=>norm(x.map)===norm(m))));
  return `<div style="display:flex;flex-direction:column;gap:16px">${maps.map(m=>`<section class="cd" style="gap:12px" aria-label="${esc(m)}"><div class="row" style="gap:12px">${mapPhoto(m,'t')}<h2 style="font-size:17px;font-weight:600;min-width:0;overflow-wrap:anywhere">${esc(m)}</h2></div><div class="stc${sides.length===1?' one':''}">${sides.map(sd=>col(m,sd)).join('')}</div></section>`).join('')}</div>`;
 }
@@ -6558,6 +6643,7 @@ function stratsV(){
  if(!canSeeSch())return `<div class="cd"><p>Strats are for members of this team.</p><div>${backDash}</div></div>`;
  if(stra.st==='form'&&canEditSch())return stratForm();
  const x=stra.st==='view'&&(stra.list||[]).find(y=>y.id===stra.id);
+ if(x&&stra.rd?.deck===x.id&&canEditSch())return stRdH(x);
  if(x)return stratView(x);
  const maps=stratMaps();
  const filters=`<div class="row wrap" style="gap:12px;align-items:flex-end;margin-bottom:16px"><div style="flex:2 1 200px;min-width:0"><label for="stq">Search</label><input id="stq" class="fi" type="search" style="height:38px" data-c="stq" value="${esc(stra.q)}" placeholder="Title, map or notes"></div>
@@ -6581,7 +6667,7 @@ function stratView(x){
  const i=slidesInfo(x.slides_url),can=canEditSch();
  const deck=!i||stra.embed==='fail'?`<div class="cd"><p>This deck isn’t shared. In Google Slides, click Share and set it to anyone with the link can view.</p>${i?'<div><button class="no" data-a="stshow">Try showing it anyway</button></div>':''}</div>`:stra.embed==='ok'?`<iframe class="stf" src="${esc(slidesPath(i))}/embed?start=false&amp;loop=false&amp;delayms=3000" title="${esc(x.title)} slides" allowfullscreen></iframe>`:'<div class="cd"><p class="mu">Loading deck…</p></div>';
  return `<div class="row wrap" style="margin-bottom:16px"><div style="flex:1 1 240px;min-width:0"><h1 class="serif" style="font-size:24px;overflow-wrap:anywhere">${esc(x.title)}</h1><p class="mu" style="overflow-wrap:anywhere">${SIDE[x.side]} · ${esc(x.map)}</p></div><div class="row wrap"><button class="no" data-a="stback">Back to strats</button>${i?`<a class="go" style="display:inline-flex;align-items:center;text-decoration:none" href="${esc(slidesPath(i))}/${i.pub?'pub':'edit'}" target="_blank" rel="noopener noreferrer">Open in Google Slides</a>`:''}${can?'<button class="no" data-a="stedit">Edit</button><button class="no" data-a="stdel">Delete</button>':''}</div></div>
- <div class="stv"><div style="min-width:0">${deck}</div><aside class="cd" style="gap:8px" aria-label="Notes"><h2 style="font-size:15px;font-weight:600">Notes</h2>${x.notes?`<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.notes)}</div>`:'<p class="mu">No notes.</p>'}</aside></div>`;
+ <div class="stv"><div style="min-width:0">${deck}</div><div style="display:flex;flex-direction:column;gap:16px;min-width:0"><aside class="cd" style="gap:8px" aria-label="Notes"><h2 style="font-size:15px;font-weight:600">Notes</h2>${x.notes?`<div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.notes)}</div>`:'<p class="mu">No notes.</p>'}</aside>${stDeckH(x)}</div></div>`;
 }
 function probeDeck(x){
  const i=slidesInfo(x.slides_url);
@@ -9831,6 +9917,7 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},stscan:()=>stSca
  stedit:()=>{stra.st='form';render()},
  stcancel:()=>{stra.st=stra.id?'view':'list';render()},
  stback:()=>{stra.st='list';stra.id=null;render()},
+ stread:()=>{const x=stra.list.find(y=>y.id===stra.id);if(x&&canEditSch())stRead(x)},strdcan:()=>{stra.rd=null;render()},strdsave:()=>stRdSave(),
  stview:d=>{const x=stra.list.find(y=>y.id===d.id);if(!x)return;stra.st='view';stra.id=d.id;stra.embed='checking';probeDeck(x);render();sb.from('strat_opens').upsert({strat_id:x.id,team_id:x.team_id,user_id:me.id,opened_at:new Date().toISOString()}).then(()=>{},()=>{})},
  stshow:()=>{stra.embed='ok';render()},
  stdel:()=>askDel('Delete this strat?','This permanently removes the strat from the site. The Google Slides deck is not touched.','stdelyes',stra.id),
@@ -9949,10 +10036,10 @@ function rgH(G){
  const cn=(t,j)=>G.cols[t][j]||(G.headEdit?(t==='a'?'Our':'Their')+' player '+(j+1):'Op '+(j+1));
  const dr=G.headEdit&&can,dg=(t,j)=>dr?` data-dcol="${t}${j}" data-rg="${k}"`:'',hd=(t,j)=>dr?`<span class="rgdg" draggable="true" data-dcol="${t}${j}" data-rg="${k}" title="Drag to move this player's column">⠿⠿⠿</span>`:'';
  const th=(t,j)=>t==='b'&&G.fixB?`<th scope="col" class="rgb" style="text-align:center" title="${esc(G.them)} player ${j+1}">${j+1}</th>`:t==='a'&&rgEx(G,G.cols.a[j])?`<th scope="col" class="rga"${dg(t,j)}><div class="rghw">${hd(t,j)}<span class="mu" title="An ex-player played here">Ex-player</span></div></th>`:`<th scope="col" class="rg${t}"${dg(t,j)}>${dr?`<div class="rghw">${hd(t,j)}<input class="fi rgi rgh" data-rg="${k}" data-h="${t}${j}"${t==='a'&&G.roster?` list="rgR-${k}"`:t==='b'&&G.oppRoster?.length?` list="rgQ-${k}"`:''} maxlength="60" value="${esc(G.cols[t][j]||'')}" placeholder="${t==='a'?'P':'O'}${j+1}" title="${esc(G.cols[t][j]||'')}" aria-label="${t==='a'?'Our':'Their'} player ${j+1}" autocomplete="off"></div>`:esc(cn(t,j))}</th>`;
- const want=G.target?G.target-G.rows.length:0,cols=4+10+(G.opening?4:0)+(can?1:0);
+ const want=G.target?G.target-G.rows.length:0,cols=4+10+(G.opening?4:0)+(G.strat?1:0)+(can?1:0);
  return `<div id="rg-${k}" class="rgw">${lists}${G.livable&&can?lvPanel(G):''}
  <div class="rgkey"><span class="rga">● ${esc(G.us)}: side shown</span><span class="rgb">● ${esc(G.them)}: other side</span>${G.headEdit&&can&&G.keyTxt?`<span class="mu" style="font-weight:400">${esc(G.keyTxt)}</span>`:G.headEdit&&can?`<span class="mu" style="font-weight:400">${G.headAuto&&G.cols.a.some(Boolean)?'Your columns come from your active players 1 to 5 (Team Settings); type over one for a sub':'Type each of your columns\' player at the top'}${G.roster?' (your roster players are suggested)':''}${G.fixB?'. Their players are 1 to 5. Drag the grip above a name to move your player\'s column. Team OPK and OPD: your team\'s first kill and death (one of your players). Round OPK and OPD: the round\'s first kill and death (one of your players, or '+esc(G.them)+')':''}</span>`:''}</div>
- <div class="rgsc"><table class="rgt rgf"><colgroup><col style="width:30px"><col style="width:52px"><col style="width:46px"><col style="width:9%">${'<col>'.repeat(10)}${G.opening?'<col style="width:7%">'.repeat(4):''}${can?'<col style="width:34px">':''}</colgroup><thead><tr><th scope="col">#</th><th scope="col">Side</th><th scope="col">W/L</th><th scope="col">Site</th>${[0,1,2,3,4].map(j=>th('a',j)).join('')}${[0,1,2,3,4].map(j=>th('b',j)).join('')}${G.opening?'<th scope="col" title="Our team\'s first kill this round">Team OPK</th><th scope="col" title="Our team\'s first death this round">Team OPD</th><th scope="col" title="The round\'s first kill: one of ours or the other team">Round OPK</th><th scope="col" title="The round\'s first death: one of ours or the other team">Round OPD</th>':''}${can?'<th scope="col"><span style="position:absolute;left:-9999px">Delete</span></th>':''}</tr></thead>
+ <div class="rgsc"><table class="rgt rgf"><colgroup><col style="width:30px"><col style="width:52px"><col style="width:46px"><col style="width:9%">${'<col>'.repeat(10)}${G.opening?'<col style="width:7%">'.repeat(4):''}${G.strat?'<col style="width:130px">':''}${can?'<col style="width:34px">':''}</colgroup><thead><tr><th scope="col">#</th><th scope="col">Side</th><th scope="col">W/L</th><th scope="col">Site</th>${[0,1,2,3,4].map(j=>th('a',j)).join('')}${[0,1,2,3,4].map(j=>th('b',j)).join('')}${G.opening?'<th scope="col" title="Our team\'s first kill this round">Team OPK</th><th scope="col" title="Our team\'s first death this round">Team OPD</th><th scope="col" title="The round\'s first kill: one of ours or the other team">Round OPK</th><th scope="col" title="The round\'s first death: one of ours or the other team">Round OPD</th>':''}${G.strat?'<th scope="col" title="The strat we ran this round (from the strat decks on the Strats page)">Strat</th>':''}${can?'<th scope="col"><span style="position:absolute;left:-9999px">Delete</span></th>':''}</tr></thead>
  <tbody>${G.rows.map((r,i)=>rgRow(G,r,i,lst,cn)).join('')||`<tr><td colspan="${cols}" class="mu" style="padding:8px">No rounds yet.${can?' Add them below.':''}</td></tr>`}</tbody></table></div>
  ${can?`<div class="row wrap" style="gap:8px;align-items:center"><button class="no rgad" data-a="rgadd" data-rg="${k}">+ Add round</button>${want>1?`<button class="no rgad" data-a="rgadd" data-rg="${k}" data-n="${want}" title="Add the ${want} rounds still missing for the score">+${want}</button>`:''}<span class="mu" style="font-size:12px">Type straight in: operators, site${G.opening?', opening kills and deaths':''}. N/A when there's no answer. Enter moves down. Click Side and W/L to change them; the side flips at the half by itself. Saves as you go.</span></div>`:''}
  ${G.trades?rgDtH(G):''}${G.sbable?rgSbH(G):''}</div>`;
@@ -9970,11 +10057,19 @@ function rgDtH(G){
  return `<div class="rgtw"><div class="row wrap" style="gap:4px 10px;align-items:baseline"><span class="lb" style="margin:0">Plants, defuses, deaths and trades</span><span class="mu" style="font-size:12px">Optional. Tick Planted if the bomb went down, and Defused if it was defused; pick who when it was our team. Tick Died, then Traded if a teammate traded it, and who did.</span></div><datalist id="rgT-${k}">${[...G.cols.a.filter(x=>x&&!rgEx(G,x)),'N/A'].map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
  ${G.rows.length?`<div class="rgsc"><table class="rgt rgf rgdtt"><colgroup><col style="width:30px"><col style="width:250px">${'<col>'.repeat(5)}</colgroup><thead><tr><th scope="col">#</th><th scope="col">Bomb</th>${[0,1,2,3,4].map(j=>`<th scope="col" class="rga">${esc(nm(j))}</th>`).join('')}</tr></thead><tbody>${G.rows.map((r,i)=>`<tr><td class="rgn">${r.n}</td><td><div class="rgdt"><label class="rgck" for="pl${k}-${i}"><input type="checkbox" id="pl${k}-${i}" data-plc="1" data-rg="${k}" data-i="${i}"${r.pl==='yes'?' checked':''}${ro}> Planted</label>${r.pl==='yes'&&r.side!=='defense'?`<select class="fi rgpl" data-pln="1" data-plain data-rg="${k}" data-i="${i}" aria-label="Round ${r.n}: who planted"${ro}>${rgPlO(G,r)}</select>`:''}<label class="rgck${r.pl==='yes'?'':' off'}" for="df${k}-${i}"><input type="checkbox" id="df${k}-${i}" data-dfc="1" data-rg="${k}" data-i="${i}"${r.df?' checked':''}${r.pl==='yes'&&G.can?'':' disabled'}> Defused</label>${r.df&&r.side!=='attack'?`<select class="fi rgpl" data-dfn="1" data-plain data-rg="${k}" data-i="${i}" aria-label="Round ${r.n}: who defused"${ro}>${rgPlO(G,r,'db')}</select>`:''}</div></td>${[0,1,2,3,4].map(j=>cell(r,i,j)).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="mu" style="font-size:12.5px">Add rounds first.</p>'}</div>`;
 }
+// the strat picker: the strats for the round's map, our side and site first, then the map's other sites
+function rgStSel(G,r,i){
+ const sd=G.stSide?G.stSide(r):r.side,o=STP[G.stTid],f=sd?stFor(G.stTid,G.map,sd,r.site):{hit:[],rest:[],all:[]},cur=r.st||'',op=(v,l)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(l)}</option>`;
+ const has=[...f.hit,...f.rest].some(x=>x.name===cur),grp=[...rdGrp(f.rest,x=>x.site||'Other')];
+ const none=!o||!o.rows?'Loading…':!sd?'Pick the side first':!f.all.length?'No strats for this map and side':'strat?';
+ return `<select class="fi rgst" data-st="1" data-plain data-rg="${G.key}" data-i="${i}" aria-label="Round ${r.n}: strat"${G.can?'':' disabled'} title="${esc(cur||'')}">${op('',none)}${cur&&!has?op(cur,cur):''}${f.hit.length?`<optgroup label="${esc(r.site)}">${f.hit.map(x=>op(x.name,x.name)).join('')}</optgroup>`:''}${grp.map(([g,l])=>`<optgroup label="${esc(f.hit.length?'Other: '+g:g)}">${l.map(x=>op(x.name,x.name)).join('')}</optgroup>`).join('')}</select>`;
+}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset?.st||!t.classList.contains('rgst'))return;const G=RG.get(t.dataset.rg),r=G?.rows[+t.dataset.i];if(!r||!G.can)return;r.st=t.value;t.title=t.value;rgQueue(G,r)});
 function rgRow(G,r,i,lst,cn){
  const k=G.key,ro=G.can?'':' disabled',sa=r.side,sb=otherSide(sa);
  const cell=(t,j,s)=>`<td><input class="fi rgi${rgBad(r,t,j,s)?' rgbad':''}" data-rg="${k}" data-i="${i}" data-f="${t}${j}" list="${lst(s)}" maxlength="40" value="${esc(r[t][j]||'')}" placeholder="op" aria-label="Round ${r.n}, ${esc(cn(t,j))}" autocomplete="off"${ro}></td>`;
  const txt=(f,ph,l,lab)=>`<td><input class="fi rgi rgwd" data-rg="${k}" data-i="${i}" data-f="${f}" list="${l}" maxlength="${f==='site'?120:60}" value="${rgEx(G,r[f])?'':esc(r[f]||'')}" placeholder="${rgEx(G,r[f])?'Ex-player':ph}" aria-label="Round ${r.n}, ${lab}" autocomplete="off"${ro}></td>`;
- return `<tr><td class="rgn">${r.n}</td><td><button class="rgbt ${sa||'none'}" data-a="rgside" data-rg="${k}" data-i="${i}" aria-label="Round ${r.n}: ${esc(G.us)} on ${sa||'side not set'}. Click to change"${ro}>${sa==='attack'?'ATK':sa==='defense'?'DEF':'—'}</button></td><td><button class="rgbt r${r.res||'0'}" data-a="rgres" data-rg="${k}" data-i="${i}" aria-label="Round ${r.n}: ${r.res==='W'?esc(G.us)+' won':r.res==='L'?esc(G.them)+' won':'result not set'}. Click to change"${ro}>${r.res||'—'}</button></td>${txt('site','site','rgS-'+k,'site')}${[0,1,2,3,4].map(j=>cell('a',j,sa)).join('')}${[0,1,2,3,4].map(j=>cell('b',j,sb)).join('')}${G.opening?txt('tk','who','rgU-'+k,'team opening kill')+txt('td','who','rgU-'+k,'team opening death')+txt('ok','who','rgP-'+k,'round opening kill')+txt('od','who','rgP-'+k,'round opening death'):''}${G.can?`<td><button class="rgx" data-a="rgdel" data-rg="${k}" data-i="${i}" aria-label="Delete round ${r.n}" title="Delete round ${r.n}">×</button></td>`:''}</tr>`;
+ return `<tr><td class="rgn">${r.n}</td><td><button class="rgbt ${sa||'none'}" data-a="rgside" data-rg="${k}" data-i="${i}" aria-label="Round ${r.n}: ${esc(G.us)} on ${sa||'side not set'}. Click to change"${ro}>${sa==='attack'?'ATK':sa==='defense'?'DEF':'—'}</button></td><td><button class="rgbt r${r.res||'0'}" data-a="rgres" data-rg="${k}" data-i="${i}" aria-label="Round ${r.n}: ${r.res==='W'?esc(G.us)+' won':r.res==='L'?esc(G.them)+' won':'result not set'}. Click to change"${ro}>${r.res||'—'}</button></td>${txt('site','site','rgS-'+k,'site')}${[0,1,2,3,4].map(j=>cell('a',j,sa)).join('')}${[0,1,2,3,4].map(j=>cell('b',j,sb)).join('')}${G.opening?txt('tk','who','rgU-'+k,'team opening kill')+txt('td','who','rgU-'+k,'team opening death')+txt('ok','who','rgP-'+k,'round opening kill')+txt('od','who','rgP-'+k,'round opening death'):''}${G.strat?`<td>${rgStSel(G,r,i)}</td>`:''}${G.can?`<td><button class="rgx" data-a="rgdel" data-rg="${k}" data-i="${i}" aria-label="Delete round ${r.n}" title="Delete round ${r.n}">×</button></td>`:''}</tr>`;
 }
 // SCOREBOARD FROM A SCREENSHOT: the game's end-of-match scoreboard is read in the browser (Tesseract, a free text reader
 // loaded the first time it is used; nothing is sent anywhere). Every row is shown to check before anything is filled in.
@@ -10135,12 +10230,13 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.classList?.contain
  if(t.dataset.sb){const[p,j,f]=[t.dataset.sb[0],+t.dataset.sb[1],t.dataset.sb[2]],n=t.value.trim()===''?null:Math.max(0,Math.min(999,parseInt(t.value,10)||0));t.value=n??'';let x=G.sb.find(y=>y.t===p&&y.j===j);if(!x)G.sb.push(x={t:p,j});x[f]=n;asSoon('rgsb:'+G.key,()=>G.saveSb(G),600);return}
  const i=+t.dataset.i,r=G.rows[i],f=t.dataset.f;if(!r)return;
  if(isNA(t.value)){t.value='N/A';if(f==='site'||f==='tk'||f==='td'||f==='ok'||f==='od')r[f]='N/A';else if(/^by\d$/.test(f)){const j=+f[2];if(r.dt?.[j]){r.dt[j].by='N/A';t.classList.remove('rgbad')}}else r[f[0]][+f[1]]='N/A';rgQueue(G,r);return}
- if(f==='site')r.site=t.value.trim();
+ if(f==='site'){r.site=t.value.trim();if(G.strat){const c=document.querySelector(`select.rgst[data-rg="${G.key}"][data-i="${i}"]`);if(c)c.outerHTML=rgStSel(G,r,i)}}
  else if(/^by\d$/.test(f)){const j=+f[2],v=t.value.trim();if(!r.dt?.[j])return;r.dt[j].by=G.cols.a.find(x=>x&&norm(x)===norm(v))||v;t.value=r.dt[j].by;t.classList.toggle('rgbad',!r.dt[j].by);t.setAttribute('aria-invalid',String(!r.dt[j].by))}
  else if(f==='tk'||f==='td'){const v=t.value.trim();r[f]=G.cols.a.find(x=>x&&norm(x)===norm(v))||v;t.value=r[f]}
  else if(f==='ok'||f==='od'){const v=t.value.trim();r[f]=rgOpen(G).find(x=>norm(x)===norm(v))||v;t.value=r[f]}
  else{r[f[0]][+f[1]]=rgOp(t.value);t.value=r[f[0]][+f[1]];rgMark(G,i)}
  rgQueue(G,r)});
+document.addEventListener('change',e=>{const t=e.target,c=t.dataset?.c;if((c!=='strdk'&&c!=='strdn')||!stra?.rd)return;const r=stra.rd.rows[+t.dataset.i];if(!r)return;if(c==='strdn'){r.name=t.value.trim().slice(0,120);return}r.kind=t.value;if(r.kind==='site')r.name=stCap(r.name||r.tx.split('\n')[0]||'');render()});
 document.addEventListener('change',e=>{if(e.target.dataset?.c==='phdate'){const x=e.target.dataset.o==='pl'?pl:ros;if(x){x[e.target.dataset.k]=e.target.value;render()}}});
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset?.pln&&!t.dataset?.plc&&!t.dataset?.dfn&&!t.dataset?.dfc)return;const G=RG.get(t.dataset.rg),i=t.dataset.i,r=G?.rows[+i];if(!r||!G.can)return;
  if(t.dataset.pln||t.dataset.dfn){r[t.dataset.pln?'pb':'db']=t.value;rgQueue(G,r);return}
@@ -10305,8 +10401,8 @@ const scrMr=m=>(scr.mr||[]).find(x=>norm(x.map)===norm(m));
 function scrRg(s,m){
  return rgGet('sc'+s.id.slice(0,8)+squash(m),[scr.rr,scr.mr],()=>{
   const mr=scrMr(m),mine=(scr.rr||[]).filter(x=>x.scrim_id===s.id&&norm(x.map)===norm(m)),sc=parseScore(mr?.score);
-  const rows=mine.sort((a,b)=>a.round_number-b.round_number).map(x=>({id:x.id,n:x.round_number,side:x.side||'',res:x.result||'',site:x.site||'',a:rgPad(x.our_ops),b:rgPad(x.their_ops),ok:x.opening_kill||'',od:x.opening_death||'',tk:x.team_opening_kill||'',td:x.team_opening_death||'',tk0:'team_opening_kill' in x,dt:x.deaths&&typeof x.deaths==='object'?{...x.deaths}:{},dt0:!!x.deaths,lg:Array.isArray(x.live_log)?x.live_log.map(e=>({...e})):[],lg0:'live_log' in x,pl:x.plant||'',pb:x.planted_by||'',pl0:'plant' in x,df:!!x.defused,db:x.defused_by||'',df0:'defused' in x}));
-  return{rows,sid:s.id,map:m,us:cur?.name||'Us',them:s.opponent,cols:{a:mr?.our_players?.some(Boolean)?rgPad(mr.our_players):rgPad((()=>{const pl=(scr.roster||[]).filter(r=>(r.kind||'player')==='player'),num=pl.filter(r=>r.sort_order>=1&&r.sort_order<=5);if(!num.length)return pl.sort(rosOrd).map(r=>r.name);const o=['','','','',''];num.forEach(r=>{if(!o[r.sort_order-1])o[r.sort_order-1]=r.name});return o})()),b:[1,2,3,4,5].map(i=>'Opp '+i)},headAuto:!mr?.our_players?.some(Boolean),exK:new Set((scr.roster||[]).filter(r=>r.kind==='ex').flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))]))),fixB:true,trades:true,headEdit:true,opening:true,sbable:true,livable:true,sb:Array.isArray(mr?.scoreboard)?mr.scoreboard.map(x=>({...x})):null,
+  const rows=mine.sort((a,b)=>a.round_number-b.round_number).map(x=>({id:x.id,n:x.round_number,side:x.side||'',res:x.result||'',site:x.site||'',a:rgPad(x.our_ops),b:rgPad(x.their_ops),ok:x.opening_kill||'',od:x.opening_death||'',tk:x.team_opening_kill||'',td:x.team_opening_death||'',tk0:'team_opening_kill' in x,dt:x.deaths&&typeof x.deaths==='object'?{...x.deaths}:{},dt0:!!x.deaths,lg:Array.isArray(x.live_log)?x.live_log.map(e=>({...e})):[],lg0:'live_log' in x,pl:x.plant||'',pb:x.planted_by||'',pl0:'plant' in x,df:!!x.defused,db:x.defused_by||'',df0:'defused' in x,st:x.strat||'',st0:'strat' in x}));
+  return{rows,sid:s.id,map:m,us:cur?.name||'Us',them:s.opponent,cols:{a:mr?.our_players?.some(Boolean)?rgPad(mr.our_players):rgPad((()=>{const pl=(scr.roster||[]).filter(r=>(r.kind||'player')==='player'),num=pl.filter(r=>r.sort_order>=1&&r.sort_order<=5);if(!num.length)return pl.sort(rosOrd).map(r=>r.name);const o=['','','','',''];num.forEach(r=>{if(!o[r.sort_order-1])o[r.sort_order-1]=r.name});return o})()),b:[1,2,3,4,5].map(i=>'Opp '+i)},headAuto:!mr?.our_players?.some(Boolean),exK:new Set((scr.roster||[]).filter(r=>r.kind==='ex').flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))]))),fixB:true,trades:true,headEdit:true,opening:true,sbable:true,livable:true,strat:true,stTid:scr.tid,sb:Array.isArray(mr?.scoreboard)?mr.scoreboard.map(x=>({...x})):null,
    roster:(scr.roster||[]).filter(rosActive).sort(rosOrd).map(r=>r.name),can:canEditScr(),target:sc?sc.a+sc.b:0,
    sites:[...siteDefaults(m),...mine.map(x=>x.site).filter(Boolean)],save:scrRgSave,del:scrRgDel,saveHead:G=>scrMrUp(G,{our_players:G.cols.a}),saveSb:G=>scrMrUp(G,{scoreboard:G.sb?G.sb.map(x=>({...x,name:G.cols[x.t][x.j]||''})):null})}});
 }
@@ -10316,12 +10412,13 @@ async function scrMrUp(G,v){
  if(scr.allMr){const a=scr.allMr.find(x=>x.scrim_id===G.sid&&norm(x.map)===norm(G.map));if(a)Object.assign(a,q.data);else scr.allMr.push(q.data)}
 }
 async function scrRgSave(G,r){
- const row={scrim_id:G.sid,team_id:scr.tid,map:G.map,round_number:r.n,side:r.side,result:r.res,site:r.site,our_ops:r.a,their_ops:r.b,opening_kill:r.ok,opening_death:r.od,...(r.tk0||r.tk||r.td?{team_opening_kill:r.tk||'',team_opening_death:r.td||''}:{}),...(r.dt0||Object.keys(r.dt||{}).length?{deaths:r.dt||{}}:{}),...(r.pl0||r.pl?{plant:r.pl||'',planted_by:r.pb||''}:{}),...(r.df0||r.df?{defused:!!r.df,defused_by:r.db||''}:{}),...(!lvNoCol&&(r.lg0||r.lg?.length)?{live_log:r.lg||[]}:{})};
+ const row={scrim_id:G.sid,team_id:scr.tid,map:G.map,round_number:r.n,side:r.side,result:r.res,site:r.site,our_ops:r.a,their_ops:r.b,opening_kill:r.ok,opening_death:r.od,...(r.tk0||r.tk||r.td?{team_opening_kill:r.tk||'',team_opening_death:r.td||''}:{}),...(r.dt0||Object.keys(r.dt||{}).length?{deaths:r.dt||{}}:{}),...(r.pl0||r.pl?{plant:r.pl||'',planted_by:r.pb||''}:{}),...(r.df0||r.df?{defused:!!r.df,defused_by:r.db||''}:{}),...(!lvNoCol&&(r.lg0||r.lg?.length)?{live_log:r.lg||[]}:{}),...(!stNoCol&&(r.st0||r.st)?{strat:r.st||''}:{})};
  let q=r.id?await sb.from('scrim_rounds').update(row).eq('id',r.id).select().single():await sb.from('scrim_rounds').insert(row).select().single();
  // without stage81.sql the round still saves, just without its live log
  if(q.error&&'live_log' in row&&/live_log/i.test(q.error.message||'')){lvNoCol=true;toast('The live log needs a database update: paste stage81.sql into the Supabase SQL Editor and run it. The round itself is saved.');delete row.live_log;q=r.id?await sb.from('scrim_rounds').update(row).eq('id',r.id).select().single():await sb.from('scrim_rounds').insert(row).select().single()}
+ if(q.error&&'strat' in row&&/strat/i.test(q.error.message||'')){stNoCol=true;toast('The strat needs a database update: paste stage82.sql into the Supabase SQL Editor and run it. The round itself is saved.');delete row.strat;q=r.id?await sb.from('scrim_rounds').update(row).eq('id',r.id).select().single():await sb.from('scrim_rounds').insert(row).select().single()}
  if(q.error)throw new Error(q.error.code==='23505'?`Round ${r.n} is already saved for this map`:scrRgErr(q.error));
- r.id=q.data.id;if(row.deaths)r.dt0=true;if('live_log' in q.data)r.lg0=true;if('plant' in q.data)r.pl0=true;if('defused' in q.data)r.df0=true;if('team_opening_kill' in q.data)r.tk0=true;
+ r.id=q.data.id;if('strat' in q.data)r.st0=true;if(row.deaths)r.dt0=true;if('live_log' in q.data)r.lg0=true;if('plant' in q.data)r.pl0=true;if('defused' in q.data)r.df0=true;if('team_opening_kill' in q.data)r.tk0=true;
  // the columns taken from the roster are kept with the map once it has rounds, so a later roster change doesn't move them
  if(G.headAuto&&G.cols.a.some(Boolean)){G.headAuto=false;scrMrUp(G,{our_players:G.cols.a}).catch(()=>{})}const i=scr.rr.findIndex(x=>x.id===q.data.id);if(i<0)scr.rr.push(q.data);else scr.rr[i]=q.data;
  
@@ -10433,6 +10530,11 @@ function scrPlH(s){
  const who=[...rdGrp(R.filter(x=>x.pb),x=>x.pb)].sort((a,b)=>b[1].length-a[1].length),nm=new Set(R.map(x=>x.map));
  return trWrap(`<h2 style="font-size:15px;font-weight:600">Plants <span class="mu" style="font-weight:400;font-size:12.5px">${nm.size>1?'every map':esc([...nm][0])} · from the Planted box on the rounds</span></h2>${plSplit(R,{who})}`);
 }
+function scrStH(s){
+ const R=[];s.maps.forEach(m=>{const G=scrRg(s,m);G.rows.forEach(r=>R.push({map:mapCanon(m)||m,sd:r.side,res:r.res,st:String(r.st||'').trim(),site:r.site||'',src:'scrim'}))});
+ const h=stTblH(R,{lib:stpGet(scr.tid)});if(!h)return '';
+ return `<h2 class="oph" style="margin:4px 0 8px">Strats <span class="mu" style="font-size:12.5px;font-weight:400;font-family:Inter,system-ui,sans-serif">this scrim · from the Strat column on the rounds</span></h2>${h}`;
+}
 function scrTrH(s,col){
  const cn=rosCanonOf(scr.roster||[]),P=new Map(),n0=s.maps.length,get=n=>{const c=cn(n),k=norm(c);return P.get(k)||P.set(k,{n:c,v:Array(n0).fill(null)}).get(k)};let any=false;
  s.maps.forEach((m,i)=>{const G=scrRg(s,m);if(!G.rows.some(r=>Object.keys(r.dt||{}).length))return;
@@ -10542,17 +10644,20 @@ async function gmHeadSave(G){
 function gmRg(g){
  return rgGet('gm'+g.id,[sco.r],()=>{
   const na=n=>Array(n||0).fill('N/A'),sc=parseScore(g.round_score);
-  const rows=gameRounds(g).map(r=>{const o=roundFor(g,r),tm=roundTeams(o),res=normRes(o.result);return{id:r.id,flip:o!==r,n:r.round_number,side:tm[0].side,res:res==='W'||res==='L'?res:'',site:o.site||'',a:rgPad([...tm[0].ops,...na(tm[0].na)]),b:rgPad([...tm[1].ops,...na(tm[1].na)])}});
-  const nm=gmNames(g,rows);
-  return{rows,gid:g.id,us:g.team,them:g.opponent,cols:{a:nm.a,b:nm.b},headEdit:true,headAuto:nm.auto,keyTxt:'Type each column\'s player at the top'+(nm.auto&&(nm.a.some(Boolean)||nm.b.some(Boolean))?' (filled in from the replay)':'')+'; each team\'s Scouting roster is suggested. Drag the grip above a name to move that player\'s column (their operators move with them).',roster:gmRoster(g.team),oppRoster:gmRoster(g.opponent),saveHead:gmHeadSave,opening:false,can:true,renumber:false,target:sc?sc.a+sc.b:0,open:true,
+  const rows=gameRounds(g).map(r=>{const o=roundFor(g,r),tm=roundTeams(o),res=normRes(o.result);return{id:r.id,flip:o!==r,n:r.round_number,side:tm[0].side,res:res==='W'||res==='L'?res:'',site:o.site||'',st:r.strat||'',st0:'strat' in r,a:rgPad([...tm[0].ops,...na(tm[0].na)]),b:rgPad([...tm[1].ops,...na(tm[1].na)])}});
+  const nm=gmNames(g,rows),usA=!!cur&&sameName(g.team,cur.name),usB=!usA&&!!cur&&sameName(g.opponent,cur.name);
+  return{rows,gid:g.id,map:g.map,strat:usA||usB,stTid:sco.tid,stSide:usB?r=>otherSide(r.side):null,us:g.team,them:g.opponent,cols:{a:nm.a,b:nm.b},headEdit:true,headAuto:nm.auto,keyTxt:'Type each column\'s player at the top'+(nm.auto&&(nm.a.some(Boolean)||nm.b.some(Boolean))?' (filled in from the replay)':'')+'; each team\'s Scouting roster is suggested. Drag the grip above a name to move that player\'s column (their operators move with them).',roster:gmRoster(g.team),oppRoster:gmRoster(g.opponent),saveHead:gmHeadSave,opening:false,can:true,renumber:false,target:sc?sc.a+sc.b:0,open:true,
    sites:[...siteDefaults(g.map),...new Set(sco.r.filter(x=>mapCanon(x.map)===mapCanon(g.map)).map(x=>(x.site||'').trim()).filter(Boolean))],save:gmRgSave,del:gmRgDel,after:()=>{const g2=sco.m.find(x=>x.id===g.id);if(g2)setTimeout(()=>rdPaint(g2),0)}}});
 }
 async function gmRgSave(G,r){
  const g=sco.m.find(x=>x.id===G.gid);if(!g)return;
  const v={team:g.team,opponent:g.opponent,round_number:r.n,side:r.side==='attack'?'Attack':r.side==='defense'?'Defense':'',result:r.res,site:r.site,opponent_operators:r.b.filter(Boolean).join(' ')};r.a.forEach((o,i)=>v['operator_'+(i+1)]=o);
- const st=r.flip?flipRound(v):v,row={round_number:st.round_number,side:st.side,result:st.result,site:st.site,opponent_operators:st.opponent_operators};for(let i=1;i<=5;i++)row['operator_'+i]=st['operator_'+i]||'';
+ const st=r.flip?flipRound(v):v,row={round_number:st.round_number,side:st.side,result:st.result,site:st.site,opponent_operators:st.opponent_operators};for(let i=1;i<=5;i++)row['operator_'+i]=st['operator_'+i]||'';if(G.strat&&!stNoCol&&(r.st0||r.st))row.strat=r.st||'';
  const old=r.id?sco.r.find(x=>x.id===r.id):null;
- const w=old?await sb.from('scout_rounds').update(row).eq('id',r.id).select().single():await sb.from('scout_rounds').insert({...row,owner_team_id:sco.tid,match_id:matchId(g),round_date:g.match_date,map:g.map,team:g.team,opponent:g.opponent,league:g.league||''}).select().single();
+ const put=()=>old?sb.from('scout_rounds').update(row).eq('id',r.id).select().single():sb.from('scout_rounds').insert({...row,owner_team_id:sco.tid,match_id:matchId(g),round_date:g.match_date,map:g.map,team:g.team,opponent:g.opponent,league:g.league||''}).select().single();
+ let w=await put();
+ if(w.error&&'strat' in row&&/strat/i.test(w.error.message||'')){stNoCol=true;toast('The strat needs a database update: paste stage82.sql into the Supabase SQL Editor and run it. The round itself is saved.');delete row.strat;w=await put()}
+ if(!w.error&&'strat' in (w.data||{}))r.st0=true;
  if(w.error)throw new Error(w.error.code==='23505'?`Round ${r.n} is already saved for this game`:scErr(w.error));
  if(old){const was={...old};Object.assign(old,w.data);await gmStatSync(g,was,old)}else{r.id=w.data.id;sco.r.push(w.data)}
  setTimeout(()=>scoreRepair(sco,true),0)
