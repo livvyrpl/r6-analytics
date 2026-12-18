@@ -10104,9 +10104,9 @@ function rgDtH(G){
 // the strat picker: the strats for the round's map, our side and site first, then the map's other sites
 function rgStSel(G,r,i){
  const sd=G.stSide?G.stSide(r):r.side,o=STP[G.stTid],f=sd?stFor(G.stTid,G.map,sd,r.site):{hit:[],any:[],rest:[],all:[]},cur=r.st||'',id=`rgST-${G.key}-${i}`;
- const ph=!o||!o.rows?'Loading…':!sd?'Pick the side first':!f.all.length?'No strats yet':'type to search',bad=!!cur&&f.all.length&&!f.all.some(x=>x.name===cur);
+ const ph=!o||!o.rows?'Loading…':!sd?'Pick the side first':!f.all.length?'No strats yet':r.site&&!f.hit.length&&!f.any.length?'No strats for this site':'type to search',bad=!!cur&&f.all.length&&!f.all.some(x=>x.name===cur);
  const opt=(x,l)=>`<option value="${esc(x.name)}" label="${esc(l)}"></option>`;
- return `<input class="fi rgst${bad?' rgbad':''}" data-st="1" data-rg="${G.key}" data-i="${i}" list="${id}" maxlength="120" value="${esc(cur)}" placeholder="${ph}" title="${esc(bad?cur+' is not in the strat list':cur)}" aria-label="Round ${r.n}: strat" autocomplete="off"${G.can?'':' disabled'}><datalist id="${id}">${f.hit.map(x=>opt(x,stCap(x.site)||'this site')).join('')}${f.any.map(x=>opt(x,'any site')).join('')}${f.rest.map(x=>opt(x,stCap(x.site)||'')).join('')}</datalist>`;
+ return `<input class="fi rgst${bad?' rgbad':''}" data-st="1" data-rg="${G.key}" data-i="${i}" list="${id}" maxlength="120" value="${esc(cur)}" placeholder="${ph}" title="${esc(bad?cur+' is not in the strat list':cur)}" aria-label="Round ${r.n}: strat" autocomplete="off"${G.can?'':' disabled'}><datalist id="${id}">${(r.site?f.hit:[...f.hit,...f.rest]).map(x=>opt(x,stCap(x.site)||'')).join('')}${f.any.map(x=>opt(x,(stCap(x.site)||'Vault')+' · any site')).join('')}</datalist>`;
 }
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset?.st||!t.classList.contains('rgst'))return;const G=RG.get(t.dataset.rg),i=+t.dataset.i,r=G?.rows[i];if(!r||!G.can)return;
  const sd=G.stSide?G.stSide(r):r.side,all=sd?stFor(G.stTid,G.map,sd,r.site).all:[],v=t.value.trim(),k=all.find(x=>norm(x.name)===norm(v))||all.find(x=>norm(x.name).startsWith(norm(v))&&v.length>=3);
