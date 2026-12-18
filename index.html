@@ -6571,10 +6571,15 @@ function stpGet(tid){if(!tid)return [];const o=STP[tid];if(o)return o.rows||[];c
 function stpChanged(){for(const G of RG.values())if(G.strat&&document.getElementById('rg-'+G.key))rgPaint(G);if(view==='strats')render()}
 const stpErr=e=>/strat_plays|schema cache/i.test(e?.message||'')?'Strats from decks need a database update first: paste stage82.sql into the Supabase SQL Editor and run it.':stErr(e);
 // a site page's words against a round's site: "OFFICE" matches "2F Office / 2F Bar"
-const stWords=v=>String(v||'').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!/^(and|the|site|1f|2f|3f|b1|ef)$/.test(w));
-const stSiteHit=(a,b)=>{if(!a||!b)return false;if(norm(a)===norm(b))return true;const B=stWords(b);return stWords(a).some(w=>B.includes(w))};
+const stWords=v=>String(v||'').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!/^(and|the|site|room|1f|2f|3f|b1|ef|bsmt|basement|floor)$/.test(w));
+// two words are close: the same, one starts the other (Show / Showers), or one letter off (Libary / Library)
+const stNear=(a,b)=>{if(a===b)return true;if(a.length>=4&&b.length>=4&&(a.startsWith(b)||b.startsWith(a)))return true;if(Math.min(a.length,b.length)<5||Math.abs(a.length-b.length)>1)return false;
+ let i=0;while(i<a.length&&a[i]===b[i])i++;const x=a.slice(i+1),y=b.slice(i+1);return x===y||a.slice(i)===y||x===b.slice(i)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))};
+// strats under a site page named Vault (or Any, All, General, or no site) are for every site
+const stAny=v=>!String(v||'').trim()||/^(vault|any|any site|all|all sites|general|universal|flex)$/i.test(String(v).trim());
+const stSiteHit=(a,b)=>{if(!a||!b)return false;if(norm(a)===norm(b)||norm(b).includes(norm(a))||norm(a).includes(norm(b)))return true;const B=stWords(b);return stWords(a).some(w=>B.some(z=>stNear(w,z)))};
 // the strats of a map and side: the ones for the round's site first, then the rest
-function stFor(tid,map,side,site){const l=stpGet(tid).filter(x=>x.side===side&&norm(mapCanon(x.map)||x.map)===norm(mapCanon(map)||map));const hit=site?l.filter(x=>stSiteHit(x.site,site)):[];return{hit,rest:l.filter(x=>!hit.includes(x)),all:l}}
+function stFor(tid,map,side,site){const l=stpGet(tid).filter(x=>x.side===side&&norm(mapCanon(x.map)||x.map)===norm(mapCanon(map)||map));const hit=site?l.filter(x=>!stAny(x.site)&&stSiteHit(x.site,site)):[],any=l.filter(x=>stAny(x.site));return{hit,any,rest:l.filter(x=>!hit.includes(x)&&!any.includes(x)),all:l}}
 const stCap=v=>{v=String(v||'').trim();return v&&v.length>4&&v===v.toUpperCase()&&/[A-Z]/.test(v)?v.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()):v};
 // which pages are site names and which are strats: before the first site page nothing counts (title, template,
 // drone pages); a page with no pictures and one or two short lines is a site; a page with pictures after a site
@@ -6672,7 +6677,7 @@ function stratCards(){
  const rows=all.filter(x=>(!stra.map||norm(x.map)===norm(stra.map))&&(!stra.side||x.side===stra.side)&&(!q||norm(x.name+' '+x.site+' '+x.map).includes(q)));
  if(!rows.length)return `<div class="cd"><p class="mu">${all.length?'No strats match these filters.':'No strats yet.'+(can?' Import the names from a strat deck\'s link, or type them in with Add strats.':'')}</p></div>`;
  const sides=stra.side?[stra.side]:['attack','defense'];
- const col=(m,side)=>{const l=rows.filter(x=>norm(x.map)===norm(m)&&x.side===side),g=[...rdGrp(l,x=>stCap(x.site)||'No site')];
+ const col=(m,side)=>{const l=rows.filter(x=>norm(x.map)===norm(m)&&x.side===side),g=[...rdGrp(l,x=>stAny(x.site)?(stCap(x.site)||'No site')+' · shows for any site':stCap(x.site))];
   return `<div style="min-width:0;display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between;min-height:30px"><h3 style="font-size:13px;font-weight:600;color:var(--pk-lt)">${SIDE[side]} <span class="mu" style="font-weight:400">${l.length||''}</span></h3>${can?`<button class="no" style="height:30px;padding:0 12px" data-a="stadd" data-map="${esc(m)}" data-side="${side}" aria-label="Add ${SIDE[side].toLowerCase()} strats on ${esc(m)}">Add</button>`:''}</div>${g.length?g.map(([st,q])=>`<div><span class="lb" style="margin:0 0 4px">${esc(st)}</span><div class="row wrap" style="gap:6px">${q.map(x=>`<span class="stchip">${esc(x.name)}${can?`<button type="button" data-a="stdel1" data-id="${x.id}" aria-label="Remove ${esc(x.name)}" title="Remove">×</button>`:''}</span>`).join('')}</div></div>`).join(''):'<p class="mu" style="font-size:13px">None yet.</p>'}</div>`};
  const maps=stratMaps().filter(m=>(!stra.map||norm(m)===norm(stra.map))&&rows.some(x=>norm(x.map)===norm(m)));
  return `<div style="display:flex;flex-direction:column;gap:16px">${maps.map(m=>`<section class="cd" style="gap:12px" aria-label="${esc(m)}"><div class="row" style="gap:12px">${mapPhoto(m,'t')}<h2 style="font-size:17px;font-weight:600;min-width:0;overflow-wrap:anywhere">${esc(m)}</h2></div><div class="stc${sides.length===1?' one':''}">${sides.map(sd=>col(m,sd)).join('')}</div></section>`).join('')}</div>`;
@@ -10098,12 +10103,14 @@ function rgDtH(G){
 }
 // the strat picker: the strats for the round's map, our side and site first, then the map's other sites
 function rgStSel(G,r,i){
- const sd=G.stSide?G.stSide(r):r.side,o=STP[G.stTid],f=sd?stFor(G.stTid,G.map,sd,r.site):{hit:[],rest:[],all:[]},cur=r.st||'',op=(v,l)=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(l)}</option>`;
- const has=[...f.hit,...f.rest].some(x=>x.name===cur),grp=[...rdGrp(f.rest,x=>x.site||'Other')];
- const none=!o||!o.rows?'Loading…':!sd?'Pick the side first':!f.all.length?'No strats for this map and side':'strat?';
- return `<select class="fi rgst" data-st="1" data-plain data-rg="${G.key}" data-i="${i}" aria-label="Round ${r.n}: strat"${G.can?'':' disabled'} title="${esc(cur||'')}">${op('',none)}${cur&&!has?op(cur,cur):''}${f.hit.length?`<optgroup label="${esc(r.site)}">${f.hit.map(x=>op(x.name,x.name)).join('')}</optgroup>`:''}${grp.map(([g,l])=>`<optgroup label="${esc(f.hit.length?'Other: '+g:g)}">${l.map(x=>op(x.name,x.name)).join('')}</optgroup>`).join('')}</select>`;
+ const sd=G.stSide?G.stSide(r):r.side,o=STP[G.stTid],f=sd?stFor(G.stTid,G.map,sd,r.site):{hit:[],any:[],rest:[],all:[]},cur=r.st||'',id=`rgST-${G.key}-${i}`;
+ const ph=!o||!o.rows?'Loading…':!sd?'Pick the side first':!f.all.length?'No strats yet':'type to search',bad=!!cur&&f.all.length&&!f.all.some(x=>x.name===cur);
+ const opt=(x,l)=>`<option value="${esc(x.name)}" label="${esc(l)}"></option>`;
+ return `<input class="fi rgst${bad?' rgbad':''}" data-st="1" data-rg="${G.key}" data-i="${i}" list="${id}" maxlength="120" value="${esc(cur)}" placeholder="${ph}" title="${esc(bad?cur+' is not in the strat list':cur)}" aria-label="Round ${r.n}: strat" autocomplete="off"${G.can?'':' disabled'}><datalist id="${id}">${f.hit.map(x=>opt(x,stCap(x.site)||'this site')).join('')}${f.any.map(x=>opt(x,'any site')).join('')}${f.rest.map(x=>opt(x,stCap(x.site)||'')).join('')}</datalist>`;
 }
-document.addEventListener('change',e=>{const t=e.target;if(!t.dataset?.st||!t.classList.contains('rgst'))return;const G=RG.get(t.dataset.rg),r=G?.rows[+t.dataset.i];if(!r||!G.can)return;r.st=t.value;t.title=t.value;rgQueue(G,r)});
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset?.st||!t.classList.contains('rgst'))return;const G=RG.get(t.dataset.rg),i=+t.dataset.i,r=G?.rows[i];if(!r||!G.can)return;
+ const sd=G.stSide?G.stSide(r):r.side,all=sd?stFor(G.stTid,G.map,sd,r.site).all:[],v=t.value.trim(),k=all.find(x=>norm(x.name)===norm(v))||all.find(x=>norm(x.name).startsWith(norm(v))&&v.length>=3);
+ r.st=k?k.name:v;t.value=r.st;const bad=!!r.st&&all.length&&!k;t.classList.toggle('rgbad',bad);t.title=bad?r.st+' is not in the strat list':r.st;rgQueue(G,r)});
 function rgRow(G,r,i,lst,cn){
  const k=G.key,ro=G.can?'':' disabled',sa=r.side,sb=otherSide(sa);
  const cell=(t,j,s)=>`<td><input class="fi rgi${rgBad(r,t,j,s)?' rgbad':''}" data-rg="${k}" data-i="${i}" data-f="${t}${j}" list="${lst(s)}" maxlength="40" value="${esc(r[t][j]||'')}" placeholder="op" aria-label="Round ${r.n}, ${esc(cn(t,j))}" autocomplete="off"${ro}></td>`;
@@ -10269,7 +10276,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.classList?.contain
  if(t.dataset.sb){const[p,j,f]=[t.dataset.sb[0],+t.dataset.sb[1],t.dataset.sb[2]],n=t.value.trim()===''?null:Math.max(0,Math.min(999,parseInt(t.value,10)||0));t.value=n??'';let x=G.sb.find(y=>y.t===p&&y.j===j);if(!x)G.sb.push(x={t:p,j});x[f]=n;asSoon('rgsb:'+G.key,()=>G.saveSb(G),600);return}
  const i=+t.dataset.i,r=G.rows[i],f=t.dataset.f;if(!r)return;
  if(isNA(t.value)){t.value='N/A';if(f==='site'||f==='tk'||f==='td'||f==='ok'||f==='od')r[f]='N/A';else if(/^by\d$/.test(f)){const j=+f[2];if(r.dt?.[j]){r.dt[j].by='N/A';t.classList.remove('rgbad')}}else r[f[0]][+f[1]]='N/A';rgQueue(G,r);return}
- if(f==='site'){r.site=t.value.trim();if(G.strat){const c=document.querySelector(`select.rgst[data-rg="${G.key}"][data-i="${i}"]`);if(c)c.outerHTML=rgStSel(G,r,i)}}
+ if(f==='site'){r.site=t.value.trim();if(G.strat){const c=document.querySelector(`input.rgst[data-rg="${G.key}"][data-i="${i}"]`);if(c&&c.parentElement)c.parentElement.innerHTML=rgStSel(G,r,i)}}
  else if(/^by\d$/.test(f)){const j=+f[2],v=t.value.trim();if(!r.dt?.[j])return;r.dt[j].by=G.cols.a.find(x=>x&&norm(x)===norm(v))||v;t.value=r.dt[j].by;t.classList.toggle('rgbad',!r.dt[j].by);t.setAttribute('aria-invalid',String(!r.dt[j].by))}
  else if(f==='tk'||f==='td'){const v=t.value.trim();r[f]=G.cols.a.find(x=>x&&norm(x)===norm(v))||v;t.value=r[f]}
  else if(f==='ok'||f==='od'){const v=t.value.trim();r[f]=rgOpen(G).find(x=>norm(x)===norm(v))||v;t.value=r[f]}
