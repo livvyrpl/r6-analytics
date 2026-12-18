@@ -6576,7 +6576,7 @@ const stWords=v=>String(v||'').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.len
 const stNear=(a,b)=>{if(a===b)return true;if(a.length>=4&&b.length>=4&&(a.startsWith(b)||b.startsWith(a)))return true;if(Math.min(a.length,b.length)<5||Math.abs(a.length-b.length)>1)return false;
  let i=0;while(i<a.length&&a[i]===b[i])i++;const x=a.slice(i+1),y=b.slice(i+1);return x===y||a.slice(i)===y||x===b.slice(i)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))};
 // strats under a site page named Vault, Strat Haven or Archived (or Any, All, General, or no site) are for every site
-const stAny=v=>!String(v||'').trim()||/^(vault|strat ?haven|haven|archived?|archives?|any|any site|all|all sites|general|universal|flex)$/i.test(String(v).trim());
+const stAny=v=>!String(v||'').trim()||/^(vault|strat ?h(e)?aven|h(e)?aven|archived?|archives?|any|any site|all|all sites|general|universal|flex)$/i.test(String(v).trim());
 const stSiteHit=(a,b)=>{if(!a||!b)return false;if(norm(a)===norm(b)||norm(b).includes(norm(a))||norm(a).includes(norm(b)))return true;const B=stWords(b);return stWords(a).some(w=>B.some(z=>stNear(w,z)))};
 // the strats of a map and side: the ones for the round's site first, then the rest
 function stFor(tid,map,side,site){const l=stpGet(tid).filter(x=>x.side===side&&norm(mapCanon(x.map)||x.map)===norm(mapCanon(map)||map));const hit=site?l.filter(x=>!stAny(x.site)&&stSiteHit(x.site,site)):[],any=l.filter(x=>stAny(x.site));return{hit,any,rest:l.filter(x=>!hit.includes(x)&&!any.includes(x)),all:l}}
