@@ -1,8 +1,8 @@
-// Liv Analytics: read a strat deck. Paste this whole file into a Supabase Edge Function named strat-deck.
+// Liv Analytics: read the strat names in a strat deck. Paste this whole file into a Supabase Edge Function named strat-deck.
 // Supabase provides SUPABASE_URL and SUPABASE_ANON_KEY by itself. No keys belong in this file.
 // The deck must be shared as "Anyone with the link can view". Google gives it as a PowerPoint file; only its slide
-// text is read (each text box with its size, and how many pictures a slide has). The site works out from that which
-// pages are site names and which are strats, and shows the list to check before anything is saved.
+// text is read (each text box with its size, and how many pictures a slide has), so the site can pick out the site
+// names and strat names. Nothing else from the deck is kept.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { unzipSync, strFromU8 } from 'npm:fflate@0.8.2';
 

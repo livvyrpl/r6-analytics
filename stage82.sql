@@ -1,31 +1,38 @@
--- Liv Analytics, stage 82: strats read from a strat deck, and the strat each round ran (scrims and games).
--- Paste this whole file into Supabase > SQL Editor > Run. Safe to run more than once.
+-- Liv Analytics, stage 82: strat names, and the strat each round ran (scrims and games).
+-- Paste this whole file into Supabase > SQL Editor > Run. Safe to run more than once (run it again if you ran an
+-- earlier copy of this file).
 --
--- Each strat deck (Strats page) can be read: its site pages and the strats under each are kept here, one row per
--- strat. Reading the deck again replaces its rows. Rounds keep the strat's name, so stats survive a re-read.
+-- The Strats page keeps strat names by map, side and site: imported from a strat deck's share link (only the names
+-- are taken) or typed in by hand. Importing the same deck again replaces the names it brought in last time. Rounds
+-- keep the strat's name, so stats survive a change to the list.
 
 create table if not exists public.strat_plays (
   id uuid primary key default gen_random_uuid(),
   team_id uuid not null references public.teams(id) on delete cascade,
-  deck_id uuid not null,
+  deck_id uuid,
+  from_link text not null default '',
   map text not null check (char_length(btrim(map)) between 1 and 120),
   side text not null check (side in ('attack','defense')),
   site text not null default '' check (char_length(site) <= 120),
   name text not null check (char_length(btrim(name)) between 1 and 120),
   slide int,
   sort int not null default 0,
-  created_at timestamptz not null default now(),
-  constraint strat_plays_deck foreign key (deck_id, team_id) references public.strats (id, team_id) on delete cascade on update cascade
+  created_at timestamptz not null default now()
 );
+-- for a table made by an earlier copy of this file: names no longer need a saved deck
+alter table public.strat_plays alter column deck_id drop not null;
+alter table public.strat_plays drop constraint if exists strat_plays_deck;
+alter table public.strat_plays add column if not exists from_link text not null default '';
 create index if not exists strat_plays_team on public.strat_plays (team_id, map, side);
-create index if not exists strat_plays_deck_i on public.strat_plays (deck_id);
+create index if not exists strat_plays_link on public.strat_plays (team_id, from_link);
+drop index if exists public.strat_plays_deck_i;
 
 alter table public.strat_plays enable row level security;
--- this team's members, plus the owner and admins, can see them (the same people who see the decks)
+-- this team's members, plus the owner and admins, can see them
 drop policy if exists strat_plays_read on public.strat_plays;
 create policy strat_plays_read on public.strat_plays for select to authenticated
   using (public.is_staff() or public.is_member_of(team_id));
--- coaches, assistant coaches, the owner and admins change them (the same people who change the decks)
+-- coaches, assistant coaches, the owner and admins change them
 drop policy if exists strat_plays_write on public.strat_plays;
 create policy strat_plays_write on public.strat_plays for all to authenticated
   using (public.can_edit_schedule(team_id)) with check (public.can_edit_schedule(team_id));

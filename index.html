@@ -686,6 +686,7 @@ body.lvon main,body.lvon main.mwide,body.lvon main.mfit,body.lvon footer{padding
 @media(max-width:560px){.trtl{grid-template-columns:repeat(2,minmax(0,1fr))}.trp{grid-template-columns:minmax(70px,1fr) auto auto}.trp>.trbar{grid-column:1/-1;order:5}}
 .plsp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}.plcol{display:flex;flex-direction:column;gap:10px;min-width:0;border-top:3px solid var(--plc);padding-top:10px}.plcol>h3{font-size:15px;font-weight:600;color:var(--plc)}.plcol>h3 .mu{font-weight:400;font-size:12.5px;color:var(--mu)}.plt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.plt .stat{min-width:0}
 .rgst{height:30px;width:100%;min-width:0;font-size:12.5px;padding:0 6px}
+.stchip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border:1px solid rgba(255,255,255,.14);border-radius:999px;font-size:13px;background:rgba(255,255,255,.03)}.stchip button{border:0;background:none;color:var(--mu);cursor:pointer;font-size:14px;line-height:1;padding:0 0 0 2px}.stchip button:hover{color:#ff6b6b}
 .srmore{margin-top:2px}.srmore>summary{cursor:pointer;font-size:12.5px;color:var(--mu);list-style:none;display:inline-flex;align-items:center;gap:6px;padding:4px 0}.srmore>summary::-webkit-details-marker{display:none}.srmore>summary::after{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px)}.srmore[open]>summary::after{transform:rotate(-135deg)}.srmore>summary:hover{color:var(--tx)}.srmb{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 </style>
 </head>
@@ -6559,13 +6560,8 @@ async function bpRename(id,v){
 }
 async function openStrats(){
  view='strats';
- stra={tid:cur.id,st:'list',list:null,err:'',id:null,map:'',side:'',q:'',embed:''};
- render();
- if(!canSeeSch())return;
- const s=stra,r=await sb.from('strats').select('*').eq('team_id',s.tid);
- if(stra!==s)return;
- s.err=r.error?stErr(r.error):'';s.list=(r.data||[]).sort((a,b)=>a.title.localeCompare(b.title));
- if(view==='strats')render();
+ stra={tid:cur.id,st:'list',err:'',map:'',side:'',q:'',imp:null,rd:null,add:null};
+ delete STP[cur.id];render();
 }
 // STRATS FROM DECKS: each strat deck can be read (strat-deck Edge Function): its site pages and the strats under
 // each are kept in strat_plays. Rounds pick a strat from them; stats go by the strat's name.
@@ -6579,7 +6575,7 @@ const stWords=v=>String(v||'').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.len
 const stSiteHit=(a,b)=>{if(!a||!b)return false;if(norm(a)===norm(b))return true;const B=stWords(b);return stWords(a).some(w=>B.includes(w))};
 // the strats of a map and side: the ones for the round's site first, then the rest
 function stFor(tid,map,side,site){const l=stpGet(tid).filter(x=>x.side===side&&norm(mapCanon(x.map)||x.map)===norm(mapCanon(map)||map));const hit=site?l.filter(x=>stSiteHit(x.site,site)):[];return{hit,rest:l.filter(x=>!hit.includes(x)),all:l}}
-const stCap=v=>{v=String(v||'').trim();return v&&v===v.toUpperCase()&&/[A-Z]/.test(v)?v.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()):v};
+const stCap=v=>{v=String(v||'').trim();return v&&v.length>4&&v===v.toUpperCase()&&/[A-Z]/.test(v)?v.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()):v};
 // which pages are site names and which are strats: before the first site page nothing counts (title, template,
 // drone pages); a page with no pictures and one or two short lines is a site; a page with pictures after a site
 // is a strat, named by its biggest text
@@ -6593,27 +6589,50 @@ function stGuess(sl,deck){
 }
 // the site each strat row belongs to: the last site page above it
 const stRdSites=rows=>{let site='';return rows.map(r=>{if(r.kind==='site')site=r.name;return r.kind==='strat'?site:''})};
-async function stRead(x){
- const i=slidesInfo(x.slides_url);if(!i)return toast('This deck has no Google Slides link.');
- if(i.pub)return toast('Use the deck\'s normal link (docs.google.com/presentation/d/…/edit), not a "Publish to the web" link: Edit the deck and paste the link from Share.');
+const stTitleMap=t=>{const k=norm(t);return MAP_POOL.map(m=>m[0]).sort((a,b)=>b.length-a.length).find(m=>k.includes(norm(m)))||''};
+const stTitleSide=t=>/\b(atk|attack)\b/i.test(t)?'attack':/\b(def|defen[cs]e)\b/i.test(t)?'defense':'';
+async function stRead(){
+ const f=stra.imp;if(!f)return;const i=slidesInfo(f.url);
+ if(!i)return toast('Paste a Google Slides link, like https://docs.google.com/presentation/d/…/edit');
+ if(i.pub)return toast('Use the deck\'s normal link (docs.google.com/presentation/d/…/edit), not a "Publish to the web" link.');
  stra.rdBusy=true;render();
- try{let r;try{r=await sb.functions.invoke('strat-deck',{body:{team_id:stra.tid,deck:i.id}})}catch(e){throw new Error('No answer from the strat deck reader. Try again later.')}
-  if(r.error){const st=r.error.context?.status;let m='';try{m=(await r.error.context?.json?.())?.error||''}catch{}if(m)throw new Error(m);if(st===404)throw new Error('The strat deck reader is not set up yet: create the strat-deck Edge Function in Supabase (paste strat-deck.ts).');throw new Error(r.error.message)}
+ try{let r;try{r=await sb.functions.invoke('strat-deck',{body:{team_id:stra.tid,deck:i.id}})}catch(e){throw new Error('No answer from the strat name reader. Try again later, or type the names in with Add strats.')}
+  if(r.error){const st=r.error.context?.status;let m='';try{m=(await r.error.context?.json?.())?.error||''}catch{}if(m)throw new Error(m);if(st===404)throw new Error('The strat name reader is not set up yet: create the strat-deck Edge Function in Supabase (paste strat-deck.ts). Until then, type the names in with Add strats.');throw new Error(r.error.message)}
   if(r.data?.error)throw new Error(r.data.error);const sl=r.data?.slides||[];if(!sl.length)throw new Error('No pages were found in this deck.');
-  stra.rd={deck:x.id,rows:stGuess(sl,x)}}
+  const t=r.data.title||'',map=f.map||stTitleMap(t),side=f.side||stTitleSide(t);
+  stra.rd={link:i.id,title:t,map,side,rows:stGuess(sl,{map})};stra.st='check'}
  catch(e){toast(e.message||String(e))}
  finally{stra.rdBusy=false;if(view==='strats')render()}
 }
 async function stRdSave(){
- const d=stra.rd,x=d&&stra.list.find(y=>y.id===d.deck);if(!x)return;const sites=stRdSites(d.rows);
- const rows=d.rows.map((r,i)=>({r,site:sites[i]})).filter(({r})=>r.kind==='strat'&&r.name.trim()).map(({r,site},i)=>({team_id:stra.tid,deck_id:x.id,map:x.map,side:x.side,site:site||'',name:r.name.trim().slice(0,120),slide:r.n,sort:i}));
- if(!rows.length&&!confirm('No pages are marked as strats. Save anyway (this clears the strats read from this deck)?'))return;
+ const d=stra.rd;if(!d)return;if(!d.map||!d.side)return toast('Pick the map and side these strats are for.');const sites=stRdSites(d.rows);
+ const rows=d.rows.map((r,i)=>({r,site:sites[i]})).filter(({r})=>r.kind==='strat'&&r.name.trim()).map(({r,site},i)=>({team_id:stra.tid,deck_id:null,from_link:d.link,map:d.map,side:d.side,site:site||'',name:r.name.trim().slice(0,120),slide:r.n,sort:i}));
+ if(!rows.length)return toast('No pages are marked as strats.');
  stra.rdBusy=true;render();
- try{const del=await sb.from('strat_plays').delete().eq('deck_id',x.id);if(del.error)throw new Error(stpErr(del.error));
-  if(rows.length){const ins=await sb.from('strat_plays').insert(rows).select();if(ins.error)throw new Error(stpErr(ins.error))}
-  delete STP[stra.tid];stpGet(stra.tid);stra.rd=null;toast(`Saved ${plural(rows.length,'strat')} from ${x.title}`)}
+ // importing the same deck again replaces the names it brought in last time; names typed in by hand stay
+ try{const del=await sb.from('strat_plays').delete().eq('team_id',stra.tid).eq('from_link',d.link);if(del.error)throw new Error(stpErr(del.error));
+  const ins=await sb.from('strat_plays').insert(rows).select();if(ins.error)throw new Error(stpErr(ins.error));
+  delete STP[stra.tid];stpGet(stra.tid);stra.rd=null;stra.imp=null;stra.st='list';toast(`Saved ${plural(rows.length,'strat')} for ${d.map} ${d.side}`)}
  catch(e){toast(e.message||String(e))}
  finally{stra.rdBusy=false;if(view==='strats')render()}
+}
+// typing names in: a map, side and site, then one strat name per line
+async function stAddSave(){
+ const f=stra.add,names=[...new Set(String(f.names||'').split('\n').map(x=>x.trim().slice(0,120)).filter(Boolean))];
+ if(!f.map||!f.side)return toast('Pick the map and side.');if(!names.length)return toast('Type at least one strat name.');
+ const have=stpGet(stra.tid),base=have.length?Math.max(...have.map(x=>x.sort||0))+1:0;
+ const rows=names.filter(n=>!have.some(x=>x.name===n&&x.side===f.side&&norm(x.map)===norm(f.map)&&norm(x.site)===norm(f.site))).map((n,i)=>({team_id:stra.tid,deck_id:null,from_link:'',map:f.map,side:f.side,site:stCap(f.site||'').slice(0,120),name:n,slide:null,sort:base+i}));
+ if(!rows.length)return toast('Those strats are already there.');
+ stra.rdBusy=true;render();
+ try{const ins=await sb.from('strat_plays').insert(rows).select();if(ins.error)throw new Error(stpErr(ins.error));
+  delete STP[stra.tid];stpGet(stra.tid);toast(`Added ${plural(rows.length,'strat')}`);stra.add={...f,names:''}}
+ catch(e){toast(e.message||String(e))}
+ finally{stra.rdBusy=false;if(view==='strats')render()}
+}
+async function stDelOne(id){
+ const x=stpGet(stra.tid).find(y=>y.id===id);if(!x||!confirm(`Remove the strat "${x.name}"? Rounds that already have it keep its name.`))return;
+ const q=await sb.from('strat_plays').delete().eq('id',id);if(q.error)return toast(stpErr(q.error));
+ const o=STP[stra.tid];if(o?.rows)o.rows=o.rows.filter(y=>y.id!==id);render();
 }
 // the deck's strats by site (everyone), with Read deck for coaches
 function stDeckH(x){
@@ -6623,34 +6642,54 @@ function stDeckH(x){
  return `<aside class="cd" style="gap:8px" aria-label="Strats in this deck"><div class="row wrap" style="justify-content:space-between;gap:8px"><h2 style="font-size:15px;font-weight:600">Strats in this deck</h2>${btn}</div>${body}</aside>`;
 }
 // checking what was read before saving: each page as Skip, Site or Strat, with its name
-function stRdH(x){
+function stRdH(){
  const d=stra.rd,sites=stRdSites(d.rows),n=d.rows.filter(r=>r.kind==='strat').length,o=(v,l,k)=>`<option value="${v}"${k===v?' selected':''}>${l}</option>`;
- return `<div class="row wrap" style="margin-bottom:16px"><div style="flex:1 1 240px;min-width:0"><h1 class="serif" style="font-size:24px">Check the strats in ${esc(x.title)}</h1><p class="mu">${SIDE[x.side]} · ${esc(x.map)} · ${plural(d.rows.length,'page')} read, ${plural(n,'strat')} found. Pages before the first site page are skipped. Change any page that's wrong, then save.</p></div><div class="row wrap"><button class="no" data-a="strdcan">Cancel</button><button class="go" data-a="strdsave"${stra.rdBusy?' disabled':''}>Save ${plural(n,'strat')}</button></div></div>
+ return `<div class="row wrap" style="margin-bottom:16px"><div style="flex:1 1 240px;min-width:0"><h1 class="serif" style="font-size:24px">Check the strat names${d.title?' from '+esc(d.title):''}</h1><p class="mu">${plural(d.rows.length,'page')} read, ${plural(n,'strat')} found. Pages before the first site page are skipped. Change anything that's wrong, then save. Only the names are kept.</p></div><div class="row wrap"><button class="no" data-a="strdcan">Cancel</button><button class="go" data-a="strdsave"${stra.rdBusy?' disabled':''}>Save ${plural(n,'strat')}</button></div></div>
+ <div class="row wrap" style="gap:12px;align-items:flex-end;margin-bottom:12px"><div style="flex:0 1 220px"><label for="strdm">Map</label><select id="strdm" class="fi" style="height:38px" data-c="strdm">${mapOptions(d.map||'')}</select></div><div style="flex:0 1 180px"><label for="strds">Side</label><select id="strds" class="fi" style="height:38px" data-c="strds"><option value="">Choose a side</option>${Object.keys(SIDE).map(k=>`<option value="${k}"${k===d.side?' selected':''}>${SIDE[k]}</option>`).join('')}</select></div></div>
  <section class="cd" style="gap:8px"><div style="overflow-x:auto"><table class="tbl"><thead><tr><th scope="col" class="num">Page</th><th scope="col">Text on the page</th><th scope="col">This page is</th><th scope="col">Name</th><th scope="col">Site</th></tr></thead><tbody>${d.rows.map((r,i)=>`<tr${r.kind==='skip'?' style="opacity:.6"':''}><td class="num">${r.n}</td><td style="white-space:normal;max-width:340px;font-size:12.5px" class="mu">${esc(r.tx.slice(0,140)||'(no text)').replace(/\n/g,' · ')}</td><td><select class="fi" style="height:32px;width:110px" data-c="strdk" data-i="${i}" aria-label="Page ${r.n} is">${o('skip','Skip',r.kind)+o('site','Site name',r.kind)+o('strat','Strat',r.kind)}</select></td><td>${r.kind==='skip'?'':`<input class="fi" style="height:32px;min-width:180px" data-c="strdn" data-i="${i}" maxlength="120" value="${esc(r.name)}" aria-label="Page ${r.n} name">`}</td><td>${r.kind==='strat'?(sites[i]?esc(sites[i]):'<span style="color:#ff6b6b">No site page above it</span>'):r.kind==='site'?'<span class="mu">site</span>':''}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
-const stratMaps=()=>{const out=MAP_POOL.map(m=>m[0]);(stra.list||[]).forEach(x=>{if(!out.some(n=>norm(n)===norm(x.map)))out.push(x.map)});return out};
+// the import form: a link, and the map and side when the deck's title doesn't say
+function stImpH(){
+ const f=stra.imp;
+ return `<div class="row wrap" style="margin-bottom:16px"><h1 class="serif" style="font-size:24px">Import strat names</h1></div><section class="cd" style="gap:12px;max-width:720px">
+ <p class="mu" style="margin:0">Paste a strat deck's share link (one deck per map and side, set to Anyone with the link can view). Only the site names and strat names are taken; the slides stay in Google. No link? Use Add strats and type the names in.</p>
+ <div><label for="stiu">Google Slides link</label><input id="stiu" class="fi" inputmode="url" data-c="stimp" data-k="url" value="${esc(f.url||'')}" placeholder="https://docs.google.com/presentation/d/…/edit"></div>
+ <div class="row wrap" style="gap:12px"><div style="flex:1;min-width:180px"><label for="stim">Map</label><select id="stim" class="fi" data-c="stimp" data-k="map"><option value="">From the deck's title</option>${MAP_POOL.map(m=>`<option${m[0]===f.map?' selected':''}>${esc(m[0])}</option>`).join('')}</select></div><div style="flex:1;min-width:180px"><label for="stis">Side</label><select id="stis" class="fi" data-c="stimp" data-k="side"><option value="">From the deck's title</option>${Object.keys(SIDE).map(k=>`<option value="${k}"${k===f.side?' selected':''}>${SIDE[k]}</option>`).join('')}</select></div></div>
+ <div class="row" style="justify-content:flex-end"><button class="no" data-a="stlist">Cancel</button><button class="go" data-a="stread"${stra.rdBusy?' disabled':''}>${stra.rdBusy?'Reading…':'Read names'}</button></div></section>`;
+}
+// the add form: map, side, site and names
+function stAddH(){
+ const f=stra.add,sites=[...new Set([...(f.map?siteDefaults(f.map):[]),...stpGet(stra.tid).filter(x=>norm(x.map)===norm(f.map)&&x.site).map(x=>x.site)])];
+ return `<div class="row wrap" style="margin-bottom:16px"><h1 class="serif" style="font-size:24px">Add strats</h1></div><section class="cd" style="gap:12px;max-width:720px">
+ <div class="row wrap" style="gap:12px"><div style="flex:1;min-width:180px"><label for="stam">Map</label><select id="stam" class="fi" data-c="stadd" data-k="map"><option value="">Choose a map</option>${MAP_POOL.map(m=>`<option${m[0]===f.map?' selected':''}>${esc(m[0])}</option>`).join('')}</select></div><div style="flex:1;min-width:180px"><label for="stas">Side</label><select id="stas" class="fi" data-c="stadd" data-k="side"><option value="">Choose a side</option>${Object.keys(SIDE).map(k=>`<option value="${k}"${k===f.side?' selected':''}>${SIDE[k]}</option>`).join('')}</select></div></div>
+ <div><label for="stasi">Site</label><input id="stasi" class="fi" list="stasl" maxlength="120" data-c="stadd" data-k="site" value="${esc(f.site||'')}" placeholder="e.g. Office"><datalist id="stasl">${sites.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>
+ <div><label for="stan">Strat names <span class="mu" style="font-weight:400">one per line</span></label><textarea id="stan" class="fi ta" data-c="stadd" data-k="names" placeholder="Pebbles Take&#10;Kills&#10;Rush">${esc(f.names||'')}</textarea></div>
+ <div class="row" style="justify-content:flex-end"><button class="no" data-a="stlist">Done</button><button class="go" data-a="staddsave"${stra.rdBusy?' disabled':''}>Add</button></div></section>`;
+}
+const stratMaps=()=>{const out=MAP_POOL.map(m=>m[0]);stpGet(stra.tid).forEach(x=>{if(!out.some(n=>norm(n)===norm(x.map)))out.push(x.map)});return out};
 function stratCards(){
- const q=norm(stra.q),filtering=!!(q||stra.map||stra.side),can=canEditSch();
- const rows=stra.list.filter(x=>(!stra.map||norm(x.map)===norm(stra.map))&&(!stra.side||x.side===stra.side)&&(!q||norm(x.title+' '+x.map+' '+x.notes).includes(q)));
- if(filtering&&!rows.length)return '<div class="cd"><p class="mu">No strats match these filters.</p></div>';
+ const q=norm(stra.q),can=canEditSch(),all=stpGet(stra.tid);
+ const rows=all.filter(x=>(!stra.map||norm(x.map)===norm(stra.map))&&(!stra.side||x.side===stra.side)&&(!q||norm(x.name+' '+x.site+' '+x.map).includes(q)));
+ if(!rows.length)return `<div class="cd"><p class="mu">${all.length?'No strats match these filters.':'No strats yet.'+(can?' Import the names from a strat deck\'s link, or type them in with Add strats.':'')}</p></div>`;
  const sides=stra.side?[stra.side]:['attack','defense'];
- const col=(m,side)=>{const l=rows.filter(x=>norm(x.map)===norm(m)&&x.side===side);return `<div style="min-width:0;display:flex;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between;min-height:30px"><h3 style="font-size:13px;font-weight:600;color:var(--pk-lt)">${SIDE[side]}</h3>${can?`<button class="no" style="height:30px;padding:0 12px" data-a="stadd" data-map="${esc(m)}" data-side="${side}" aria-label="Add ${SIDE[side].toLowerCase()} strat on ${esc(m)}">Add</button>`:''}</div>${l.length?l.map(x=>{const k=stpGet(stra.tid).filter(y=>y.deck_id===x.id).length;return `<button class="c" style="padding:12px;justify-content:space-between;gap:8px" data-a="stview" data-id="${x.id}"><b style="overflow-wrap:anywhere;min-width:0">${esc(x.title)}</b>${k?`<span class="mu" style="font-size:12px;flex:none">${plural(k,'strat')}</span>`:''}</button>`}).join(''):`<p class="mu">No ${SIDE[side].toLowerCase()} strats yet.</p>`}</div>`};
- const maps=stratMaps().filter(m=>(!stra.map||norm(m)===norm(stra.map))&&(!filtering||rows.some(x=>norm(x.map)===norm(m))));
+ const col=(m,side)=>{const l=rows.filter(x=>norm(x.map)===norm(m)&&x.side===side),g=[...rdGrp(l,x=>stCap(x.site)||'No site')];
+  return `<div style="min-width:0;display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between;min-height:30px"><h3 style="font-size:13px;font-weight:600;color:var(--pk-lt)">${SIDE[side]} <span class="mu" style="font-weight:400">${l.length||''}</span></h3>${can?`<button class="no" style="height:30px;padding:0 12px" data-a="stadd" data-map="${esc(m)}" data-side="${side}" aria-label="Add ${SIDE[side].toLowerCase()} strats on ${esc(m)}">Add</button>`:''}</div>${g.length?g.map(([st,q])=>`<div><span class="lb" style="margin:0 0 4px">${esc(st)}</span><div class="row wrap" style="gap:6px">${q.map(x=>`<span class="stchip">${esc(x.name)}${can?`<button type="button" data-a="stdel1" data-id="${x.id}" aria-label="Remove ${esc(x.name)}" title="Remove">×</button>`:''}</span>`).join('')}</div></div>`).join(''):'<p class="mu" style="font-size:13px">None yet.</p>'}</div>`};
+ const maps=stratMaps().filter(m=>(!stra.map||norm(m)===norm(stra.map))&&rows.some(x=>norm(x.map)===norm(m)));
  return `<div style="display:flex;flex-direction:column;gap:16px">${maps.map(m=>`<section class="cd" style="gap:12px" aria-label="${esc(m)}"><div class="row" style="gap:12px">${mapPhoto(m,'t')}<h2 style="font-size:17px;font-weight:600;min-width:0;overflow-wrap:anywhere">${esc(m)}</h2></div><div class="stc${sides.length===1?' one':''}">${sides.map(sd=>col(m,sd)).join('')}</div></section>`).join('')}</div>`;
 }
 function stratsV(){
  if(!cur||!stra||stra.tid!==cur.id)return `<div class="cd"><p>Open Strats from a team's dashboard.</p><div>${backDash}</div></div>`;
  if(!canSeeSch())return `<div class="cd"><p>Strats are for members of this team.</p><div>${backDash}</div></div>`;
- if(stra.st==='form'&&canEditSch())return stratForm();
- const x=stra.st==='view'&&(stra.list||[]).find(y=>y.id===stra.id);
- if(x&&stra.rd?.deck===x.id&&canEditSch())return stRdH(x);
- if(x)return stratView(x);
- const maps=stratMaps();
- const filters=`<div class="row wrap" style="gap:12px;align-items:flex-end;margin-bottom:16px"><div style="flex:2 1 200px;min-width:0"><label for="stq">Search</label><input id="stq" class="fi" type="search" style="height:38px" data-c="stq" value="${esc(stra.q)}" placeholder="Title, map or notes"></div>
+ const can=canEditSch();
+ if(can&&stra.st==='check'&&stra.rd)return stRdH();
+ if(can&&stra.st==='imp'&&stra.imp)return stImpH();
+ if(can&&stra.st==='add'&&stra.add)return stAddH();
+ const o=STP[stra.tid]||(stpGet(stra.tid),STP[stra.tid]),maps=stratMaps();
+ const filters=`<div class="row wrap" style="gap:12px;align-items:flex-end;margin-bottom:16px"><div style="flex:2 1 200px;min-width:0"><label for="stq">Search</label><input id="stq" class="fi" type="search" style="height:38px" data-c="stq" value="${esc(stra.q)}" placeholder="Strat, site or map"></div>
  <div style="flex:1 1 130px;min-width:130px"><label for="stm2">Map</label><select id="stm2" class="fi" style="height:38px" data-c="stf" data-k="map"><option value="">All maps</option>${maps.map(m=>`<option${m===stra.map?' selected':''}>${esc(m)}</option>`).join('')}</select></div>
  <div style="flex:1 1 130px;min-width:130px"><label for="sts2">Side</label><select id="sts2" class="fi" style="height:38px" data-c="stf" data-k="side"><option value="">Both sides</option>${Object.keys(SIDE).map(k=>`<option value="${k}"${k===stra.side?' selected':''}>${SIDE[k]}</option>`).join('')}</select></div></div>`;
- const body=!stra.list?'<p class="mu">Loading strats…</p>':stra.err?`<div class="cd"><p>${esc(stra.err)}</p></div>`:`${filters}<div id="stl">${stratCards()}</div>`;
- return `<div class="row wrap" style="margin-bottom:20px">${tile(cur,48)}<div style="flex:1 1 200px;min-width:0"><h1 class="serif" style="font-size:24px">Strats</h1><p class="mu">${esc(cur.name)}</p></div><div class="row wrap">${backDash}${stra.list&&!stra.err&&canEditSch()?'<button class="go" data-a="stadd">Add strat</button>':''}</div></div>${body}`;
+ const body=!o?.rows?'<p class="mu">Loading strats…</p>':o.err==='stage82'?'<div class="cd"><p>Strats need a database update first: paste stage82.sql into the Supabase SQL Editor and run it.</p></div>':o.err?`<div class="cd"><p>${esc(o.err)}</p></div>`:`${filters}<div id="stl">${stratCards()}</div>`;
+ return `<div class="row wrap" style="margin-bottom:20px">${tile(cur,48)}<div style="flex:1 1 200px;min-width:0"><h1 class="serif" style="font-size:24px">Strats</h1><p class="mu">${esc(cur.name)} · the strat names rounds can be given; win rates are in Stats, Strats</p></div><div class="row wrap">${backDash}${can&&o?.rows&&!o.err?'<button class="no" data-a="stimp">Import from a link</button><button class="go" data-a="stadd">Add strats</button>':''}</div></div>${body}`;
 }
 function stratForm(){
  const x=stra.id?stra.list.find(y=>y.id===stra.id):null,half='flex:1;min-width:180px';
@@ -9913,12 +9952,12 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},stscan:()=>stSca
  preplog:d=>prepOpen(d.id),mtedit:d=>mtEdit(d.id),mtmerge:d=>mtMergeOpen(d.id),mtgo:(d,b)=>mtGo(b),mtcombine:(d,b)=>mtCombine(d.id,b),mtswap:()=>{const m=adm.mg;adm.mg={from:m.to,to:m.from,use:m.use};mtMergeDraw()},prepround:d=>{prep.round=d.id;prep.rd=null;render();scrollTo(0,0)},asmode:d=>{prep.mode=d.k;prep.strat=null;prep.round=null;if(prep.pv)prep.pv.who=null;render();scrollTo(0,0)},askeybig:d=>{const on=rpv?.key==='as|'+d.id&&rpv.playing;if(!on)rpStop();prep.keyLive=d.id;prep.keyBig=true;render();document.getElementById('rpw')?.scrollIntoView?.({block:'nearest'})},askeysmall:()=>{prep.keyBig=false;render();document.getElementById('rpw')?.scrollIntoView?.({block:'nearest'})},askeylive:d=>{rpStop();prep.keyLive=d.id;prep.keyBig=false;render();if(rpv?.key==='as|'+d.id)rpPlay(true)},askround:d=>{prep.round=d.id;prep.rd=null;render();scrollTo(0,0)},aspvwho:d=>{if(prep?.pv){prep.pv.who=d.k;render()}},aspvmap:d=>{if(prep?.pv){prep.pv.map=d.k;render()}},aspvplay:d=>asPvPlay(d.id),aspvto:d=>{const b=asPvBox(d.id);if(!b)return;if(d.k==='over'){asPvStop();asPvSt(b).t=null;asPvPaint(b)}else asPvSeek(b,d.k==='act'?0:d.k==='mid'?(b.part[0].s.R.clock?.actionSeconds||180)-90:(asPvSt(b).t??0)+ +d.k)},aspvround:(d,el)=>{const b=asPvBox(d.id);if(!b)return;const o=asPvSt(b).off;o.has(d.r)?o.delete(d.r):o.add(d.r);el.setAttribute('aria-pressed',String(!o.has(d.r)));asPvPaint(b)},aspvzoom:d=>{const b=asPvBox(d.id);if(b)asPvZoom(b,d.k==='0'?0:d.k==='+'?1.3:1/1.3)},aspvfull:d=>{const w=document.getElementById(d.id)?.closest('.pvpl');if(w)document.fullscreenElement?document.exitFullscreen?.():w.requestFullscreen?.()},aspv:d=>{(prep.pv=prep.pv||{win:'auto'}).who=d.k;render();scrollTo(0,0)},prepback:()=>{if(prep.rd?.dirty&&!confirm('This round has changes that are not saved. Leave without saving?'))return;prep.round=null;prep.rd=null;render()},prepsaveround:(d,b)=>prepRoundSave(b),prepbanedit:()=>{prep.rd.banEdit=!prep.rd.banEdit;prepPaint('prepbans',prepBansH())},prepbansave:(d,b)=>prepBanSave(b),prepvodsave:(d,b)=>prepVodSave(b),prepjump:()=>{const v=prepT($('#prepat').value);if(Number.isNaN(v))return toast('Write the round start like 12:34 or 1:02:30');prep.rd.vod_at=v;prepDirty();prepPaint('prepvodbox',prepVodH())},prepfloor:d=>{prep.rd.floor=d.k;prep.rd.arm='';prepPaint('prepboard',prepBoardH())},prepunpin:d=>{prep.rd.pins=prep.rd.pins.filter(p=>norm(p.op)!==norm(d.k));prepDirty();prepPaint('prepboard',prepBoardH())},bpmove:d=>bpMove(d.id,+d.k),bpdel:d=>bpDel(d.id),prepsave:(d,b)=>prepSave(b),prepclose:()=>{prep&&(prep.dlg=null);$('#dlg').close()},
  prepadd:()=>{const w=$('#prepdl');if(!w)return;const j=w.querySelectorAll('input').length;if(j>=20)return toast('A round can have up to 20 drones.');w.insertAdjacentHTML('beforeend',`<input id="pdr${j}" class="fi" list="preprooms" maxlength="80" aria-label="Drone ${j+1}" placeholder="Room" data-pdr="1">`);$('#pdr'+j).focus()},
  stropen:async d=>{await openStrats();A.stview(d)},
- stadd:d=>{stra.st='form';stra.id=null;stra.pre=d.map?{map:d.map,side:d.side}:null;render()},
+ stadd:d=>{stra.st='add';stra.add={map:d.map||stra.map||'',side:d.side||stra.side||'',site:'',names:''};render();return;stra.pre=d.map?{map:d.map,side:d.side}:null;render()},
  stedit:()=>{stra.st='form';render()},
  stcancel:()=>{stra.st=stra.id?'view':'list';render()},
  stback:()=>{stra.st='list';stra.id=null;render()},
- stread:()=>{const x=stra.list.find(y=>y.id===stra.id);if(x&&canEditSch())stRead(x)},strdcan:()=>{stra.rd=null;render()},strdsave:()=>stRdSave(),
- stview:d=>{const x=stra.list.find(y=>y.id===d.id);if(!x)return;stra.st='view';stra.id=d.id;stra.embed='checking';probeDeck(x);render();sb.from('strat_opens').upsert({strat_id:x.id,team_id:x.team_id,user_id:me.id,opened_at:new Date().toISOString()}).then(()=>{},()=>{})},
+ stread:()=>{if(canEditSch())stRead()},strdcan:()=>{stra.rd=null;stra.st='imp';render()},strdsave:()=>stRdSave(),stimp:()=>{stra.imp={url:'',map:stra.map||'',side:stra.side||''};stra.st='imp';render()},stlist:()=>{stra.st='list';stra.imp=stra.add=stra.rd=null;render()},staddsave:()=>stAddSave(),stdel1:d=>stDelOne(d.id),
+ stview:d=>{const x=(stra.list||[]).find(y=>y.id===d.id);if(!x)return;stra.st='view';stra.id=d.id;stra.embed='checking';probeDeck(x);render();sb.from('strat_opens').upsert({strat_id:x.id,team_id:x.team_id,user_id:me.id,opened_at:new Date().toISOString()}).then(()=>{},()=>{})},
  stshow:()=>{stra.embed='ok';render()},
  stdel:()=>askDel('Delete this strat?','This permanently removes the strat from the site. The Google Slides deck is not touched.','stdelyes',stra.id),
  stdelyes:async(d,b)=>{b.disabled=true;const r=await sb.from('strats').delete().eq('id',d.id).select();$('#dlg').close();if(r.error||!r.data.length)return toast(r.error?stErr(r.error):'You do not have permission to make that change.');stra.list=stra.list.filter(y=>y.id!==d.id);stra.st='list';stra.id=null;render();toast('Strat deleted')},
@@ -10236,7 +10275,8 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.classList?.contain
  else if(f==='ok'||f==='od'){const v=t.value.trim();r[f]=rgOpen(G).find(x=>norm(x)===norm(v))||v;t.value=r[f]}
  else{r[f[0]][+f[1]]=rgOp(t.value);t.value=r[f[0]][+f[1]];rgMark(G,i)}
  rgQueue(G,r)});
-document.addEventListener('change',e=>{const t=e.target,c=t.dataset?.c;if((c!=='strdk'&&c!=='strdn')||!stra?.rd)return;const r=stra.rd.rows[+t.dataset.i];if(!r)return;if(c==='strdn'){r.name=t.value.trim().slice(0,120);return}r.kind=t.value;if(r.kind==='site')r.name=stCap(r.name||r.tx.split('\n')[0]||'');render()});
+document.addEventListener('input',e=>{const t=e.target,c=t.dataset?.c;if(!stra)return;if(c==='stimp'&&stra.imp)stra.imp[t.dataset.k]=t.value;if(c==='stadd'&&stra.add){stra.add[t.dataset.k]=t.value;if(t.dataset.k==='map'){const id=t.id;render();document.getElementById(id)?.focus()}}});
+document.addEventListener('change',e=>{const t=e.target,c=t.dataset?.c;if((c==='strdm'||c==='strds')&&stra?.rd){stra.rd[c==='strdm'?'map':'side']=t.value;return}if((c!=='strdk'&&c!=='strdn')||!stra?.rd)return;const r=stra.rd.rows[+t.dataset.i];if(!r)return;if(c==='strdn'){r.name=t.value.trim().slice(0,120);return}r.kind=t.value;if(r.kind==='site')r.name=stCap(r.name||r.tx.split('\n')[0]||'');render()});
 document.addEventListener('change',e=>{if(e.target.dataset?.c==='phdate'){const x=e.target.dataset.o==='pl'?pl:ros;if(x){x[e.target.dataset.k]=e.target.value;render()}}});
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset?.pln&&!t.dataset?.plc&&!t.dataset?.dfn&&!t.dataset?.dfc)return;const G=RG.get(t.dataset.rg),i=t.dataset.i,r=G?.rows[+i];if(!r||!G.can)return;
  if(t.dataset.pln||t.dataset.dfn){r[t.dataset.pln?'pb':'db']=t.value;rgQueue(G,r);return}
