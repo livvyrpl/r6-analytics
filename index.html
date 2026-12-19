@@ -1658,7 +1658,7 @@ async function saveNote(form){
  sdirty=false;pl.noteFor=null;await loadPlayer();render();toast('Note added');
 }
 function askDel(title,msg,act,id){const d=$('#dlg');d.innerHTML=`<h2 class="serif" style="font-size:26px;margin-bottom:10px">${esc(title)}</h2><p class="mu" style="overflow-wrap:anywhere">${esc(msg)}</p><div class="row" style="margin-top:16px"><button class="go" data-a="${act}" data-id="${id}">Delete</button><button class="no" data-a="close">Cancel</button></div>`;d.showModal()}
-function statLine(r){const n=r.length,sum=f=>r.reduce((a,x)=>a+(+x[f]||0),0),k=sum('kills'),d=sum('died');return{kost:n?Math.round(sum('kost_point')/n*100)+'%':'—',kd:n?(d?k/d:k).toFixed(2):'—',hs:k?Math.round(sum('headshots')/k*100)+'%':'—'}}
+function statLine(r){const n=r.length,sum=f=>r.reduce((a,x)=>a+(+x[f]||0),0),k=sum('kills'),d=sum('died'),hk=r.reduce((a,x)=>a+(x.headshots==null?0:+x.kills||0),0);return{kost:n?Math.round(sum('kost_point')/n*100)+'%':'—',kd:n?(d?k/d:k).toFixed(2):'—',hs:hk?Math.round(sum('headshots')/hk*100)+'%':'—'}}
 async function openRoster(){
  view='roster';ros=ros?.tid===cur.id&&ros.rows&&!ros.err?{...ros}:{tid:cur.id,rows:null,err:'',off:[],late:[]};render();
  if(!canViewPl())return;
@@ -2037,12 +2037,12 @@ function rdAll(){
  const cn=s.canon||(n=>n),nm=n=>plBare(cn(n)),out=[],gp=new Map(),L=s.sTeams||[],od=sd=>sd==='attack'?'defense':sd==='defense'?'attack':'';
  (s.gp||[]).forEach(x=>{const k=x.scout_match_id+'|'+x.round_number;(gp.get(k)||gp.set(k,[]).get(k)).push(x)});
  for(const {r,g,id} of s.rdG){
-  const us=g._us,opp=us?g.opponent:g.team,f=r.facts||null,sd=startNorm(r.side),res=normRes(r.result),ps=(gp.get(g.id+'|'+r.round_number)||[]).map(x=>({n:nm(x.player_username),op:opCanon(x.operator||''),k:x.kills||0,d:x.deaths>0?1:0,hs:x.headshots||0,ko:!!x.kost_point,rok:!!x.rok,rod:!!x.rod,tok:!!x.tok,tod:!!x.tod,tr:x.traded==null?null:!!x.traded,tm:x.trade_kills==null?null:+x.trade_kills||0,pt:x.plants==null?null:+x.plants>0}));
+  const us=g._us,opp=us?g.opponent:g.team,f=r.facts||null,sd=startNorm(r.side),res=normRes(r.result),ps=(gp.get(g.id+'|'+r.round_number)||[]).map(x=>({n:nm(x.player_username),op:opCanon(x.operator||''),k:x.kills||0,d:x.deaths>0?1:0,hs:x.headshots,ko:!!x.kost_point,rok:!!x.rok,rod:!!x.rod,tok:!!x.tok,tod:!!x.tod,tr:x.traded==null?null:!!x.traded,tm:x.trade_kills==null?null:+x.trade_kills||0,pt:x.plants==null?null:+x.plants>0}));
   let open='',ow='',at=null,tr=null;
   if(f&&f.os&&sd){open=f.os===sd?'k':'d';ow=nm(open==='k'?f.ok:f.od);at=f.at??null;tr=!!f.tr}
   else{const a=ps.find(p=>p.rok),b=ps.find(p=>p.rod);if(a){open='k';ow=a.n}else if(b){open='d';ow=b.n;tr=b.tr}}
   const t=rdTeam(L,opp);
-  out.push({src:'game',id,gid:g.id,key:'g'+g.id,date:g.match_date||'',map:mapCanon(r.map||g.map),site:r.site||'',sd,res:res==='D'?'':res,num:r.round_number,ours:[1,2,3,4,5].flatMap(i=>opNames(r['operator_'+i])),theirs:opNames(r.opponent_operators),opp,tier:tierOf(t)||tierAuto(g.league),league:g.league||'',bans:[g.our_atk_ban,g.our_def_ban,g.opp_atk_ban,g.opp_def_ban].flatMap(opNames),ps,open,ow,tr,at,gap:f&&f.len!=null&&f.oe!=null?Math.max(0,f.len-f.oe):null,st:String(r.strat||'').trim(),pl:f?!!f.pl:null,two:f?.two&&sd?(f.two===sd?'us':'them'):'',fx:!!f,up:f?.up&&sd?f.up[sd]:null,down:f?.up&&sd?f.up[od(sd)]:null,dn:Array.isArray(f?.pd)?f.pd.length:null});
+  out.push({src:'game',id,gid:g.id,key:'g'+g.id,date:g.match_date||'',map:mapCanon(r.map||g.map),site:r.site||'',sd,res:res==='D'?'':res,num:r.round_number,ours:[1,2,3,4,5].flatMap(i=>opNames(r['operator_'+i])),theirs:opNames(r.opponent_operators),opp,tier:tierOf(t)||tierAuto(g.league),league:g.league||'',bans:[g.our_atk_ban,g.our_def_ban,g.opp_atk_ban,g.opp_def_ban].flatMap(opNames),ps,open,ow,tr,at,gap:f&&f.len!=null&&f.oe!=null?Math.max(0,f.len-f.oe):null,st:String(r.strat||'').trim(),pl:f&&f.pl!=null?!!f.pl:null,two:f?.two&&sd?(f.two===sd?'us':'them'):'',fx:!!f,up:f?.up&&sd?f.up[sd]:null,down:f?.up&&sd?f.up[od(sd)]:null,dn:Array.isArray(f?.pd)?f.pd.length:null});
  }
  if(s.src==='all'&&s.sp){const sc=new Map((s.list||[]).map(x=>[x.id,x])),rb=new Map((s.res||[]).map(x=>[x.scrim_id+'|'+norm(x.map),x]));
   for(const r of s.sp){if(r._sb||!r.round_number)continue;const c=sc.get(r.scrim_id);if(!c||c.scrim_date>today())continue;
@@ -2162,8 +2162,8 @@ function rdPlayersT(all){
  const L=rdUse(all,{noPl:true}),names=rdNames(all),f=an.rf||{};
  if(!names.length)return rdFilters(all,{noPl:true})+`<div class="cd"><p>${plAllOk()?rdNoPlSay(all):'Your numbers could not be found yet. Use the My stats button above to pick your name on the roster, or ask your coach to link your account to it in Team Settings.'}</p></div>`;
  const lo=f.days?dayShift(today(),-+f.days):'',cnx=an.canon||(n=>n),XA=f.tier||f.opp?[]:rdPx().filter(x=>{const d=x.match_date||'';return(!an.from||d>=an.from)&&(!an.to||d<=an.to)&&(!lo||d>=lo)&&(!f.map||mapCanon(x.map)===f.map)&&(!f.sd||x.side===f.sd)});
- const st=n=>{const is=p=>norm(p.n)===norm(n),R=L.filter(x=>x.ps.some(is)),XR=XA.filter(x=>norm(plBare(cnx(x.player_username)))===norm(n)),X=XR.map(x=>({k:x.kills||0,d:x.deaths>0?1:0,hs:x.headshots||0,ko:!!x.kost_point,tr:x.traded==null?null:!!x.traded,tm:x.trade_kills==null?null:+x.trade_kills||0,rok:x.rok===true,rod:x.rod===true,tok:x.tok===true,tod:x.tod===true,res:x.res||'',sd:x.side||'',open:x.rok?'k':x.rod?'d':''})),P=[...R.map(x=>x.ps.find(is)),...X],G=P.filter(p=>!p.scr),k=G.reduce((a,p)=>a+p.k,0),d=G.reduce((a,p)=>a+p.d,0),hs=G.reduce((a,p)=>a+p.hs,0),O=R.filter(x=>norm(x.ow)===norm(n)),ok=O.filter(x=>x.open==='k'),od=O.filter(x=>x.open==='d'),at=O.map(x=>x.at).filter(v=>v!=null),dd=P.filter(p=>p.d&&p.tr!=null),xk=X.filter(p=>p.rok).length,xd=X.filter(p=>p.rod).length,RX=[...R,...X],xod=X.filter(p=>p.rod&&p.tr!=null),TP=[...R.map(x=>[x.ps.find(is),x]),...X.map(p=>[p,p])],tk=TP.filter(e=>e[0]?.tok).map(e=>e[1]),td=TP.filter(e=>e[0]?.tod).map(e=>e[1]);
-  return{n,R,xn:X.length,xt:rdPxT(XR),w:rdW(RX),atk:rdW(rdSide(RX,'attack')),def:rdW(rdSide(RX,'defense')),rounds:R.length,kd:G.length?(d?k/d:k):null,kost:rdP(G.filter(p=>p.ko).length,G.length),hs:rdP(hs,k),ok:ok.length+xk,od:od.length+xd,okp:rdP(ok.length+xk,ok.length+od.length+xk+xd),okw:rdW([...ok,...X.filter(p=>p.open==='k')]),odw:rdW([...od,...X.filter(p=>p.open==='d')]),tr:rdP(dd.filter(p=>p.tr).length,dd.length),trd:dd.filter(p=>p.tr).length,ddn:dd.length,tm:P.filter(p=>p&&p.tm!=null).length?P.reduce((a,p)=>a+(p?.tm||0),0):null,odt:od.filter(x=>x.tr===true).length+xod.filter(p=>p.tr).length,odn:od.filter(x=>x.tr!=null).length+xod.length,tk:tk.length,td:td.length,tkp:rdP(tk.length,tk.length+td.length),tkw:rdW(tk),tdw:rdW(td),at:rdAvg(at)}};
+ const st=n=>{const is=p=>norm(p.n)===norm(n),R=L.filter(x=>x.ps.some(is)),XR=XA.filter(x=>norm(plBare(cnx(x.player_username)))===norm(n)),X=XR.map(x=>({k:x.kills||0,d:x.deaths>0?1:0,hs:x.headshots,ko:!!x.kost_point,tr:x.traded==null?null:!!x.traded,tm:x.trade_kills==null?null:+x.trade_kills||0,rok:x.rok===true,rod:x.rod===true,tok:x.tok===true,tod:x.tod===true,res:x.res||'',sd:x.side||'',open:x.rok?'k':x.rod?'d':''})),P=[...R.map(x=>x.ps.find(is)),...X],G=P.filter(p=>!p.scr),k=G.reduce((a,p)=>a+p.k,0),d=G.reduce((a,p)=>a+p.d,0),hk=G.reduce((a,p)=>a+(p.hs==null?0:p.k),0),hs=G.reduce((a,p)=>a+(p.hs||0),0),O=R.filter(x=>norm(x.ow)===norm(n)),ok=O.filter(x=>x.open==='k'),od=O.filter(x=>x.open==='d'),at=O.map(x=>x.at).filter(v=>v!=null),dd=P.filter(p=>p.d&&p.tr!=null),xk=X.filter(p=>p.rok).length,xd=X.filter(p=>p.rod).length,RX=[...R,...X],xod=X.filter(p=>p.rod&&p.tr!=null),TP=[...R.map(x=>[x.ps.find(is),x]),...X.map(p=>[p,p])],tk=TP.filter(e=>e[0]?.tok).map(e=>e[1]),td=TP.filter(e=>e[0]?.tod).map(e=>e[1]);
+  return{n,R,xn:X.length,xt:rdPxT(XR),w:rdW(RX),atk:rdW(rdSide(RX,'attack')),def:rdW(rdSide(RX,'defense')),rounds:R.length,kd:G.length?(d?k/d:k):null,kost:rdP(G.filter(p=>p.ko).length,G.length),hs:rdP(hs,hk),ok:ok.length+xk,od:od.length+xd,okp:rdP(ok.length+xk,ok.length+od.length+xk+xd),okw:rdW([...ok,...X.filter(p=>p.open==='k')]),odw:rdW([...od,...X.filter(p=>p.open==='d')]),tr:rdP(dd.filter(p=>p.tr).length,dd.length),trd:dd.filter(p=>p.tr).length,ddn:dd.length,tm:P.filter(p=>p&&p.tm!=null).length?P.reduce((a,p)=>a+(p?.tm||0),0):null,odt:od.filter(x=>x.tr===true).length+xod.filter(p=>p.tr).length,odn:od.filter(x=>x.tr!=null).length+xod.length,tk:tk.length,td:td.length,tkp:rdP(tk.length,tk.length+td.length),tkw:rdW(tk),tdw:rdW(td),at:rdAvg(at)}};
  const S=names.map(st),C=[['R','Rounds',x=>x.rounds,v=>v],['w','Win %',x=>x.w.p,(v,x)=>rdCell(x.w)],['a','Attack',x=>x.atk.p,(v,x)=>rdCell(x.atk)],['df','Defense',x=>x.def.p,(v,x)=>rdCell(x.def)],['kost','KOST',x=>x.kost,v=>v+'%'],['kd','K/D',x=>x.kd,v=>v.toFixed(2)],['hs','HS',x=>x.hs,v=>v+'%'],['tok','Team openings',x=>x.tkp,(v,x)=>`<b style="color:${rdColr(v)}">${v}%</b> <span class="mu">${x.tk}-${x.td}</span>`],['ok','Round openings won',x=>x.okp,(v,x)=>`<b style="color:${rdColr(v)}">${v}%</b> <span class="mu">${x.ok}-${x.od}</span>`],['okw','Won after OPK',x=>x.okw.p,(v,x)=>rdCell(x.okw)],['odw','Won after OPD',x=>x.odw.p,(v,x)=>rdCell(x.odw)],['tr','Traded',x=>x.tr,v=>v+'%'],['trd','Times traded',x=>x.trd,v=>v],['tm','Trades made',x=>x.tm,v=>v],['odt','OPD traded',x=>rdP(x.odt,x.odn),(v,x)=>`<b>${v}%</b> <span class="mu">${x.odt} of ${x.odn}</span>`],['at','Avg opening',x=>x.at,v=>rdClk(v)]];
  const os=an.ps||{k:'R',d:-1},c=C.find(x=>x[0]===os.k);S.sort((a,b)=>{if(!c)return a.n.localeCompare(b.n)*os.d;const x=c[2](a),y=c[2](b);return x==null?(y==null?0:1):y==null?-1:(x-y)*os.d||a.n.localeCompare(b.n)});
  const pick=S.find(x=>norm(x.n)===norm(f.pl||''))||(plAllOk()?null:S[0]),pc=v=>v==null?'—':v+'%';
@@ -2282,7 +2282,7 @@ function rdFindT(all){
 // one operator, the whole team: each roster player's numbers on it side by side, to see who is best on it
 function rdOpCmp(L,op,names){
  const P=names.map(n=>{const is=p=>norm(p.n)===norm(n)&&p.op===op,R=L.filter(x=>x.ps.some(is));if(!R.length)return null;
-  const me=R.map(x=>x.ps.find(is)),G=me.filter(p=>p.k!=null),GG=G.filter(p=>!p.scr),k=G.reduce((a,p)=>a+p.k,0),d=G.reduce((a,p)=>a+p.d,0),kg=GG.reduce((a,p)=>a+p.k,0),hs=GG.reduce((a,p)=>a+(p.hs||0),0);
+  const me=R.map(x=>x.ps.find(is)),G=me.filter(p=>p.k!=null),GG=G.filter(p=>!p.scr),k=G.reduce((a,p)=>a+p.k,0),d=G.reduce((a,p)=>a+p.d,0),kg=GG.reduce((a,p)=>a+(p.hs==null?0:p.k),0),hs=GG.reduce((a,p)=>a+(p.hs||0),0);
   const ok=R.filter(x=>x.open==='k'&&norm(x.ow)===norm(n)).length,od=R.filter(x=>x.open==='d'&&norm(x.ow)===norm(n)).length,dm=me.filter(p=>p.d&&p.tr!=null),tr=dm.filter(p=>p.tr).length,tm=me.reduce((a,p)=>a+(p.tm||0),0);
   return{n,R,w:rdW(R),g:G.length,kd:G.length?(d?k/d:k):null,k,d,kpr:G.length?k/G.length:null,hs:kg?Math.round(hs/kg*100):null,kost:GG.length?Math.round(GG.filter(p=>p.ko).length/GG.length*100):null,ok,od,tr:dm.length?Math.round(tr/dm.length*100):null,trn:dm.length,tm}}).filter(Boolean).sort((a,b)=>b.R.length-a.R.length);
  if(P.length<1)return '';
@@ -2374,7 +2374,7 @@ function stPlT(R,names){
   return{n,q,g:G.length,k,d,kd:G.length?(d?k/d:k):null,ok,od,died:me.filter(p=>p.d).length,tr:dt.length?rdP(dt.filter(p=>p.tr).length,dt.length):null,trn:dt.length,tm}}).filter(Boolean).sort((a,b)=>b.q.length-a.q.length);
  if(!P.length)return '<p class="mu">No player rounds for this strat yet.</p>';
  const kdc=v=>v==null?'<span class="mu">—</span>':`<span style="color:${v>=1.1?'#4ade80':v<=0.9?'#ff6b6b':'inherit'}">${v.toFixed(2)}</span>`;
- return scTbl(['Player','Rounds','Won','K/D','Opening duels','Died','Deaths traded','Trades made'],P.map(p=>[`<b style="font-weight:600">${esc(p.n)}</b>`,p.q.length,rdCell(p.q),p.kd==null?'<span class="mu">—</span>':`${kdc(p.kd)} <span class="mu" style="font-size:12px">${p.k}-${p.d}</span>`,p.ok+p.od?`<span style="color:#4ade80">${p.ok}</span><span class="mu">–</span><span style="color:#ff6b6b">${p.od}</span> <span class="mu" style="font-size:12px">${rdP(p.ok,p.ok+p.od)}%</span>`:'<span class="mu">—</span>',`${p.died} <span class="mu" style="font-size:12px">${rdP(p.died,p.q.length)}%</span>`,p.trn?`${p.tr}% <span class="mu" style="font-size:12px">of ${p.trn}</span>`:'<span class="mu">—</span>',p.tm||'<span class="mu">0</span>']),[1,2,3,4,5,6,7])+'<p class="mu" style="font-size:12px;margin:0">K/D comes from game replays and scrim rounds logged live (Kill and Death buttons).</p>';
+ return scTbl(['Player','Rounds','Won','K/D','Opening duels','Died','Deaths traded','Trades made'],P.map(p=>[`<b style="font-weight:600">${esc(p.n)}</b>`,p.q.length,rdCell(p.q),p.kd==null?'<span class="mu">—</span>':`${kdc(p.kd)} <span class="mu" style="font-size:12px">${p.k}-${p.d}</span>`,p.ok+p.od?`<span style="color:#4ade80">${p.ok}</span><span class="mu">–</span><span style="color:#ff6b6b">${p.od}</span> <span class="mu" style="font-size:12px">${rdP(p.ok,p.ok+p.od)}%</span>`:'<span class="mu">—</span>',`${p.died} <span class="mu" style="font-size:12px">${rdP(p.died,p.q.length)}%</span>`,p.trn?`${p.tr}% <span class="mu" style="font-size:12px">of ${p.trn}</span>`:'<span class="mu">—</span>',p.tm||'<span class="mu">0</span>']),[1,2,3,4,5,6,7])+'<p class="mu" style="font-size:12px;margin:0">K/D comes from game replays and rounds logged live (Kill and Death buttons).</p>';
 }
 // the strats of one map: attack then defense, with openings and win % against each rank
 function stMapH(m,l,o){
@@ -3094,6 +3094,7 @@ async function recSave(key,b,quiet,auto){
   const bad0=a.bad?.[s.id]||new Set(),bad=new Set([...bad0,...[...(s.replayed||[])].filter(n=>!a.replOk?.[s.id]?.has(n))]),isBad=x=>bad.has(x.round_number);
   for(const [rows,over] of [[rounds.filter(x=>!isBad(x)),false],[rounds.filter(isBad),true]])if(rows.length){const put=()=>sb.from('scout_rounds').upsert(rows,{onConflict:'owner_team_id,round_number,dedupe_key',ignoreDuplicates:!over});let w1=await put();if(w1.error&&rdNoCol(w1.error)){rows.forEach(x=>delete x.facts);w1=await put()}if(w1.error)throw w1.error}
   {const gid=game.replay_match_id,moves=fresh.filter(r=>gid&&r.matchId&&(r.matchId!==gid||(r.rpRound&&r.rpRound!==r.roundNumber)));if(moves.length)(async()=>{for(let i=0;i<60&&(rpQ.length||rpBusy);i++)await nap(1000);for(const r of moves)await rpCopy(tid,r.matchId,r.rpRound||r.roundNumber,gid,r.roundNumber)})()}
+  if(stats.length)await gmLvClear(tid,[game.id]);
   for(const [rows,over] of [[stats.filter(x=>!isBad(x)),false],[stats.filter(isBad),true]])if(rows.length){let w2=await sb.from('player_round_stats').upsert(rows,{onConflict:'owner_team_id,match_id,round_number,player_key',ignoreDuplicates:!over});if(w2.error&&rsNoDf(w2.error)){rows.forEach(x=>delete x.defuses);w2=await sb.from('player_round_stats').upsert(rows,{onConflict:'owner_team_id,match_id,round_number,player_key',ignoreDuplicates:!over})}if(w2.error&&rsNoPl(w2.error)){rows.forEach(x=>delete x.plants);w2=await sb.from('player_round_stats').upsert(rows,{onConflict:'owner_team_id,match_id,round_number,player_key',ignoreDuplicates:!over})}if(w2.error&&rsNoCols(w2.error)){rows.forEach(x=>RS_KEYS.forEach(k=>delete x[k]));w2=await sb.from('player_round_stats').upsert(rows,{onConflict:'owner_team_id,match_id,round_number,player_key',ignoreDuplicates:!over})}if(w2.error)throw w2.error}
   try{await repBoard(game,new Map(s.rounds.map(r=>[r.roundNumber,r])),{empty:true})}catch{}
   if(s.replayed?.size)(a.replOk||(a.replOk={}))[rid]=new Set([...(a.replOk[rid]||[]),...s.replayed]);
@@ -3384,7 +3385,8 @@ const rpRefBox=()=>owner()?`<section class="cd" style="gap:8px;margin-top:16px">
 // one saved game, written again from its replay rounds (S: recSummarize)
 async function rpRefGame(m,S){
  const tid=m.owner_team_id,mid=matchId(m),real=S.rounds.filter(r=>!r.inferred),chk=q=>{if(q.error)throw q.error;return q.data||[]};
- const [ex,st]=[chk(await sb.from('scout_rounds').select('*').eq('owner_team_id',tid).eq('match_id',mid).limit(1000)),chk(await sb.from('player_round_stats').select('*').eq('owner_team_id',tid).eq('scout_match_id',m.id).limit(1000))];
+ const [ex,st]=[chk(await sb.from('scout_rounds').select('*').eq('owner_team_id',tid).eq('match_id',mid).limit(1000)),chk(await sb.from('player_round_stats').select('*').eq('owner_team_id',tid).eq('scout_match_id',m.id).limit(1000)).filter(x=>!/^live-/.test(x.match_id||''))];
+ if(real.length)await gmLvClear(tid,[m.id]);
  // which side of the replay is the game's first team: what is saved for its players decides, then the saved side
  let v=[0,0];{const by=new Map();real.forEach(r=>r.players.forEach(p=>by.set(r.roundNumber+'|'+norm(p.username),p.teamIndex)));st.forEach(x=>{const i=by.get(x.round_number+'|'+norm(x.player_username));if(i!==0&&i!==1)return;if(sameName(x.team_name,m.team))v[i]++;else if(sameName(x.team_name,m.opponent))v[i^1]++})}
  const t1=v[0]!==v[1]?(v[0]>v[1]?0:1):m.replay_t1_index??0,t2=t1^1,rid=st[0]?.match_id||m.replay_match_id;
@@ -6734,19 +6736,25 @@ const stNear=(a,b)=>{if(a===b)return true;if(a.length>=4&&b.length>=4&&(a.starts
  let i=0;while(i<a.length&&a[i]===b[i])i++;const x=a.slice(i+1),y=b.slice(i+1);return x===y||a.slice(i)===y||x===b.slice(i)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))};
 // strats under a site page named Vault, Strat Haven or Archived (or Any, All, General, or no site) are for every site
 const stAny=v=>!String(v||'').trim()||/^(vault|strat ?h(e)?aven|h(e)?aven|archived|any|any site|all|all sites|general|universal|flex)$/i.test(String(v).trim());
-const stSiteHit=(a,b)=>{if(!a||!b)return false;if(norm(a)===norm(b)||norm(b).includes(norm(a))||norm(a).includes(norm(b)))return true;const B=stWords(b);return stWords(a).some(w=>B.some(z=>stNear(w,z)))};
+// one bomb site that people call by either room or a short name: any of these words is the same site on that map
+const ST_SAME={chalet:['master masters bed bedroom masterbed masterbedroom mbr office','kitchen dining','bar gaming game','wine cellar snowmobile snow garage'].map(x=>x.split(' '))};
+const stRaw=v=>String(v||'').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const stGrp=(map,v)=>{const g=ST_SAME[norm(mapCanon(map||''))];return g?g.findIndex(l=>stRaw(v).some(w=>l.some(x=>x===w||w.length>=5&&x.length>=5&&stNear(w,x)))):-1};
+const stSiteHit=(a,b,map)=>{if(!a||!b)return false;const ga=stGrp(map,a);if(ga>=0&&ga===stGrp(map,b))return true;if(norm(a)===norm(b)||norm(b).includes(norm(a))||norm(a).includes(norm(b)))return true;const B=stWords(b);return stWords(a).some(w=>B.some(z=>stNear(w,z)))};
 // the strats of a map and side: the ones for the round's site first, then the rest
-function stFor(tid,map,side,site){const l=stpGet(tid).filter(x=>x.side===side&&norm(mapCanon(x.map)||x.map)===norm(mapCanon(map)||map));const hit=site?l.filter(x=>!stAny(x.site)&&stSiteHit(x.site,site)):[],any=l.filter(x=>stAny(x.site));return{hit,any,rest:l.filter(x=>!hit.includes(x)&&!any.includes(x)),all:l}}
+function stFor(tid,map,side,site){const l=stpGet(tid).filter(x=>x.side===side&&norm(mapCanon(x.map)||x.map)===norm(mapCanon(map)||map));const hit=site?l.filter(x=>!stAny(x.site)&&stSiteHit(x.site,site,map)):[],any=l.filter(x=>stAny(x.site));return{hit,any,rest:l.filter(x=>!hit.includes(x)&&!any.includes(x)),all:l}}
 const stCap=v=>{v=String(v||'').trim();return v&&v.length>4&&v===v.toUpperCase()&&/[A-Z]/.test(v)?v.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase()):v};
 // which pages are site names and which are strats: before the first site page nothing counts (title, template,
 // drone pages); a page with no pictures and one or two short lines is a site; a page with pictures after a site
 // is a strat, named by its biggest text
+// the words a map's bomb sites go by
+const stVoc=map=>new Set([...(ST_SAME[norm(mapCanon(map||''))]||[]).flat(),...siteDefaults(map||'').flatMap(stWords)]);
 function stGuess(sl,deck){
  const mp=norm(deck.map),sd=/\b(atk|attack|def|defen[cs]e)\b/i;let site='';
  const rows=sl.map(s=>{const tx=s.texts.map(t=>t.t).join('\n').trim(),lines=tx.split('\n').map(x=>x.trim()).filter(Boolean);
   const big=(s.texts.find(t=>t.ph)||[...s.texts].sort((a,b)=>(b.sz||0)-(a.sz||0)||a.t.length-b.t.length)[0])?.t.split('\n')[0].trim()||'';
   const deckish=(mp&&norm(tx).includes(mp))||sd.test(tx);let kind='skip',name=big;
-  if(s.hidden)kind='skip';else if(!s.pics&&lines.length&&lines.length<=2&&tx.length<=40&&!deckish){kind='site';name=stCap(lines.join(' '))}else if(s.pics&&site&&big)kind='strat';
+  const W=stRaw(tx).filter(w=>!/^(and|the|site|room|1f|2f|3f|b|b1|1|2|3)$/.test(w)),V=s.pics?stVoc(deck.map):null;if(s.hidden)kind='skip';else if(V&&W.length&&lines.length<=2&&tx.length<=40&&W.every(w=>V.has(w))){kind='site';name=stCap(lines.join(' '))}else if(!s.pics&&lines.length&&lines.length<=2&&tx.length<=40&&!deckish){kind='site';name=stCap(lines.join(' '))}else if(s.pics&&site&&big)kind='strat';
   if(kind==='site')site=name;return{n:s.n,tx,kind,name:String(name||'').slice(0,120),big,pics:s.pics,hidden:s.hidden}});
  // picture pages with a title that come before any site page (or a deck with no site pages at all, like Border
  // attack) are strats for any site, apart from pages that look like a template, drone or setup page
@@ -7093,16 +7101,16 @@ const rsNoPl=e=>/\bplants\b/i.test(e?.message||'');
 const rsNoCols=e=>/\b(tok|tod|rok|rod|traded|trade_kills)\b/i.test(e?.message||'');
 // a player's numbers from game replay rows, in the same shape as the scrim numbers (every replay round has an answer)
 function spGames(rows){
- const p={rounds:0,tok:0,tod:0,rok:0,rod:0,odt:0,odn:0,tokN:0,todN:0,rokN:0,rodN:0,dm:0,tr:0,tm:0,pl:0,plN:0,df:0,dfN:0,gr:0,kk:0,dd:0,hs:0,ko:0};
- for(const x of rows||[]){if(x.plants!=null){p.plN++;p.pl+=x.plants}if(x.defuses!=null){p.dfN++;p.df+=x.defuses}p.gr++;p.kk+=x.kills||0;p.dd+=x.deaths>0?1:0;p.hs+=x.headshots||0;p.ko+=x.kost_point?1:0}
+ const p={rounds:0,tok:0,tod:0,rok:0,rod:0,odt:0,odn:0,tokN:0,todN:0,rokN:0,rodN:0,dm:0,tr:0,tm:0,pl:0,plN:0,df:0,dfN:0,gr:0,kk:0,dd:0,hs:0,hk:0,ko:0};
+ for(const x of rows||[]){if(x.plants!=null){p.plN++;p.pl+=x.plants}if(x.defuses!=null){p.dfN++;p.df+=x.defuses}p.gr++;p.kk+=x.kills||0;p.dd+=x.deaths>0?1:0;p.hs+=x.headshots||0;p.hk+=x.headshots==null?0:x.kills||0;p.ko+=x.kost_point?1:0}
  for(const x of rows||[]){if(x.rok==null&&x.tok==null)continue;p.rounds++;p.tokN++;p.todN++;p.rokN++;p.rodN++;if(x.tok)p.tok++;if(x.tod)p.tod++;if(x.rok)p.rok++;if(x.rod){p.rod++;if(x.traded!=null){p.odn++;if(x.traded)p.odt++}}if(x.deaths>0){p.dm++;if(x.traded)p.tr++}p.tm+=x.trade_kills||0}
  return p.rounds||p.gr?p:null;
 }
-const spSum=(a,b)=>{if(!a)return b||null;if(!b)return a;const o={...a};for(const k of ['rounds','tok','tod','rok','rod','odt','odn','tokN','todN','rokN','rodN','dm','tr','tm','pl','plN','df','dfN','sk','sd','gr','kk','dd','hs','ko'])o[k]=(a[k]||0)+(b[k]||0);return o};
+const spSum=(a,b)=>{if(!a)return b||null;if(!b)return a;const o={...a};for(const k of ['rounds','tok','tod','rok','rod','odt','odn','tokN','todN','rokN','rodN','dm','tr','tm','pl','plN','df','dfN','sk','sd','gr','kk','dd','hs','hk','ko'])o[k]=(a[k]||0)+(b[k]||0);return o};
 // KOST, K/D and headshot % from game replay rounds
 // K/D counts scrim scoreboards too when scrims are included; KOST and headshots only exist in replays
 const spKdN=(k,d)=>(d?k/d:k).toFixed(2);
-const spKd=x=>x&&(x.gr||x.sk||x.sd)?{kost:x.gr?Math.round(x.ko/x.gr*100)+'%':'—',kd:spKdN((x.kk||0)+(x.sk||0),(x.dd||0)+(x.sd||0)),hs:x.kk?Math.round(x.hs/x.kk*100)+'%':'—',n:x.gr}:null;
+const spKd=x=>x&&(x.gr||x.sk||x.sd)?{kost:x.gr?Math.round(x.ko/x.gr*100)+'%':'—',kd:spKdN((x.kk||0)+(x.sk||0),(x.dd||0)+(x.sd||0)),hs:x.hk?Math.round(x.hs/x.hk*100)+'%':'—',n:x.gr}:null;
 // older replays: work the openings and trades out from each round's saved replay
 async function rsBackfill(tid,b){
  if(rsBackfill.on)return toast('Already filling in openings and trades: see Activity.');rsBackfill.on=true;if(b)b.disabled=true;const job=actStart('Openings and trades: finding replay rounds…');
@@ -7686,7 +7694,7 @@ const loadXlsx=()=>window.XLSX?Promise.resolve():xlsxLoad=xlsxLoad||new Promise(
 const flipSide=s=>{const k=startNorm(s);return k==='attack'?'Defense':k==='defense'?'Attack':s};
 const flipMatch=r=>{const v=normRes(r.result);return{...r,team:r.opponent,opponent:r.team,start_side:flipSide(r.start_side),our_atk_ban:r.opp_atk_ban,our_def_ban:r.opp_def_ban,opp_atk_ban:r.our_atk_ban,opp_def_ban:r.our_def_ban,split_score:flipPair(r.split_score)||r.split_score,round_score:flipPair(r.round_score)||r.round_score,result:v==='W'?'L':v==='L'?'W':r.result}};
 const flipVeto=r=>{const o={...r,team:r.opponent,opponent:r.team};for(const f of ['ban_1','ban_2','ban_3','ban_4','pick','pick_2']){o['t1_'+f]=r['t2_'+f];o['t2_'+f]=r['t1_'+f]}return o};
-const flipRound=r=>{const mine=opNames(r.opponent_operators),o={...r,team:r.opponent,opponent:r.team,ban_1:r.ban_2,ban_2:r.ban_1,side:flipSide(r.side),result:{w:'L',l:'W',win:'L',loss:'W'}[norm(r.result)]||r.result,opponent_operators:[1,2,3,4,5].map(i=>r['operator_'+i]).filter(Boolean).join(' ')};for(let i=0;i<5;i++)o['operator_'+(i+1)]=mine[i]||'';return o};
+const flipRound=r=>{const mine=opNames(r.opponent_operators),o={...r,team:r.opponent,opponent:r.team,ban_1:r.ban_2,ban_2:r.ban_1,side:flipSide(r.side),result:{w:'L',l:'W',win:'L',loss:'W'}[norm(r.result)]||r.result,opponent_operators:[1,2,3,4,5].map(i=>r['operator_'+i]).filter(Boolean).join(' ')};for(let i=0;i<5;i++)o['operator_'+(i+1)]=mine[i]||'';if(r.live)o.live={...r.live,t:3-(r.live.t||1)};return o};
 function xRows(k,keys){return sco[k].filter(r=>!noMap(r)&&(keys.has(norm(r.team))||keys.has(norm(r.opponent)))).map(r=>keys.has(norm(r.team))?r:k==='m'?flipMatch(r):k==='v'?flipVeto(r):flipRound(r)).sort((a,b)=>k==='r'?String(a.match_id).localeCompare(String(b.match_id))||a.round_number-b.round_number:String(a[LIB[k].date]).localeCompare(String(b[LIB[k].date])))}
 async function xExport(b){
  const x=sco.x;
@@ -7848,15 +7856,15 @@ function dkBuild(t,s,img){
  const opsOf=x=>[1,2,3,4,5].flatMap(i=>opNames(x.r['operator_'+i]));
  // RV: game rounds (all the stats); RVS: scrim rounds against them (only operators, site setups and the round lists); RVA: both
  const rvOf=x=>{const f=x.r.facts||null,sd=x.side,od=sd==='attack'?'defense':'attack';let open='',ow='',tr=null;if(f&&f.os){open=f.os===sd?'k':'d';ow=nm(open==='k'?f.ok:f.od);tr=!!f.tr}
-  return{x,sd,res:x.res,map:x.map,site:x.site,fx:!!f,open,ow,tr,pl:f?!!f.pl:null,two:f?.two?(f.two===sd?'us':'them'):'',up:f?.up?f.up[sd]:null,down:f?.up?f.up[od]:null,dn:Array.isArray(f?.pd)?f.pd.length:null,ops:opsOf(x).map(dkOp)}},RV=s.rounds.filter(x=>x.side).map(rvOf),RVS=(s.srounds||[]).filter(x=>x.side).map(rvOf),RVA=RV.concat(RVS);
+  return{x,sd,res:x.res,map:x.map,site:x.site,fx:!!f,open,ow,tr,pl:f&&f.pl!=null?!!f.pl:null,two:f?.two?(f.two===sd?'us':'them'):'',up:f?.up?f.up[sd]:null,down:f?.up?f.up[od]:null,dn:Array.isArray(f?.pd)?f.pd.length:null,ops:opsOf(x).map(dkOp)}},RV=s.rounds.filter(x=>x.side).map(rvOf),RVS=(s.srounds||[]).filter(x=>x.side).map(rvOf),RVA=RV.concat(RVS);
  const side=(l,sd)=>sd?l.filter(q=>q.sd===sd):l,K=RV.filter(q=>q.open==='k'),D=RV.filter(q=>q.open==='d');
  const best=(groups,min=5,gap=10)=>{const l=[...groups].map(([k,q])=>({k,w:W(q)})).filter(q=>q.k&&q.w.n>=min).sort((a,b)=>b.w.p-a.w.p||b.w.n-a.w.n);return l.length>1&&l[0].w.p-l[l.length-1].w.p>=gap?{hi:l[0],lo:l[l.length-1]}:null};
  const grp=(l,f)=>{const m=new Map();l.forEach(q=>[].concat(f(q)).forEach(k=>{if(k)(m.get(k)||m.set(k,[]).get(k)).push(q)}));return m};
  // players, from the replays' player rows
  const P=(()=>{const rows=img.ps||[];if(!rows.length)return[];const res=new Map(s.rounds.filter(x=>x.g).map(x=>[x.g.r.id+'|'+x.r.round_number,x.res])),by=new Map();
   rows.forEach(r=>{const n=nm(r.player_username);if(!n||norm(n)==='n/a')return;const e=by.get(norm(n))||{n,R:[]};e.R.push({...r,res:res.get(r.scout_match_id+'|'+r.round_number)||''});by.set(norm(n),e)});
-  const L=[...by.values()].map(e=>{const R=e.R,k=R.reduce((a,r)=>a+(r.kills||0),0),d=R.filter(r=>r.deaths>0).length,hs=R.reduce((a,r)=>a+(r.headshots||0),0),ok=R.filter(r=>r.rok),od=R.filter(r=>r.rod),dt=R.filter(r=>r.deaths>0&&r.traded!=null);
-   return{n:e.n,rounds:R.length,w:W(R),kd:d?k/d:k,kost:pc(R.filter(r=>r.kost_point).length,R.length),hs:pc(hs,k),ok:ok.length,od:od.length,okw:W(ok),odw:W(od),tr:pc(dt.filter(r=>r.traded).length,dt.length)}});
+  const L=[...by.values()].map(e=>{const R=e.R,k=R.reduce((a,r)=>a+(r.kills||0),0),d=R.filter(r=>r.deaths>0).length,hk=R.reduce((a,r)=>a+(r.headshots==null?0:r.kills||0),0),hs=R.reduce((a,r)=>a+(r.headshots||0),0),ok=R.filter(r=>r.rok),od=R.filter(r=>r.rod),dt=R.filter(r=>r.deaths>0&&r.traded!=null);
+   return{n:e.n,rounds:R.length,w:W(R),kd:d?k/d:k,kost:pc(R.filter(r=>r.kost_point).length,R.length),hs:pc(hs,hk),ok:ok.length,od:od.length,okw:W(ok),odw:W(od),tr:pc(dt.filter(r=>r.traded).length,dt.length)}});
   const top=Math.max(0,...L.map(p=>p.rounds));return L.filter(p=>p.rounds>=Math.max(5,top*.1)).sort((a,b)=>b.rounds-a.rounds).slice(0,10)})();
 
  // 1. title
@@ -8399,9 +8407,10 @@ const askTxt=('Kept: '+main.team+' vs '+main.opponent+', '+main.map+', '+(main.r
    chk(await sb.from('player_round_stats').delete().eq('owner_team_id',tid).eq('scout_match_id',g.id).eq('round_number',n));
    for(const r of l)chk(await sb.from('scout_rounds').delete().eq('id',r.id));
   }
+  if(main.replay_match_id||other.replay_match_id)await gmLvClear(tid,[main.id,other.id]);
   chk(await sb.from('player_round_stats').update({scout_match_id:main.id,match_date:main.match_date,map:main.map,...(main.replay_match_id?{match_id:main.replay_match_id}:{})}).eq('owner_team_id',tid).eq('scout_match_id',other.id));
   const keepM=later==='other'?mr.filter(r=>!both.includes(r.round_number)):mr,keepO=later==='other'?or:or.filter(r=>!both.includes(r.round_number));
-  const body=r=>{const o=fo(r),u={match_id:newMid,round_date:main.match_date,map:main.map,team:main.team,opponent:main.opponent,side:o.side,result:o.result,opponent_operators:o.opponent_operators||''};[1,2,3,4,5].forEach(i=>u['operator_'+i]=o['operator_'+i]||'');return u};
+  const body=r=>{const o=fo(r),u={match_id:newMid,round_date:main.match_date,map:main.map,team:main.team,opponent:main.opponent,side:o.side,result:o.result,opponent_operators:o.opponent_operators||''};[1,2,3,4,5].forEach(i=>u['operator_'+i]=o['operator_'+i]||'');if(o.live)u.live=o.live;return u};
   for(const r of [...keepO,...(newMid!==matchId(main)?keepM:[])])chk(await sb.from('scout_rounds').update(body(r)).eq('id',r.id));
   {const ob=await sb.from('scout_scoreboard').select('id,side').eq('scout_match_id',other.id);if(!ob.error&&ob.data.length){const mb=await sb.from('scout_scoreboard').select('id').eq('scout_match_id',main.id);if(!mb.error&&!mb.data.length){const sw=o.swap!=null?o.swap:!sameName(other.team,main.team)&&sameName(other.team,main.opponent);for(const x of ob.data)await sb.from('scout_scoreboard').update({scout_match_id:main.id,side:sw?3-x.side:x.side}).eq('id',x.id)}}}
   chk(await sb.from('scout_matches').delete().eq('id',other.id));if(sco)sbLoad(sco);
@@ -9225,17 +9234,19 @@ function matchView(r,only){
  const sideRow=(x,c,k)=>{const rc=mvRGB(c).join(','),bx=(l,v)=>`<span class="bx" style="--rc:${rc}"><b>${v??0}</b><small>${l}</small></span>`;return `<div><span class="who">${mvLogo(x,c).replace('class="mvlg','class="mvlgs')}<b style="color:${c};text-shadow:0 0 12px ${c}66">${esc(x.name)}</b></span>${bx('Attack',r[k+'_atk'])}${bx('Defense',r[k+'_def'])}${ot?bx('OT attack',r[k+'_ot_atk'])+bx('OT defense',r[k+'_ot_def']):''}</div>`};
  const sides=hasSides?`<section class="cd mvc" style="gap:8px;margin-bottom:16px"><h2 style="font-size:15px;font-weight:600">Rounds won on each side</h2><div class="mvsd">${sideRow(T1,c1,'t1')}${sideRow(T2,c2,'t2')}</div></section>`:'';
  const chk=`<p style="font-size:12.5px;margin:0 0 12px">${checkTag(r)}${r.check_status==='mismatch'||oppIssues([{r,res,score:r.round_score,foe:r.opponent,map:r.map,date:r.match_date}]).length?' <button class="no" style="height:26px;font-size:12px;margin-left:6px" data-a="smok">Mark as reviewed</button>':''}</p>`;
- return `<div class="row wrap" style="justify-content:flex-end;gap:8px;margin-bottom:12px">${canEditS()?'<button class="go" data-a="smedit">Edit</button>':''}<button class="no" data-a="smback">${sco.fromPrep?'Back to Anti-Strat':'Back'}</button></div>${mvSeries(r,c1,c2)}${hero}<div id="wrtop">${wrongTop(r)}</div>${fixB(r)}${chk}${facts?`<div class="mvk">${facts}</div>`:''}${bans}${sides}${trSafe(()=>trendsH(gmTrendR(r),r.team,'this map','margin-bottom:16px'))}${sbView(r,T1,T2,c1,c2)}${trSafe(()=>gmTrH(r,T1,T2,c1,c2))}${gmOpH(r,c1,c2)}${rdView(r,c1,c2)}`;
+ return `<div class="row wrap" style="justify-content:flex-end;gap:8px;margin-bottom:12px">${canEditS()?'<button class="go" data-a="smedit">Edit</button>':''}<button class="no" data-a="smback">${sco.fromPrep?'Back to Anti-Strat':'Back'}</button></div>${mvSeries(r,c1,c2)}${hero}<div id="wrtop">${wrongTop(r)}</div>${fixB(r)}${chk}${facts?`<div class="mvk">${facts}</div>`:''}${bans}${sides}${trSafe(()=>trendsH(gmTrendR(r),r.team,'this map','margin-bottom:16px'))}${sbView(r,T1,T2,c1,c2)}${trSafe(()=>gmTrH(r,T1,T2,c1,c2))}${trSafe(()=>gmPlH(r))}${gmOpH(r,c1,c2)}${trSafe(()=>gmStH(r))}${rdView(r,c1,c2)}`;
 }
 function rdView(g,c1='#e07cc0',c2='#9b6bff',edit=false){
  const rs=gameRounds(g),addB='';
  const head=`<div class="row wrap" style="justify-content:space-between"><h2 style="font-size:15px;font-weight:600">Rounds${rs.length?' ('+rs.length+')':''}</h2>${addB}</div>`;
  const tl=roundTally(g),ps=parseScore(g.round_score),off=edit&&tallyOff(tl,ps),fx=off&&tl.n>=ps.a+ps.b;
  const warn=off?`<div class="row wrap" style="gap:8px"><span class="over">The rounds add up to ${tl.w}-${tl.l} but the score says ${esc(g.round_score)}.</span>${fx?`<button class="no" style="height:28px;font-size:12.5px" data-a="rdscore">Use ${tl.w}-${tl.l}</button>`:''}</div>`:'';
- if(!rs.length)return `<section id="rdsec" class="cd mvc" style="gap:8px">${head}<p class="mu">No rounds saved for this game yet.${edit?' Import its replay on the Parse page, or add them here.':''}</p>${edit?rgH(gmRg(g)):''}</section>`;
+ if(!rs.length)return `<section id="rdsec" class="cd mvc" style="gap:8px">${head}<p class="mu">No rounds saved for this game yet.${edit?' Log them live, type them in, or import the replay on the Parse page.':''}</p>${edit?rgH(gmRg(g)):''}</section>`;
  const k1=mvRGB(c1).join(','),k2=mvRGB(c2).join(','),k0='120,116,140',sel=sco.mvRd;let w=0,l=0,prev='';
  // while editing, the tiles follow the table being edited (a change shows at once, before it is saved)
- const src=edit?gmRg(g).rows.slice().sort((p,q)=>p.n-q.n).map(e=>({r:{round_number:e.n},o:{site:e.site},tm:[{side:e.side}],res:e.res})):rs.map(r=>{const o=roundFor(g,r);return{r,o,tm:roundTeams(o),res:normRes(o.result)}});
+ const GE=edit||gmHand(g)?gmRg(g):null;
+ if(!edit&&GE&&gmLvAny(GE))return `<section id="rdsec" class="cd mvc" style="gap:12px">${head}${srView({...GE,sb:null},GE.sw?k2:k1,GE.sw?k1:k2)}</section>`;
+ const src=edit?GE.rows.slice().sort((p,q)=>p.n-q.n).map(e=>({r:{round_number:e.n},o:{site:e.site},tm:[{side:GE.sw?otherSide(e.side):e.side}],res:GE.sw?{W:'L',L:'W'}[e.res]||'':e.res})):rs.map(r=>{const o=roundFor(g,r);return{r,o,tm:roundTeams(o),res:normRes(o.result)}});
  const L=src.map(x=>{if(x.res==='W')w++;if(x.res==='L')l++;return{...x,run:w+'-'+l,rc:x.res==='W'?k1:x.res==='L'?k2:k0}});
  const ab=s=>s==='attack'?'ATK':s==='defense'?'DEF':'—';
  const tiles=L.map(x=>{const s=x.tm[0].side,cut=prev&&s&&s!==prev;if(s)prev=s;return `${cut?'<i aria-hidden="true"></i>':''}<button type="button" data-a="mvrd" data-n="${x.r.round_number}" style="--rc:${x.rc}" aria-pressed="${sel===x.r.round_number}" title="Round ${x.r.round_number}: ${x.res==='W'?esc(g.team):x.res==='L'?esc(g.opponent):'not set'}${x.o.site?', '+esc(x.o.site):''}"><b>${x.r.round_number}</b><small>${ab(s)}</small><em>${x.res?x.run:'—'}</em></button>`}).join('');
@@ -10365,7 +10376,7 @@ function rgGet(key,src,build){let G=RG.get(key);if(!G||!G.src||G.src.some((x,i)=
 const rgBad=(r,t,j,s)=>{const v=r[t][j];if(!v||v==='N/A')return false;if(!OPS.some(o=>o[0]===v))return true;if(s&&opSide(v)&&opSide(v)!==s)return true;return r[t].some((x,y)=>y!==j&&x&&norm(x)===norm(v))};
 const rgEx=(G,v)=>!!v&&!!G.exK?.has(norm(v));
 const rgNames=G=>[...G.cols.a,...G.cols.b].map(x=>String(x||'').trim()).filter(Boolean);
-const rgOpen=G=>G.fixB?[...G.cols.a.map(x=>String(x||'').trim()).filter(x=>x&&!rgEx(G,x)),G.them]:rgNames(G);
+const rgOpen=G=>G.fixB?[...G.cols.a.map(x=>String(x||'').trim()).filter(x=>x&&!rgEx(G,x)),G.them]:[...rgNames(G),...(G.opening?[G.them]:[])];
 function rgH(G){
  const k=G.key,can=G.can,ops=atk=>OPS.filter(o=>!!o[1]===atk).map(o=>o[0]).sort((a,b)=>a.localeCompare(b));
  const dl=(id,l)=>`<datalist id="${id}">${[...new Set(l)].map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`;
@@ -10377,7 +10388,7 @@ function rgH(G){
  const want=G.target?G.target-G.rows.length:0,cols=4+10+(G.opening?4:0)+(G.strat?1:0)+(can?1:0);
  return `<div id="rg-${k}" class="rgw">${lists}${G.livable&&can?lvPanel(G):''}
  <div class="rgkey"><span class="rga">● ${esc(G.us)}: side shown</span><span class="rgb">● ${esc(G.them)}: other side</span>${G.headEdit&&can&&G.keyTxt?`<span class="mu" style="font-weight:400">${esc(G.keyTxt)}</span>`:G.headEdit&&can?`<span class="mu" style="font-weight:400">${G.headAuto&&G.cols.a.some(Boolean)?'Your columns come from your active players 1 to 5 (Team Settings); type over one for a sub':'Type each of your columns\' player at the top'}${G.roster?' (your roster players are suggested)':''}${G.fixB?'. Their players are 1 to 5. Drag the grip above a name to move your player\'s column. Team OPK and OPD: your team\'s first kill and death (one of your players). Round OPK and OPD: the round\'s first kill and death (one of your players, or '+esc(G.them)+')':''}</span>`:''}</div>
- <div class="rgsc"><table class="rgt rgf"><colgroup><col style="width:30px"><col style="width:52px"><col style="width:46px"><col style="width:9%">${'<col>'.repeat(10)}${G.opening?'<col style="width:7%">'.repeat(4):''}${G.strat?'<col style="width:130px">':''}${can?'<col style="width:34px">':''}</colgroup><thead><tr><th scope="col">#</th><th scope="col">Side</th><th scope="col">W/L</th><th scope="col">Site</th>${[0,1,2,3,4].map(j=>th('a',j)).join('')}${[0,1,2,3,4].map(j=>th('b',j)).join('')}${G.opening?'<th scope="col" title="Our team\'s first kill this round">Team OPK</th><th scope="col" title="Our team\'s first death this round">Team OPD</th><th scope="col" title="The round\'s first kill: one of ours or the other team">Round OPK</th><th scope="col" title="The round\'s first death: one of ours or the other team">Round OPD</th>':''}${G.strat?'<th scope="col" title="The strat we ran this round (from the strat decks on the Strats page)">Strat</th>':''}${can?'<th scope="col"><span style="position:absolute;left:-9999px">Delete</span></th>':''}</tr></thead>
+ <div class="rgsc"><table class="rgt rgf"${G.opening&&G.strat?' style="min-width:1400px"':''}><colgroup><col style="width:30px"><col style="width:52px"><col style="width:46px"><col style="width:9%">${'<col>'.repeat(10)}${G.opening?'<col style="width:7%">'.repeat(4):''}${G.strat?'<col style="width:130px">':''}${can?'<col style="width:34px">':''}</colgroup><thead><tr><th scope="col">#</th><th scope="col">Side</th><th scope="col">W/L</th><th scope="col">Site</th>${[0,1,2,3,4].map(j=>th('a',j)).join('')}${[0,1,2,3,4].map(j=>th('b',j)).join('')}${G.opening?'<th scope="col" title="Our team\'s first kill this round">Team OPK</th><th scope="col" title="Our team\'s first death this round">Team OPD</th><th scope="col" title="The round\'s first kill: one of ours or the other team">Round OPK</th><th scope="col" title="The round\'s first death: one of ours or the other team">Round OPD</th>':''}${G.strat?'<th scope="col" title="The strat we ran this round (from the strat decks on the Strats page)">Strat</th>':''}${can?'<th scope="col"><span style="position:absolute;left:-9999px">Delete</span></th>':''}</tr></thead>
  <tbody>${G.rows.map((r,i)=>rgRow(G,r,i,lst,cn)).join('')||`<tr><td colspan="${cols}" class="mu" style="padding:8px">No rounds yet.${can?' Add them below.':''}</td></tr>`}</tbody></table></div>
  ${can?`<div class="row wrap" style="gap:8px;align-items:center"><button class="no rgad" data-a="rgadd" data-rg="${k}">+ Add round</button>${want>1?`<button class="no rgad" data-a="rgadd" data-rg="${k}" data-n="${want}" title="Add the ${want} rounds still missing for the score">+${want}</button>`:''}<span class="mu" style="font-size:12px">Type straight in: operators, site${G.opening?', opening kills and deaths':''}. N/A when there's no answer. Enter moves down. Click Side and W/L to change them; the side flips at the half by itself. Saves as you go.</span></div>`:''}
  ${G.trades?rgDtH(G):''}${G.sbable?rgSbH(G):''}</div>`;
@@ -10398,9 +10409,9 @@ function rgDtH(G){
 // the strat picker: the strats for the round's map, our side and site first, then the map's other sites
 function rgStSel(G,r,i){
  const sd=G.stSide?G.stSide(r):r.side,o=STP[G.stTid],f=sd?stFor(G.stTid,G.map,sd,r.site):{hit:[],any:[],rest:[],all:[]},cur=r.st||'',id=`rgST-${G.key}-${i}`;
- const ph=!o||!o.rows?'Loading…':!sd?'Pick the side first':!f.all.length?'No strats yet':r.site&&!f.hit.length&&!f.any.length?'No strats for this site':'type to search',bad=!!cur&&f.all.length&&!f.all.some(x=>x.name===cur);
+ const ph=!o||!o.rows?'Loading…':!sd?'Pick the side first':!f.all.length?'No strats yet':r.site&&!f.hit.length?'None for this site':'type to search',bad=!!cur&&f.all.length&&!f.all.some(x=>x.name===cur);
  const opt=(x,l)=>`<option value="${esc(x.name)}" label="${esc(l)}"></option>`;
- return `<input class="fi rgst${bad?' rgbad':''}" data-st="1" data-rg="${G.key}" data-i="${i}" list="${id}" maxlength="120" value="${esc(cur)}" placeholder="${ph}" title="${esc(bad?cur+' is not in the strat list':cur)}" aria-label="Round ${r.n}: strat" autocomplete="off"${G.can?'':' disabled'}><datalist id="${id}">${(r.site?f.hit:[...f.hit,...f.rest]).map(x=>opt(x,stCap(x.site)||'')).join('')}${f.any.map(x=>opt(x,(stCap(x.site)||'Vault')+' · any site')).join('')}</datalist>`;
+ return `<input class="fi rgst${bad?' rgbad':''}" data-st="1" data-rg="${G.key}" data-i="${i}" list="${id}" maxlength="120" value="${esc(cur)}" placeholder="${ph}" title="${esc(bad?cur+' is not in the strat list':cur)}" aria-label="Round ${r.n}: strat" autocomplete="off"${G.can?'':' disabled'}><datalist id="${id}">${(r.site&&f.hit.length?f.hit:r.site?[]:f.rest).map(x=>opt(x,stCap(x.site)||'')).join('')}${f.any.map(x=>opt(x,(stCap(x.site)||'Vault')+' · any site')).join('')}${r.site&&!f.hit.length?f.rest.map(x=>opt(x,(stCap(x.site)||'')+' · other site')).join(''):''}</datalist>`;
 }
 document.addEventListener('change',e=>{const t=e.target;if(!t.dataset?.st||!t.classList.contains('rgst'))return;const G=RG.get(t.dataset.rg),i=+t.dataset.i,r=G?.rows[i];if(!r||!G.can)return;
  const sd=G.stSide?G.stSide(r):r.side,all=sd?stFor(G.stTid,G.map,sd,r.site).all:[],v=t.value.trim(),k=all.find(x=>norm(x.name)===norm(v))||all.find(x=>norm(x.name).startsWith(norm(v))&&v.length>=3);
@@ -10604,7 +10615,7 @@ function sfMove(from,to){
 function rgMoveCol(G,t,from,to){
  if(from===to||!(from>=0&&from<5&&to>=0&&to<5))return;const mv=a=>{const x=a.splice(from,1)[0];a.splice(to,0,x);return a};
  mv(G.cols[t]);G.headAuto=false;
- G.rows.forEach(r=>{mv(r[t]);if(t==='a'&&r.dt&&Object.keys(r.dt).length){const o=mv([0,1,2,3,4].map(j=>r.dt[j]));r.dt={};o.forEach((v,j)=>{if(v)r.dt[j]=v})}rgQueue(G,r)});
+ G.rows.forEach(r=>{mv(r[t]);if(t==='a'&&r.dt&&Object.keys(r.dt).length){const o=mv([0,1,2,3,4].map(j=>r.dt[j]));r.dt={};o.forEach((v,j)=>{if(v)r.dt[j]=v})}if(t==='a'&&r.lg?.length){const at=mv([0,1,2,3,4]);r.lg.forEach(e=>{if(e.j>=0)e.j=at.indexOf(e.j)})}rgQueue(G,r)});
  if(G.sb){const at=mv([0,1,2,3,4]);G.sb.forEach(x=>{if(x.t===t)x.j=at.indexOf(x.j)});asSoon('rgsb:'+G.key,()=>G.saveSb(G),400)}
  if(G.saveHead)asSoon('rgh:'+G.key,()=>G.saveHead(G),300);rgPaint(G)}
 // Enter goes to the same box in the next round, like a spreadsheet
@@ -10632,7 +10643,7 @@ const RG_A={
  ocrrg:d=>{const G=RG.get(d.rg);if(G)ocrOpen('scrim',G)},ocrsb:()=>ocrOpen('game'),ocrswap:()=>{if(!ocr?.rows)return;ocr.swap=!ocr.swap;ocrSlots();ocrPaint()},ocragain:()=>{if(!ocr)return;if(ocr.img)URL.revokeObjectURL(ocr.img);ocr.img=null;ocr.rows=null;ocrPaint()},ocrx:()=>$('#dlg').close(),ocrgo:()=>ocrApply(),rgsb:d=>{const G=RG.get(d.rg);if(!G)return;G.sb=[];rgPaint(G);asSoon('rgsb:'+G.key,()=>G.saveSb(G),300)},
  rgsbx:d=>{const G=RG.get(d.rg);if(!G||!confirm('Remove this map\'s scoreboard?'))return;G.sb=null;rgPaint(G);asSoon('rgsb:'+G.key,()=>G.saveSb(G),100)}
 };
-// LIVE ROUND LOGGING (scrims): a Kill and a Death button under each of our 5 players, clicked while the round is played.
+// LIVE ROUND LOGGING (scrims, and games without a replay): a Kill and a Death button under each of our 5 players, clicked while the round is played.
 // Each click is kept on the round (live_log: [{id,s,t,e:'k'|'d',j,n}], t = seconds since prep started, s = click order).
 // From the log: Round OPK/OPD (the round's first kill or death), Team OPK/OPD (our first kill and first death), Died for
 // each of ours, Traded when a teammate got a kill within 10 seconds of the death (and who), and the map's scoreboard
@@ -10739,11 +10750,12 @@ const LV_A={
 // SCRIM ROUNDS: kept per scrim and map; the column players and the scoreboard sit on the scrim's map row
 const scrRgErr=e=>/\bdefused(_by)?\b/i.test(e.message)&&/schema cache|does not exist/i.test(e.message)?'Defuses need a database update. Paste stage69.sql into the Supabase SQL Editor and run it.':/\bplant(ed_by)?\b/i.test(e.message)&&/schema cache|does not exist/i.test(e.message)?'Plants need a database update. Paste stage68.sql into the Supabase SQL Editor and run it.':/team_opening/i.test(e.message)?'Team OPK and OPD need a database update. Paste stage64.sql into the Supabase SQL Editor and run it.':/deaths/i.test(e.message)?'Deaths and trades need a database update. Paste stage61.sql into the Supabase SQL Editor and run it.':/scrim_rounds|our_players|their_players|scoreboard|schema cache|does not exist/i.test(e.message)?'Scrim rounds need a database update. Paste stage60.sql into the Supabase SQL Editor and run it.':sErr(e);
 const scrMr=m=>(scr.mr||[]).find(x=>norm(x.map)===norm(m));
+const rosCols=ro=>{const pl=(ro||[]).filter(rosActive),num=pl.filter(r=>r.sort_order>=1&&r.sort_order<=5);if(!num.length)return pl.sort(rosOrd).map(r=>r.name);const o=['','','','',''];num.forEach(r=>{if(!o[r.sort_order-1])o[r.sort_order-1]=r.name});return o};
 function scrRg(s,m){
  return rgGet('sc'+s.id.slice(0,8)+squash(m),[scr.rr,scr.mr],()=>{
   const mr=scrMr(m),mine=(scr.rr||[]).filter(x=>x.scrim_id===s.id&&norm(x.map)===norm(m)),sc=parseScore(mr?.score);
   const rows=mine.sort((a,b)=>a.round_number-b.round_number).map(x=>({id:x.id,n:x.round_number,side:x.side||'',res:x.result||'',site:x.site||'',a:rgPad(x.our_ops),b:rgPad(x.their_ops),ok:x.opening_kill||'',od:x.opening_death||'',tk:x.team_opening_kill||'',td:x.team_opening_death||'',tk0:'team_opening_kill' in x,dt:x.deaths&&typeof x.deaths==='object'?{...x.deaths}:{},dt0:!!x.deaths,lg:Array.isArray(x.live_log)?x.live_log.map(e=>({...e})):[],lg0:'live_log' in x,pl:x.plant||'',pb:x.planted_by||'',pl0:'plant' in x,df:!!x.defused,db:x.defused_by||'',df0:'defused' in x,st:x.strat||'',st0:'strat' in x}));
-  return{rows,sid:s.id,map:m,us:cur?.name||'Us',them:s.opponent,cols:{a:mr?.our_players?.some(Boolean)?rgPad(mr.our_players):rgPad((()=>{const pl=(scr.roster||[]).filter(r=>(r.kind||'player')==='player'),num=pl.filter(r=>r.sort_order>=1&&r.sort_order<=5);if(!num.length)return pl.sort(rosOrd).map(r=>r.name);const o=['','','','',''];num.forEach(r=>{if(!o[r.sort_order-1])o[r.sort_order-1]=r.name});return o})()),b:[1,2,3,4,5].map(i=>'Opp '+i)},headAuto:!mr?.our_players?.some(Boolean),exK:new Set((scr.roster||[]).filter(r=>r.kind==='ex').flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))]))),fixB:true,trades:true,headEdit:true,opening:true,sbable:true,livable:true,strat:true,stTid:scr.tid,sb:Array.isArray(mr?.scoreboard)?mr.scoreboard.map(x=>({...x})):null,
+  return{rows,sid:s.id,map:m,us:cur?.name||'Us',them:s.opponent,cols:{a:mr?.our_players?.some(Boolean)?rgPad(mr.our_players):rgPad(rosCols(scr.roster)),b:[1,2,3,4,5].map(i=>'Opp '+i)},headAuto:!mr?.our_players?.some(Boolean),exK:new Set((scr.roster||[]).filter(r=>r.kind==='ex').flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))]))),fixB:true,trades:true,headEdit:true,opening:true,sbable:true,livable:true,strat:true,stTid:scr.tid,sb:Array.isArray(mr?.scoreboard)?mr.scoreboard.map(x=>({...x})):null,
    roster:(scr.roster||[]).filter(rosActive).sort(rosOrd).map(r=>r.name),can:canEditScr(),target:sc?sc.a+sc.b:0,
    sites:[...siteDefaults(m),...mine.map(x=>x.site).filter(Boolean)],save:scrRgSave,del:scrRgDel,saveHead:G=>scrMrUp(G,{our_players:G.cols.a}),saveSb:G=>scrMrUp(G,{scoreboard:G.sb?G.sb.map(x=>({...x,name:G.cols[x.t][x.j]||''})):null})}});
 }
@@ -10897,7 +10909,7 @@ function gmTrH(g,T1,T2,c1,c2){
  if(!team[0].size&&!team[1].size)return '<div id="trsec"></div>';
  const cols=maps.map((x,i)=>({s:'Map '+(i+1),l:mapCanon(x.map)||x.map||'',cur:x.id===g.id}));
  if(trSel['g'+maps[0].id]==null&&maps.length>1)trSel['g'+maps[0].id]=-1;
- return trWrap(trView('g'+maps[0].id,cols,[{name:T1.name||g.team,col:c1,L:[...team[0].values()]},{name:T2.name||g.opponent,col:c2,L:[...team[1].values()]}].filter(t=>t.L.length),maps.length>1?'From the replays of every map in the series':'From the replay'),'trsec');
+ return trWrap(trView('g'+maps[0].id,cols,[{name:T1.name||g.team,col:c1,L:[...team[0].values()]},{name:T2.name||g.opponent,col:c2,L:[...team[1].values()]}].filter(t=>t.L.length),maps.some(gmHand)?'From replays and the rounds logged live':maps.length>1?'From the replays of every map in the series':'From the replay'),'trsec');
 }
 // a trends card that fails is left out instead of breaking the page
 const trSafe=f=>{try{return f()}catch(e){console.warn('trends',e);return ''}};
@@ -10913,7 +10925,7 @@ function gmTrendR(g){
  const by=new Map();gameRounds(g).forEach(x=>{if(!by.has(x.round_number)||sameName(x.team,g.team))by.set(x.round_number,x)});
  return [...by.values()].map(x=>{const o=roundFor(g,x),f=o.facts||x.facts||null,sd=startNorm(o.side);let open='',ow='';
   if(f&&f.os&&sd){open=f.os===sd?'k':'d';ow=plBare(String((open==='k'?f.ok:f.od)||''))}
-  return{map:mapCanon(g.map)||g.map||'',n:x.round_number,sd,res:normRes(o.result),site:o.site||'',open,ow,D:null,pl:f&&sd?!!f.pl:null,ours:[1,2,3,4,5].flatMap(i=>opNames(o['operator_'+i])),theirs:opNames(o.opponent_operators)}});
+  return{map:mapCanon(g.map)||g.map||'',n:x.round_number,sd,res:normRes(o.result),site:o.site||'',open,ow,D:gmLvD(o),pl:f&&sd&&f.pl!=null?!!f.pl:null,ours:[1,2,3,4,5].flatMap(i=>opNames(o['operator_'+i])),theirs:opNames(o.opponent_operators)}});
 }
 // a game: from each map's scoreboard (Entry K / Entry D), across every map of its series, in this page's team order
 function gmOpH(r,c1,c2){
@@ -10978,31 +10990,119 @@ async function gmPsLoad(g){
  if(m.size){RG.delete('gm'+g.id);if(sco.meditId===g.id)rdPaint(g)}
 }
 async function gmHeadSave(G){
- const g=sco.m.find(x=>x.id===G.gid);if(!g)return;const v={t1_players:G.cols.a.map(x=>String(x||'').trim()),t2_players:G.cols.b.map(x=>String(x||'').trim())};
+ const g=sco.m.find(x=>x.id===G.gid);if(!g)return;const nA=G.cols.a.map(x=>String(x||'').trim()),nB=G.cols.b.map(x=>String(x||'').trim()),v=G.sw?{t1_players:nB,t2_players:nA}:{t1_players:nA,t2_players:nB};
  const q=await sb.from('scout_matches').update(v).eq('id',g.id).select().single();
  if(q.error){const m=/t[12]_players/.test(q.error.message||'')?'Player names on game rounds need a database update. Paste stage79.sql into the Supabase SQL Editor and run it.':scErr(q.error);toast(m);throw new Error(m)}
- Object.assign(g,v);G.headAuto=false;
+ Object.assign(g,v);G.headAuto=false;if(!G.livable)return;
+ // a name put on (or changed on) a column goes onto what was already logged for that column
+ const was=G.nm0||[],ch=nA.map((n,j)=>n&&norm(n)!==norm(was[j])&&!was.some(x=>norm(x)===norm(n))?[was[j]||'P'+(j+1),n]:null).filter(Boolean);G.nm0=[...nA];if(!ch.length)return;
+ const f=v=>ch.find(c=>gmIs(v,c[0]))?.[1]||v;G.rows.forEach(r=>{if(!(r.lg?.length||r.ok||r.od||r.tk||r.td||r.pb||r.db||Object.keys(r.dt||{}).length))return;for(const k of ['ok','od','tk','td','pb','db'])r[k]=f(r[k]);Object.values(r.dt||{}).forEach(x=>{if(x?.by)x.by=f(x.by)});(r.lg||[]).forEach(e=>{if(e.j>=0)e.n=nA[e.j]});rgQueue(G,r)});asSoon('rgsb:'+G.key,()=>gmSbSave(G),900);setTimeout(()=>rgPaint(G),0);
 }
-// GAME ROUNDS in the same grid, seen from the game's first team (a round saved from the other side stays that way)
+// GAMES WITHOUT A REPLAY work like scrims: live log, openings, deaths and trades, plants and defuses, for our team (or the
+// game's first team when neither is ours). A round keeps them in scout_rounds.live: {t: 1 when they are the round's
+// first team's, 2 its second's, lg, ok, od, tk, td, dt, pl, pb, df, db, p: the column players}. From them also come the round's facts
+// (as a replay's) and, for rounds with kills or deaths logged, each player's numbers (player_round_stats, match_id live-…),
+// so every stats page counts them. A replay imported later takes over.
+const gmHand=g=>!!g&&!g.replay_match_id;
+const gmLv=o=>o?.live&&typeof o.live==='object'&&(o.live.t||1)===1?o.live:null;
+const gmLvAny=G=>G.rows.some(r=>r.lg?.length||r.ok||r.od||r.tk||r.td||r.pl||Object.keys(r.dt||{}).length);
+const gmLvD=o=>{const l=gmLv(o);return l&&Object.keys(l.dt||{}).length?Object.entries(l.dt).filter(e=>e[1]&&l.p?.[e[0]]).map(([j,x])=>({n:l.p[j],tr:!!x.t,by:x.by||''})):null};
+async function gmLvClear(tid,ids){const q=await sb.from('player_round_stats').delete().eq('owner_team_id',tid).in('scout_match_id',ids).like('match_id','live-%');if(q.error)console.warn('live rows',q.error.message)}
+// our own roster, for the columns of our games (loaded once; fills the open table when nothing is typed yet)
+function gmTros(g){
+ if(sco.tros)return sco.tros;if(sco.trosP)return [];const s=sco;
+ s.trosP=sb.from('team_roster').select('*').eq('team_id',s.tid).then(q=>{if(sco!==s)return;s.tros=q.data||[];
+  RG.forEach(G=>{if(!G.gid||!G.ownT)return;G.roster=s.tros.filter(rosActive).sort(rosOrd).map(r=>r.name);if(G.headAuto&&!G.cols.a.some(Boolean)){G.cols.a=rgPad(rosCols(s.tros));G.nm0=[...G.cols.a]}if(document.getElementById('rg-'+G.key)&&!document.activeElement?.closest?.('.rgw'))rgPaint(G)})});
+ return [];
+}
+// GAME ROUNDS in the same grid, seen from the game's first team (a round saved from the other side stays that way);
+// without a replay, from our team's side whichever way the game lists the teams
 function gmRg(g){
- return rgGet('gm'+g.id,[sco.r],()=>{
+ return rgGet('gm'+g.id,[sco.r,!!g.replay_match_id],()=>{
+  const hand=gmHand(g),usA=!!cur&&(hand?isOwnName(g.team):sameName(g.team,cur.name)),usB=!usA&&!!cur&&(hand?isOwnName(g.opponent):sameName(g.opponent,cur.name)),sw=hand&&usB,g2=sw?{...g,team:g.opponent,opponent:g.team,t1_players:g.t2_players,t2_players:g.t1_players}:g,ownT=hand&&(usA||usB);
   const na=n=>Array(n||0).fill('N/A'),sc=parseScore(g.round_score);
-  const rows=gameRounds(g).map(r=>{const o=roundFor(g,r),tm=roundTeams(o),res=normRes(o.result);return{id:r.id,flip:o!==r,n:r.round_number,side:tm[0].side,res:res==='W'||res==='L'?res:'',site:o.site||'',st:r.strat||'',st0:'strat' in r,a:rgPad([...tm[0].ops,...na(tm[0].na)]),b:rgPad([...tm[1].ops,...na(tm[1].na)])}});
-  const nm=gmNames(g,rows),usA=!!cur&&sameName(g.team,cur.name),usB=!usA&&!!cur&&sameName(g.opponent,cur.name);
-  return{rows,gid:g.id,map:g.map,strat:usA||usB,stTid:sco.tid,stSide:usB?r=>otherSide(r.side):null,us:g.team,them:g.opponent,cols:{a:nm.a,b:nm.b},headEdit:true,headAuto:nm.auto,keyTxt:'Type each column\'s player at the top'+(nm.auto&&(nm.a.some(Boolean)||nm.b.some(Boolean))?' (filled in from the replay)':'')+'; each team\'s Scouting roster is suggested. Drag the grip above a name to move that player\'s column (their operators move with them).',roster:gmRoster(g.team),oppRoster:gmRoster(g.opponent),saveHead:gmHeadSave,opening:false,can:true,renumber:false,target:sc?sc.a+sc.b:0,open:true,
-   sites:[...siteDefaults(g.map),...new Set(sco.r.filter(x=>mapCanon(x.map)===mapCanon(g.map)).map(x=>(x.site||'').trim()).filter(Boolean))],save:gmRgSave,del:gmRgDel,after:()=>{const g2=sco.m.find(x=>x.id===g.id);if(g2)setTimeout(()=>rdPaint(g2),0)}}});
+  const rows=gameRounds(g).map(r=>{const o=roundFor(g2,r),tm=roundTeams(o),res=normRes(o.result),l=gmLv(o)||{};return{id:r.id,flip:o!==r,n:r.round_number,side:tm[0].side,res:res==='W'||res==='L'?res:'',site:o.site||'',st:r.strat||'',st0:'strat' in r,a:rgPad([...tm[0].ops,...na(tm[0].na)]),b:rgPad([...tm[1].ops,...na(tm[1].na)]),
+   lv0:!!gmLv(o),lg:(l.lg||[]).map(e=>({...e})),ok:l.ok||'',od:l.od||'',tk:l.tk||'',td:l.td||'',dt:l.dt?JSON.parse(JSON.stringify(l.dt)):{},pl:l.pl||'',pb:l.pb||'',df:!!l.df,db:l.db||'',ps0:(l.lg||[]).some(e=>e.e!=='p')}});
+  const nm=gmNames(g2,rows),ro=ownT?gmTros(g):[];if(ownT&&nm.auto&&!nm.a.some(Boolean))nm.a=rgPad(rosCols(ro));
+  return{rows,gid:g.id,map:g.map,strat:usA||usB,stTid:sco.tid,stSide:usB&&!sw?r=>otherSide(r.side):null,sw,ownT,us:g2.team,them:g2.opponent,nm0:[...nm.a],cols:{a:nm.a,b:nm.b},headEdit:true,headAuto:nm.auto,keyTxt:'Type each column\'s player at the top'+(nm.auto&&(nm.a.some(Boolean)||nm.b.some(Boolean))?(hand?' (filled in from your active players 1 to 5; type over one for a sub)':' (filled in from the replay)'):'')+'; each team\'s '+(ownT?'':'Scouting ')+'roster is suggested. Drag the grip above a name to move that player\'s column (their operators move with them).',roster:ownT&&ro.length?ro.filter(rosActive).sort(rosOrd).map(r=>r.name):gmRoster(g2.team),oppRoster:gmRoster(g2.opponent),saveHead:gmHeadSave,saveSb:gmSbSave,opening:hand,trades:hand,livable:hand,can:canEditS(),renumber:false,target:sc?sc.a+sc.b:0,open:true,
+   sites:[...siteDefaults(g.map),...new Set(sco.r.filter(x=>mapCanon(x.map)===mapCanon(g.map)).map(x=>(x.site||'').trim()).filter(Boolean))],save:gmRgSave,del:gmRgDel,after:()=>setTimeout(()=>gmAround(g.id),0)}});
+}
+// the round tiles and score line around the open table are redrawn without touching the table, so typing keeps its place
+function gmAround(id){
+ const g=sco?.m?.find(x=>x.id===id),s=$('#rdsec'),w=s?.querySelector(':scope > .rgw');if(!g||!s||sco.matchId!==id)return;if(!w||sco.meditId!==id)return rdPaint(g);
+ const t=document.createElement('div');t.innerHTML=rdView(g,...mvColors(g.team,g.opponent),true);const n=t.firstElementChild,k=[...n.children],i=k.findIndex(x=>x.classList.contains('rgw'));
+ [...s.children].forEach(x=>{if(x!==w)x.remove()});k.slice(0,i).forEach(x=>w.before(x));k.slice(i+1).reverse().forEach(x=>w.after(x));s.style.cssText=n.style.cssText;
+ setTimeout(()=>scoreRepair(sco,true),0);const q=$('#wrtop');if(q)q.innerHTML=wrongTop(g);
+}
+const gmIs=(a,b)=>!!String(a||'').trim()&&!isNA(a)&&norm(a)===norm(b);
+// what a round says, in the shape a replay's facts have
+function gmFacts(G,r){
+ const ours=v=>G.cols.a.some(n=>gmIs(v,n)),has=v=>!!String(v||'').trim()&&!isNA(v),KD=lvSort(r.lg).filter(e=>e.e!=='p'),f={v:1,live:true};if(!KD.length&&!has(r.ok)&&!has(r.od)&&!r.pl)return null;
+ const w=ours(r.ok)?'k':ours(r.od)?'d':has(r.ok)?'d':has(r.od)?'k':'';
+ if(w&&r.side){f.os=w==='k'?r.side:otherSide(r.side);const nm=v=>has(v)&&!gmIs(v,G.them)?v:'',op=(v,t)=>{const j=G.cols[t].findIndex(n=>gmIs(v,n));return j>=0&&!isNA(r[t][j])?r[t][j]:''};
+  f.ok=nm(r.ok);f.od=nm(r.od);f.oko=op(r.ok,w==='k'?'a':'b');f.odo=op(r.od,w==='k'?'b':'a');
+  if(w==='d'){const j=G.cols.a.findIndex(n=>gmIs(r.od,n));f.tr=!!r.dt?.[j]?.t}else{const k=KD[0];f.tr=!!(k&&k.e==='k'&&k.t!=null&&KD.some(e=>e.e==='d'&&e.j===k.j&&e.t!=null&&e.t>=k.t&&e.t-k.t<=LV_TRADE))}
+  const t=KD[0]?.t;if(t!=null&&t>=LV_PREP&&t<=LV_PREP+LV_ACT){f.at=Math.round(LV_PREP+LV_ACT-t);f.oe=Math.round(t-LV_PREP)}}
+ if(r.pl==='yes'||KD.length)f.pl=r.pl==='yes';if(r.df)f.df=true;return f;
+}
+// each of our players' numbers in a round logged live
+function gmPsRows(G,g,r){
+ const KD=(r.lg||[]).filter(e=>e.e!=='p'),seen=new Set(),out=[];if(!KD.length)return out;
+ G.cols.a.forEach((n,j)=>{n=String(n||'').trim();if(!n||isNA(n)||seen.has(norm(n)))return;seen.add(norm(n));
+  const k=KD.filter(e=>e.e==='k'&&e.j===j).length,x=r.dt?.[j],d=x||KD.some(e=>e.e==='d'&&e.j===j)?1:0,pl=r.pl==='yes'&&r.side!=='defense'&&gmIs(r.pb,n)?1:0,df=r.df&&r.side!=='attack'&&gmIs(r.db,n)?1:0,op=r.a[j];
+  out.push({owner_team_id:sco.tid,scout_match_id:g.id,match_id:'live-'+g.id,round_number:r.n,match_date:g.match_date,map:g.map,player_username:n,team_name:G.us,is_our_team:!!G.ownT,user_id:G.ownT?(sco.tros||[]).find(q=>rosNames(q).some(y=>norm(y)===norm(n)))?.linked_user_id||null:null,operator:op&&!isNA(op)?op:'',side:r.side||'',kills:k,deaths:d,headshots:null,kost_point:k>0||!d||!!x?.t||!!pl||!!df,tok:gmIs(r.tk,n),tod:gmIs(r.td,n),rok:gmIs(r.ok,n),rod:gmIs(r.od,n),traded:!!x?.t,trade_kills:Object.values(r.dt||{}).filter(y=>y&&y.t&&gmIs(y.by,n)).length,plants:pl,defuses:df})});
+ return out;
+}
+async function gmPsSave(G,g,r){
+ const rows=gmPsRows(G,g,r);if(!rows.length&&!r.ps0)return;
+ const d=await sb.from('player_round_stats').delete().eq('owner_team_id',sco.tid).eq('scout_match_id',g.id).eq('round_number',r.n).like('match_id','live-%');if(d.error)throw new Error(scErr(d.error));
+ if(rows.length){const q=await sb.from('player_round_stats').insert(rows);if(q.error)throw new Error(/headshots/.test(q.error.message||'')?GM_SQL:scErr(q.error))}
+ r.ps0=rows.length>0;sco.trd={};
+}
+// the game's scoreboard follows the rounds: kills, deaths and KOST from the rounds logged live, openings and plants from every round
+async function gmSbSave(G){
+ const g=sco.m.find(x=>x.id===G.gid);if(!g)return;if(sco.sbP)await sco.sbP;if(!Array.isArray(sco.sb))return;
+ const sd=G.sw?2:1,have=sbFor(g).filter(x=>x.side===sd),LR=G.rows.filter(r=>(r.lg||[]).some(e=>e.e!=='p')),op=G.rows.some(r=>r.ok||r.od),pl=G.rows.some(r=>r.pl==='yes'),free=new Set([1,2,3,4,5]),ups=[];
+ if(have.some(x=>x.source&&x.source!=='manual'))return;have.forEach(x=>{if(x.player)free.delete(x.slot)});
+ const P=LR.map(r=>gmPsRows(G,g,r));
+ G.cols.a.forEach((n,j)=>{n=String(n||'').trim();if(!n||isNA(n))return;let h=have.find(x=>gmIs(x.player,n)),slot=h?.slot||(free.has(j+1)?j+1:[...free][0]);if(!slot)return;free.delete(slot);h=h||have.find(x=>x.slot===slot)||{};
+  const L=P.map(l=>l.find(x=>gmIs(x.player_username,n))).filter(Boolean),v={...(L.length?{kills:L.reduce((a,x)=>a+x.kills,0),deaths:L.reduce((a,x)=>a+x.deaths,0),kost:Math.round(L.filter(x=>x.kost_point).length/L.length*100)}:{}),...(op?{opening_kills:G.rows.filter(r=>gmIs(r.ok,n)).length,opening_deaths:G.rows.filter(r=>gmIs(r.od,n)).length}:{}),...(pl?{plants:G.rows.filter(r=>r.pl==='yes'&&r.side!=='defense'&&gmIs(r.pb,n)).length}:{})};
+  if(!Object.keys(v).length||(gmIs(h.player,n)&&Object.keys(v).every(k=>h[k]!=null&&+h[k]===v[k])))return;
+  ups.push({owner_team_id:sco.tid,scout_match_id:g.id,side:sd,slot,player:h.player||n,source:'manual',updated_at:new Date().toISOString(),...['kills','deaths','kost','opening_kills','opening_deaths','plants'].reduce((o,k)=>(o[k]=k in v?v[k]:h[k]??null,o),{})})});
+ if(!ups.length)return;const u=await sb.from('scout_scoreboard').upsert(ups,{onConflict:'scout_match_id,side,slot'}).select();if(u.error){toast(scErr(u.error));throw new Error(scErr(u.error))}
+ sco.sb=[...sco.sb.filter(x=>!u.data.some(y=>y.id===x.id)),...u.data];
+ if(sco.matchId===g.id)document.querySelectorAll('#sbsec [data-sb]').forEach(i=>{if(i===document.activeElement)return;const[a,b,k]=i.dataset.sb.split('|'),y=+a===sd&&u.data.find(q=>q.slot===+b);if(y)i.value=y[k]??''});
+}
+const GM_SQL='Live rounds on games need a database update: paste stage85.sql into the Supabase SQL Editor and run it.';let gmNoLive=false;
+// after the plant, for a game's series: the same card scrims have
+function gmPlH(g){
+ const R=[];mvSeriesRows(g).rows.filter(x=>gmHand(x)&&!noMap(x)).forEach(x=>{const G=gmRg(x),rows=G.rows.filter(r=>r.side&&r.res);if(!rows.some(r=>r.pl==='yes'))return;rows.forEach(r=>R.push({map:mapCanon(x.map)||x.map,site:r.site||'',sd:r.side,res:r.res,pl:r.pl==='yes',pb:r.pl==='yes'&&r.side==='attack'&&r.pb?String(r.pb).trim():''}))});
+ if(!R.length)return '';const who=[...rdGrp(R.filter(x=>x.pb),x=>x.pb)].sort((a,b)=>b[1].length-a[1].length),nm=new Set(R.map(x=>x.map));
+ return trWrap(`<h2 style="font-size:15px;font-weight:600">Plants <span class="mu" style="font-weight:400;font-size:12.5px">${nm.size>1?'every map':esc([...nm][0])} · from the Planted box on the rounds</span></h2>${plSplit(R,{who})}`);
+}
+// the strats run in the series
+function gmStH(g){
+ const R=[];mvSeriesRows(g).rows.filter(x=>gmHand(x)&&!noMap(x)).forEach(x=>{const G=gmRg(x);if(G.ownT)G.rows.forEach(r=>R.push({map:mapCanon(x.map)||x.map,sd:r.side,res:r.res,st:String(r.st||'').trim(),site:r.site||'',src:'game',num:r.n}))});
+ const t=stTblH(R,{lib:stpGet(sco.tid)});return t?`<h2 class="oph" style="margin:4px 0 8px">Strats <span class="mu" style="font-size:12.5px;font-weight:400;font-family:Inter,system-ui,sans-serif">this series</span></h2>${t}`:'';
 }
 async function gmRgSave(G,r){
  const g=sco.m.find(x=>x.id===G.gid);if(!g)return;
- const v={team:g.team,opponent:g.opponent,round_number:r.n,side:r.side==='attack'?'Attack':r.side==='defense'?'Defense':'',result:r.res,site:r.site,opponent_operators:r.b.filter(Boolean).join(' ')};r.a.forEach((o,i)=>v['operator_'+(i+1)]=o);
+ if(!r.id)r.flip=!!G.sw;
+ const v={team:G.us,opponent:G.them,round_number:r.n,side:r.side==='attack'?'Attack':r.side==='defense'?'Defense':'',result:r.res,site:r.site,opponent_operators:r.b.filter(Boolean).join(' ')};r.a.forEach((o,i)=>v['operator_'+(i+1)]=o);
  const st=r.flip?flipRound(v):v,row={round_number:st.round_number,side:st.side,result:st.result,site:st.site,opponent_operators:st.opponent_operators};for(let i=1;i<=5;i++)row['operator_'+i]=st['operator_'+i]||'';if(G.strat&&!stNoCol&&(r.st0||r.st))row.strat=r.st||'';
+ const lvA=G.livable&&(r.lv0||gmLvAny({rows:[r]}));
+ if(lvA&&!gmNoLive){row.live={t:r.flip?2:1,lg:r.lg||[],ok:r.ok||'',od:r.od||'',tk:r.tk||'',td:r.td||'',dt:r.dt||{},pl:r.pl||'',pb:r.pb||'',df:!!r.df,db:r.db||'',p:G.cols.a.map(x=>String(x||'').trim())};row.facts=gmFacts(G,r)}
  const old=r.id?sco.r.find(x=>x.id===r.id):null;
  const put=()=>old?sb.from('scout_rounds').update(row).eq('id',r.id).select().single():sb.from('scout_rounds').insert({...row,owner_team_id:sco.tid,match_id:matchId(g),round_date:g.match_date,map:g.map,team:g.team,opponent:g.opponent,league:g.league||''}).select().single();
  let w=await put();
  if(w.error&&'strat' in row&&/strat/i.test(w.error.message||'')){stNoCol=true;toast('The strat needs a database update: paste stage82.sql into the Supabase SQL Editor and run it. The round itself is saved.');delete row.strat;w=await put()}
+ if(w.error&&'live' in row&&/\blive\b|\bfacts\b/i.test(w.error.message||'')){gmNoLive=true;toast(GM_SQL+' The round itself is saved.');delete row.live;delete row.facts;w=await put()}
  if(!w.error&&'strat' in (w.data||{}))r.st0=true;
  if(w.error)throw new Error(w.error.code==='23505'?`Round ${r.n} is already saved for this game`:scErr(w.error));
- if(old){const was={...old};Object.assign(old,w.data);await gmStatSync(g,was,old)}else{r.id=w.data.id;sco.r.push(w.data)}
+ if(old){const was={...old};Object.assign(old,w.data);await gmStatSync(g,was,old)}else{r.id=w.data.id;sco.r.push(w.data);if(sco.meditId===g.id)setTimeout(()=>gmAround(g.id),0)}
+ if(row.live){r.lv0=true;await gmPsSave(G,g,r);asSoon('rgsb:'+G.key,()=>gmSbSave(G),700)}
+ // the columns taken from the roster stay with the game once it has rounds
+ if(G.ownT&&G.headAuto&&G.cols.a.some(Boolean)&&gmLvAny(G)){G.headAuto=false;gmHeadSave(G).catch(()=>{})}
  sco._rb=null; // the rounds were changed in place: look them up again for the score
  setTimeout(()=>scoreRepair(sco,true),0)
 }
@@ -11020,7 +11120,7 @@ async function gmStatSync(g,a,b){
 }
 async function gmRgDel(G,r){
  const g=sco.m.find(x=>x.id===G.gid),q=await sb.from('scout_rounds').delete().eq('id',r.id);if(q.error)throw new Error(scErr(q.error));
- if(g?.replay_match_id){const q2=await sb.from('player_round_stats').delete().eq('owner_team_id',sco.tid).eq('scout_match_id',g.id).eq('round_number',r.n);if(q2.error)toast(scErr(q2.error))}
+ if(g?.replay_match_id||r.ps0){const q2=await sb.from('player_round_stats').delete().eq('owner_team_id',sco.tid).eq('scout_match_id',g.id).eq('round_number',r.n);if(q2.error)toast(scErr(q2.error))}
  const i=sco.r.findIndex(x=>x.id===r.id);if(i>=0)sco.r.splice(i,1);sco._rb=null;if(sco.all?.r&&sco.all.r!==sco.r){const j=sco.all.r.findIndex(x=>x.id===r.id);if(j>=0)sco.all.r.splice(j,1)}
 }
 // ---------- TYPEABLE PICK LISTS ----------
@@ -11059,7 +11159,7 @@ document.querySelectorAll('select').forEach(tsMake);
 Object.assign(A,RG_A,LV_A,{trmap:d=>{trSel[d.k]=+d.i;render()},oppuse:d=>{const i=$('#sfo');if(!i)return;i.value=d.n;i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()}});
 const LEAVE=new Set(['navback','go','open','out','savename','sdash','sback','sform','sedit','scancel','sopen','schcancel','updnow','schedule','pmysch','pover','pjournal','pstats','pmystats','pnotes','pmine','aover','astats','ateam','aimport','aparse','asopen','scout','tset','smatch','smback','somap','fixmap','smok','gapopen','gapback','gapfix','tdel','sct','slm','slr','slv','sx','sopp','sotab','soadd','soedit','socancel','cover','strats','stropen','stadd','stedit','stcancel','stback','stview','phub','phopen','gform','gedit','gcancel','gnoteopen','gnotecancel']),leaveOk=()=>!sdirty||(confirm('You have unsaved changes. Leave without saving?')&&!(sdirty=false));
 document.addEventListener('click',e=>{document.querySelectorAll('details.tmenu[open]').forEach(d=>{if(!d.contains(e.target)||e.target.closest('.tmenu-b [data-a]'))d.open=false})});
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||!A[b.dataset.a])return;const a=b.dataset.a;if(boxOff(a)){toast('That is temporarily unavailable.');return}if(autoPending()&&!b.closest('[data-auto]'))await autoFlush();else if(LEAVE.has(a)&&sdirty&&document.querySelector('[data-auto]'))await autoFlush();if(LEAVE.has(a)&&!leaveOk())return;if(view==='dash'&&b.closest('.dgr'))deckFresh();if(RD_ACTS.has(a))rdWith(()=>A[a](b.dataset,b));else A[a](b.dataset,b);if(AUTO_AFTER.has(a))setTimeout(()=>{const f=document.querySelector('[data-auto]');if(f)autoQueue(f,250)},0)});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||!A[b.dataset.a])return;const a=b.dataset.a;if(boxOff(a)){toast('That is temporarily unavailable.');return}if(/^(lv[a-z]+|rgadd)$/.test(a)){/* live logging never waits for a save: the click's time counts, and saves queue behind it */}else if(autoPending()&&!b.closest('[data-auto]'))await autoFlush();else if(LEAVE.has(a)&&sdirty&&document.querySelector('[data-auto]'))await autoFlush();if(LEAVE.has(a)&&!leaveOk())return;if(view==='dash'&&b.closest('.dgr'))deckFresh();if(RD_ACTS.has(a))rdWith(()=>A[a](b.dataset,b));else A[a](b.dataset,b);if(AUTO_AFTER.has(a))setTimeout(()=>{const f=document.querySelector('[data-auto]');if(f)autoQueue(f,250)},0)});
 window.addEventListener('beforeunload',e=>{if(sdirty||sco?.lp?.running||rxBusy()){e.preventDefault();e.returnValue=''}});
 document.addEventListener('input',e=>{if(e.target.closest('[data-dirty]'))sdirty=true;if(e.target.dataset.c==='tsx'){const v=normHex(e.target.value);document.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===v))}if(e.target.dataset.c==='scq'){sco.q=e.target.value;const l=$('#scl');if(l)l.innerHTML=homeCards()}if(e.target.dataset.c==='stq'){stra.q=e.target.value;const l=$('#stl');if(l)l.innerHTML=stratCards()}if(e.target.dataset.c==='hex'){const v=normHex(e.target.value);if(v){fm.color=v;document.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===v));$('#lp').innerHTML=tile({color:v,name:$('#tn').value||'?'},56)}}if(e.target.dataset.c==='filter'){const q=e.target.value.toLowerCase();document.querySelectorAll('[data-s]').forEach(x=>x.hidden=!x.dataset.s.includes(q))}});
 document.addEventListener('input',e=>{if(e.target.id==='sfo'){const x=$('#sfoh');if(x)x.innerHTML=oppHint(e.target.value)}});
