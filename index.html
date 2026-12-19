@@ -744,6 +744,8 @@ function scoNew(o){
   const out=a.filter(x=>inTeamDR(r,x[col[k]]));cache[k]={a,n:a.length,key,out};return out}}));
  Object.defineProperty(s,'all',{enumerable:false,get:()=>raw});return s;
 }
+// a series made before its maps are known is one game row with this in place of the map; the first map (from the veto or Add a map) takes it over
+const NOMAP='No map yet',noMap=r=>r?.map===NOMAP;
 const scAll=k=>sco?.all?.[k]||sco?.[k]||[];
 let siteSet=null,allScout=[],me=null,teams=[],mem={},allMem=[],profs=[],invs=[],cur=null,view='dash',viewing=false,fm=null,sel=null,mode='in',scr=null,sch=null,pl=null,ros=null,an=null,stra=null,cov=null,sco=null,rost=null,sdirty=false;
 // Owner view: the owner or an admin can switch it off on their profile to see the site as their team roles alone;
@@ -1751,7 +1753,7 @@ async function openAnalyst(page){
  rsLoadAn();{const s0=an;scrPlLoad(s0.tid).catch(()=>s0.sp||null).then(x=>{s0.sp=x;if(an===s0)aSpPaint()})}
  const s=an,tid=s.tid,sig=()=>JSON.stringify([s.err,s.list,s.res,s.games]),was=s.list?sig():'';let[r,m,gm,gt]=await Promise.all([sb.from('scrims').select('*').eq('team_id',tid),sb.from('scrim_map_results').select('*').eq('team_id',tid),allRows(()=>sb.from('scout_matches').select('*').eq('owner_team_id',tid).order('id')),sb.from('scout_teams').select('*').eq('owner_team_id',tid)]);
  {const k=new Set([cur.name,...(cur.aliases||[]),cur.liquipedia].filter(Boolean).map(norm));(gt.data||[]).filter(t=>t.site_team_id===tid).forEach(t=>[t.name,...(t.aliases||[])].forEach(x=>x&&k.add(norm(x))));
-  const rows=tdrRows(tid,gm.error?[]:gm.data||[],'match_date');s.ourK=k;s.sTeams=gt.data||[];s.gmAll=rows;rows.forEach(g=>{const us=k.has(norm(g.team)),them=k.has(norm(g.opponent));g._us=us===them?null:us});s.games=rows.map(g=>{const us=k.has(norm(g.team)),them=k.has(norm(g.opponent));if(us===them)return null;const sc=parseScore(g.round_score),sw=!us;const bans=[g.our_atk_ban,g.our_def_ban,g.opp_atk_ban,g.opp_def_ban].map(x=>String(x||'').trim()).filter(Boolean);
+  const rows=tdrRows(tid,gm.error?[]:gm.data||[],'match_date').filter(g=>!noMap(g));s.ourK=k;s.sTeams=gt.data||[];s.gmAll=rows;rows.forEach(g=>{const us=k.has(norm(g.team)),them=k.has(norm(g.opponent));g._us=us===them?null:us});s.games=rows.map(g=>{const us=k.has(norm(g.team)),them=k.has(norm(g.opponent));if(us===them)return null;const sc=parseScore(g.round_score),sw=!us;const bans=[g.our_atk_ban,g.our_def_ban,g.opp_atk_ban,g.opp_def_ban].map(x=>String(x||'').trim()).filter(Boolean);
    const n0=v=>v==null||v===''?null:+v,T=k=>n0(g[(sw?'t2_':'t1_')+k]),O=k=>n0(g[(sw?'t1_':'t2_')+k]);let sides=null;
    if([T('atk'),T('def'),O('atk'),O('def')].some(v=>v!=null))sides={aw:T('atk')||0,dw:T('def')||0,al:O('def')||0,dl:O('atk')||0};
    else{const sp=parseScore(g.split_score),st=startNorm(g.start_side);if(sc&&sp&&st)sides=sideOf({score:sw?sc.b+'-'+sc.a:sc.a+'-'+sc.b,split:sw?sp.b+'-'+sp.a:sp.a+'-'+sp.b,started_on:sw?otherSide(st):st})}
@@ -3582,7 +3584,7 @@ async function openPrep(kind){
  const [t,m,r,l]=await Promise.all([q('scout_teams'),allRows(()=>q('scout_matches').order('id')),allRows(()=>q('scout_rounds').order('id')),allRows(()=>q('prep_logs').order('id')),prepBpLoad()]);
  if(prep!==p)return;
  const bad=t.error||m.error||r.error;
- Object.assign(p,{loaded:true,err:bad?scErr(bad):l.error?prepErr(l.error):'',teams:(t.data||[]).sort((a,b)=>a.name.localeCompare(b.name)),m:m.data||[],r:r.data||[],logs:l.error?[]:l.data||[]});
+ Object.assign(p,{loaded:true,err:bad?scErr(bad):l.error?prepErr(l.error):'',teams:(t.data||[]).sort((a,b)=>a.name.localeCompare(b.name)),m:(m.data||[]).filter(g=>!noMap(g)),r:r.data||[],logs:l.error?[]:l.data||[]});
  if(view==='prep')render();
 }
 // map blueprints are shared by the whole site
@@ -3791,7 +3793,7 @@ async function prepFetch(tid){
  const p=prep;if(p.busy)return;p.busy=true;const q=t=>sb.from(t).select('*').eq('owner_team_id',tid);
  const [t,m,r,l]=await Promise.all([q('scout_teams'),allRows(()=>q('scout_matches').order('id')),allRows(()=>q('scout_rounds').order('id')),allRows(()=>q('prep_logs').order('id')),prepBpLoad()]);
  p.busy=false;if(prep!==p)return;const bad=t.error||m.error||r.error;
- Object.assign(p,{loaded:true,err:bad?scErr(bad):'',teams:(t.data||[]).sort((a,b)=>a.name.localeCompare(b.name)),m:m.data||[],r:r.data||[],logs:l.error?[]:l.data||[]});
+ Object.assign(p,{loaded:true,err:bad?scErr(bad):'',teams:(t.data||[]).sort((a,b)=>a.name.localeCompare(b.name)),m:(m.data||[]).filter(g=>!noMap(g)),r:r.data||[],logs:l.error?[]:l.data||[]});
  if(tiLive())render();
 }
 function tiStB(k){
@@ -7324,7 +7326,7 @@ const flipPair=s=>{const p=parseScore(s);return p?p.b+'-'+p.a:''};
 const startNorm=s=>{const k=norm(s);return k.startsWith('a')?'attack':k.startsWith('d')?'defense':''};
 function oppRows(t){
  const k=scKeys(t);
- return sco.m.filter(r=>k.has(norm(r.team))||k.has(norm(r.opponent))).map(r=>{const same=k.has(norm(r.team)),res=normRes(r.result),st=startNorm(r.start_side);return{r,same,date:r.match_date,map:r.map,foe:same?r.opponent:r.team,res:same?res:res==='W'?'L':res==='L'?'W':res,score:same?r.round_score:flipPair(r.round_score),split:same?r.split_score:flipPair(r.split_score),start:same?st:st==='attack'?'defense':st==='defense'?'attack':'',ot:same?startNorm(r.ot_start):{attack:'defense',defense:'attack'}[startNorm(r.ot_start)]||'',atk:same?r.our_atk_ban:r.opp_atk_ban,def:same?r.our_def_ban:r.opp_def_ban}}).sort((a,b)=>b.date.localeCompare(a.date));
+ return sco.m.filter(r=>!noMap(r)&&(k.has(norm(r.team))||k.has(norm(r.opponent)))).map(r=>{const same=k.has(norm(r.team)),res=normRes(r.result),st=startNorm(r.start_side);return{r,same,date:r.match_date,map:r.map,foe:same?r.opponent:r.team,res:same?res:res==='W'?'L':res==='L'?'W':res,score:same?r.round_score:flipPair(r.round_score),split:same?r.split_score:flipPair(r.split_score),start:same?st:st==='attack'?'defense':st==='defense'?'attack':'',ot:same?startNorm(r.ot_start):{attack:'defense',defense:'attack'}[startNorm(r.ot_start)]||'',atk:same?r.our_atk_ban:r.opp_atk_ban,def:same?r.our_def_ban:r.opp_def_ban}}).sort((a,b)=>b.date.localeCompare(a.date));
 }
 const oppSide=x=>{const r=x.r;if(r.t1_atk!=null&&r.t2_atk!=null){const n=v=>v||0,a={aw:n(r.t1_atk)+n(r.t1_ot_atk),al:n(r.t2_def)+n(r.t2_ot_def),dw:n(r.t1_def)+n(r.t1_ot_def),dl:n(r.t2_atk)+n(r.t2_ot_atk)};return x.same?a:{aw:a.dl,al:a.dw,dw:a.al,dl:a.aw}}return sideOf({score:x.score,split:x.split,started_on:x.start,ot_side:x.ot})};
 function oppMaps(rows){
@@ -7654,7 +7656,7 @@ const flipSide=s=>{const k=startNorm(s);return k==='attack'?'Defense':k==='defen
 const flipMatch=r=>{const v=normRes(r.result);return{...r,team:r.opponent,opponent:r.team,start_side:flipSide(r.start_side),our_atk_ban:r.opp_atk_ban,our_def_ban:r.opp_def_ban,opp_atk_ban:r.our_atk_ban,opp_def_ban:r.our_def_ban,split_score:flipPair(r.split_score)||r.split_score,round_score:flipPair(r.round_score)||r.round_score,result:v==='W'?'L':v==='L'?'W':r.result}};
 const flipVeto=r=>{const o={...r,team:r.opponent,opponent:r.team};for(const f of ['ban_1','ban_2','ban_3','ban_4','pick','pick_2']){o['t1_'+f]=r['t2_'+f];o['t2_'+f]=r['t1_'+f]}return o};
 const flipRound=r=>{const mine=opNames(r.opponent_operators),o={...r,team:r.opponent,opponent:r.team,ban_1:r.ban_2,ban_2:r.ban_1,side:flipSide(r.side),result:{w:'L',l:'W',win:'L',loss:'W'}[norm(r.result)]||r.result,opponent_operators:[1,2,3,4,5].map(i=>r['operator_'+i]).filter(Boolean).join(' ')};for(let i=0;i<5;i++)o['operator_'+(i+1)]=mine[i]||'';return o};
-function xRows(k,keys){return sco[k].filter(r=>keys.has(norm(r.team))||keys.has(norm(r.opponent))).map(r=>keys.has(norm(r.team))?r:k==='m'?flipMatch(r):k==='v'?flipVeto(r):flipRound(r)).sort((a,b)=>k==='r'?String(a.match_id).localeCompare(String(b.match_id))||a.round_number-b.round_number:String(a[LIB[k].date]).localeCompare(String(b[LIB[k].date])))}
+function xRows(k,keys){return sco[k].filter(r=>!noMap(r)&&(keys.has(norm(r.team))||keys.has(norm(r.opponent)))).map(r=>keys.has(norm(r.team))?r:k==='m'?flipMatch(r):k==='v'?flipVeto(r):flipRound(r)).sort((a,b)=>k==='r'?String(a.match_id).localeCompare(String(b.match_id))||a.round_number-b.round_number:String(a[LIB[k].date]).localeCompare(String(b[LIB[k].date])))}
 async function xExport(b){
  const x=sco.x;
  if(!x.teams.size)return toast('Tick at least one opponent');
@@ -8170,14 +8172,13 @@ async function lpScan(){
 // Game Deck import: this team's own games from its Liquipedia team page or from an event page, or one typed in
 function gdImpH(){
  const g=sco.gdi||{},busy=sco.lp?.running;
- if(!g.open)return '<div class="row wrap" style="gap:8px;margin-bottom:12px"><button class="go" data-a="gdiopen" data-k="link">Import our games</button><button class="no" data-a="gdiopen" data-k="hand">Add a game by hand</button></div>';
+ if(!g.open)return '<div class="row wrap" style="gap:8px;margin-bottom:12px"><button class="go" data-a="gdiopen" data-k="link">Import our games</button><button class="no" data-a="gdiopen" data-k="hand">Create a series</button></div>';
  if(g.open==='link')return `<section class="cd" style="gap:8px;margin-bottom:12px"><h2 style="font-size:15px;font-weight:600">Import our games</h2><p class="mu" style="font-size:12.5px">Paste our team's Liquipedia or OPL page to get every game from the last 12 months, or a Liquipedia, OPL or Challengermode event page to get only that event. Only ${esc(cur.name)}'s games are saved. Games already saved are not added twice.</p>
   <div class="row wrap" style="gap:8px"><input id="gdiu" class="fi" style="flex:1 1 280px;min-width:0" inputmode="url" value="${esc(g.url||lpLinkOf(cur.liquipedia||''))}" placeholder="Liquipedia, OPL or Challengermode link"><button class="go" data-a="gdigo"${busy?' disabled':''}>${busy?'Importing…':'Import'}</button><button class="no" data-a="gdix">Close</button></div></section>`;
- // by hand: like adding a scrim, only the date, opponent and map. Create opens the game to fill in the rest
- return `<form class="cd" data-s="gdhand" style="gap:12px;margin-bottom:12px;max-width:860px"><h2 style="font-size:17px;font-weight:600">Add a game</h2>
+ // by hand: only the date and opponent. Create opens the series page for the veto, maps and the rest
+ return `<form class="cd" data-s="gdhand" style="gap:12px;margin-bottom:12px;max-width:860px"><h2 style="font-size:17px;font-weight:600">Create a series</h2>
   <div class="row wrap" style="gap:12px;align-items:flex-start"><div style="flex:1;min-width:200px"><label for="sfd">Date</label><input id="sfd" class="fi" type="date" required value="${today()}"></div><div style="flex:2;min-width:200px">${scrOppSelect('',sco.teams)}</div></div>
-  <div class="mapd" data-map=""><div class="mph">${mapPhoto('')}</div><div><label for="gdm">Map</label><select id="gdm" class="fi" data-c="mapsel">${mapOptions('')}</select></div></div>
-  <div class="row wrap" style="gap:8px;justify-content:flex-end"><span class="mu" style="font-size:12.5px;flex:1 1 260px">Create opens the game, where you add rounds, score, bans, the veto and more maps. Rounds save as you type, so you can fill them in while the game is played.</span><button type="button" class="no" data-a="gdix">Cancel</button><button class="go">Create game</button></div></form>`;
+  <div class="row wrap" style="gap:8px;justify-content:flex-end"><span class="mu" style="font-size:12.5px;flex:1 1 260px">Create opens the series, where you add the map veto and the maps. Then open a map for its rounds, bans and score.</span><button type="button" class="no" data-a="gdix">Cancel</button><button class="go">Create series</button></div></form>`;
 }
 async function gdImport(){
  const raw=($('#gdiu')?.value||'').trim();(sco.gdi=sco.gdi||{}).url=raw;
@@ -8219,20 +8220,20 @@ async function oAddSave(b){
  sco.m=[...(sco.m||[]),q.data];sco._srv=(sco._srv||0)+1;render();toast('Game added for '+t.name+'.');
 }
 async function gdHand(form){
- const b=form.querySelector('.go'),s=sco,date=$('#sfd')?.value||'',map=$('#gdm')?.value||'';let opp=($('#sfo')?.value||'').trim();
+ const b=form.querySelector('.go'),s=sco,date=$('#sfd')?.value||'';let opp=($('#sfo')?.value||'').trim();
  if(!date||!opp)return toast('Enter a date and choose an opponent');if(b.disabled)return;
- const isNew=opp==='__new';if(isNew)opp=($('#sfon')?.value||'').trim();if(!opp)return toast("Enter the new team's name");if(isOwnName(opp))return toast('That is your own team');if(!map)return toast('Choose a map');
+ const isNew=opp==='__new';if(isNew)opp=($('#sfon')?.value||'').trim();if(!opp)return toast("Enter the new team's name");if(isOwnName(opp))return toast('That is your own team');
  const open=g=>{s.gdi=null;A.smatch({id:g.id});s.meditId=g.id;s.ved=null;render()};
- const had=scAll('m').find(x=>x.match_date===date&&mapCanon(x.map)===mapCanon(map)&&(isOwnName(x.team)&&twinSame(x.opponent,opp)||isOwnName(x.opponent)&&twinSame(x.team,opp)));
- if(had&&!confirm('You already have a game against '+opp+' on '+mapCanon(map)+' that day. Add another one?\n\nCancel opens the one you have.'))return open(had);
+ const had=scAll('m').find(x=>x.match_date===date&&(isOwnName(x.team)&&twinSame(x.opponent,opp)||isOwnName(x.opponent)&&twinSame(x.team,opp)));
+ if(had&&!confirm('You already have a series against '+opp+' that day. Create another one?\n\nCancel opens the one you have.'))return open(had);
  b.disabled=true;let t=s.teams.find(x=>scSame(x,opp));
  if(isNew&&!t){const c=await sb.from('scout_teams').insert({owner_team_id:s.tid,name:opp}).select().single();if(c.error){b.disabled=false;return toast(scErr(c.error))}s.teams.push(t=c.data)}
- const row={owner_team_id:s.tid,match_date:date,team:cur.name,opponent:t?.name||opp,map,source_name:'Manual'};
- // a second game of the same two teams on the same map and day needs its own phase to be saved
- if(had)for(let n=2,ph=new Set(scAll('m').filter(x=>x.match_date===date).map(x=>norm(x.phase)));;n++)if(!ph.has('game '+n)){row.phase='Game '+n;break}
+ const row={owner_team_id:s.tid,match_date:date,team:cur.name,opponent:t?.name||opp,map:NOMAP,source_name:'Manual'};
+ // a second series of the same two teams that day needs its own phase to stay apart from the first
+ if(had)for(let n=2,ph=new Set(scAll('m').filter(x=>x.match_date===date).map(x=>norm(x.phase)));;n++)if(!ph.has('series '+n)){row.phase='Series '+n;break}
  const q=await sb.from('scout_matches').insert(row).select().single();b.disabled=false;
  if(q.error)return toast(/duplicate|unique/i.test(q.error.message)?'That game is already saved.':scErr(q.error));
- s.m=[...scAll('m'),q.data];s._srv=(s._srv||0)+1;if(sco!==s||view!=='sc')return;open(q.data);toast('Game created. Fill in the rest here; it saves as you go.');
+ s.m=[...scAll('m'),q.data];s._srv=(s._srv||0)+1;if(sco!==s||view!=='sc')return;open(q.data);toast('Series created. Add the map veto or a map.');
 }
 async function lpRun(){
  const l=sco.lp,pages=[...l.on],teams=[...l.tOn],from=lpFrom();
@@ -8502,7 +8503,7 @@ function gameWrong(g){
  return out.sort((a,b)=>+/ twice$/.test(b)-+/ twice$/.test(a));
 }
 function wrongB(team){
- const k=team?scKeys(team):null,l=sco.m.filter(r=>!k||k.has(norm(r.team))||k.has(norm(r.opponent))).map(g=>({g,why:gameWrong(g)})).filter(x=>x.why.length).sort((a,b)=>b.g.match_date.localeCompare(a.g.match_date));
+ const k=team?scKeys(team):null,l=sco.m.filter(r=>!noMap(r)&&(!k||k.has(norm(r.team))||k.has(norm(r.opponent)))).map(g=>({g,why:gameWrong(g)})).filter(x=>x.why.length).sort((a,b)=>b.g.match_date.localeCompare(a.g.match_date));
  if(!l.length)return '';
  const say=w=>w.length>3?w.slice(0,3).join('. ')+`. And ${w.length-3} more.`:w.join('. ')+'.';
  return `<details class="cd" open style="margin-bottom:8px;border-color:#ff8a8a"><summary style="cursor:pointer;font-weight:600"><span aria-hidden="true">⚠</span> Looks wrong (${l.length}). Click a game to fix it.</summary><div style="max-height:360px;overflow-y:auto;margin-top:6px">${l.slice(0,200).map(x=>`<button class="u" data-a="smatch" data-id="${x.g.id}" style="padding:6px 8px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--bd);border-radius:0"><span style="min-width:0;flex:1 1 200px"><b style="display:block;font-weight:600;overflow-wrap:anywhere">${esc(x.g.team)} vs ${esc(x.g.opponent)}, ${esc(x.g.map)}</b><span class="mu" style="font-size:12px">${esc(fmtD(x.g.match_date))}</span></span><span class="over" style="flex:1 1 260px;overflow-wrap:anywhere;text-align:left">${esc(say(x.why))}</span></button>`).join('')}${l.length>200?'<p class="mu">Showing the first 200.</p>':''}</div></details>`;
@@ -8593,7 +8594,7 @@ async function noDataSet(ids,keys,on,b){
 }
 function gapRows(team){
  const k=team?scKeys(team):null,pairOf=r=>[squash(r.team),squash(r.opponent)].sort().join('|'),groups=new Map();
- sco.m.forEach(r=>{if(k&&!k.has(norm(r.team))&&!k.has(norm(r.opponent)))return;const key=mgKey(r);(groups.get(key)||groups.set(key,[]).get(key)).push(r)});
+ sco.m.forEach(r=>{if(noMap(r)||k&&!k.has(norm(r.team))&&!k.has(norm(r.opponent)))return;const key=mgKey(r);(groups.get(key)||groups.set(key,[]).get(key)).push(r)});
  const vetoed=new Set(sco.v.map(v=>v.veto_date+'|'+pairOf(v))),rnd=new Map();sco.r.forEach(x=>{const m=norm(x.match_id);(rnd.get(m)||rnd.set(m,[]).get(m)).push(x)});
  return[...groups.values()].map(rows=>{
   const r=rows[0],rs=x=>rnd.get(norm(matchId(x)))||[],same=!k||k.has(norm(r.team)),nd=key=>rows.every(x=>(x.no_data||[]).includes(key)),nd1=key=>rows.some(x=>(x.no_data||[]).includes(key)),has={
@@ -8932,7 +8933,7 @@ function gapB(){
  return `<div class="row wrap" style="gap:6px;margin-bottom:8px" role="group" aria-label="Fill in tools">${btn('yt','Find VODs on YouTube or Bilibili')}${canEditS()?btn('shf','Fill in from a sheet'):''}${n&&canEditS()?`<button class="ch" data-a="banpullall" ${sco.banBusy?'disabled':''} title="${n} series can be looked up on official or siege.gg pages for details they are missing. This also runs on its own when the library opens.">${sco.banBusy?'Reading… '+sco.banBusy.i+' of '+sco.banBusy.n:`Fill in from official pages <b style="font-weight:700;margin-left:3px;color:#ff8a8a">${n}</b>`}</button>`:''}</div>${sco.banSay?`<p class="mu" style="font-size:12.5px;margin:-2px 0 8px">${esc(sco.banSay)}</p>`:''}${tl==='yt'?panel(ytB()):tl==='shf'?panel(shfB()):''}`})()}${lgs.length>1||evs.length?`<div class="row wrap" style="gap:8px 16px;margin-bottom:8px;align-items:center">${lgs.length>1||sco.gapLg?`<span class="row" style="gap:8px"><label for="gaplg" style="margin:0">League</label><select id="gaplg" class="fi" style="height:34px;width:auto;max-width:100%;padding:0 10px" data-c="gaplg"><option value="">All leagues (${lgs.reduce((a,o)=>a+o.n,0)})</option>${lgs.map(o=>`<option value="${esc(o.l)}"${o.l===sco.gapLg?' selected':''}>${esc(o.l)} (${o.n})</option>`).join('')}</select></span>`:''}${evs.length?`<span class="row" style="gap:8px"><label for="gapev" style="margin:0">Event</label><select id="gapev" class="fi" style="height:34px;width:auto;max-width:100%;padding:0 10px" data-c="gapev"><option value="">All events</option>${evs.map(o=>`<option value="${esc(o.e.id)}"${o.e.id===sco.gapEv?' selected':''}>${esc(o.e.name)} (${o.n})</option>`).join('')}</select></span>`:''}</div>`:''}<div class="row wrap" style="gap:6px;margin-bottom:8px" role="group" aria-label="Filter gaps">${chip('','Everything',open.length)}${GAP_COLS.map(c=>chip(c[0],c[1],miss(c[0]))).join('')}${done.length?`<button class="ch" data-a="gapf" data-k="resolved" aria-pressed="${F==='resolved'}">Resolved <b style="font-weight:700;margin-left:3px">${done.length}</b></button>`:''}</div>${(()=>{const nb=F==='resolved'||!canEditS()?[]:l.filter(x=>!x.has.board);sco._gapNb=nb;return nb.length?`<div class="row wrap" style="gap:6px 10px;margin-bottom:8px"><span class="mu" style="font-size:12.5px">${nb.length+' series'} showing ${nb.length>1?'have':'has'} no scoreboard.</span><button class="no" style="height:28px;padding:0 10px;font-size:12px" data-a="gapnoboard">Mark all ${nb.length} as No data for scoreboard</button></div>`:''})()}
  ${show.length?`<section class="cd" style="padding:8px 10px"><div style="overflow-x:auto"><table class="tbl"><thead><tr><th scope="col">Date</th><th scope="col">${team?'Opponent':'Match'}</th><th scope="col">Event</th>${GAP_COLS.filter(c=>c[0]!=='src').map(c=>`<th scope="col" style="text-align:center">${c[1]}</th>`).join('')}<th scope="col">Source</th><th scope="col"><span class="sr">Resolve</span></th></tr></thead><tbody>${show.map(x=>`<tr><td>${esc(x.date)}</td><td><button class="no" style="border:0;height:auto;padding:0;font-weight:600;background:none;text-align:left;white-space:normal" data-a="smatch" data-id="${x.r.id}">${esc(x.who)}</button>${(()=>{const y=gapMate(x,all);return y?`<button class="no" style="display:block;margin-top:3px;height:22px;padding:0 8px;font-size:11.5px" data-a="gapjoin" data-f="${esc(x.rows.map(g=>g.id).join(','))}" data-t="${esc(y.rows.map(g=>g.id).join(','))}" title="Same teams within a day as ${esc(y.date+' '+(y.event||y.who))}">Join with ${esc(y.event||y.date)}</button><button class="no" style="display:block;margin-top:3px;height:22px;padding:0 8px;font-size:11.5px;opacity:.8" data-a="gapno" data-k="${esc(noJoinKey(x,y))}" title="These are different matches. Stop suggesting this join.">Not the same</button>`:''})()}${dupBtn(x.rows,'display:block;margin-top:3px;height:22px;padding:0 8px;font-size:11.5px')}</td><td class="mu" style="max-width:150px;overflow:hidden;text-overflow:ellipsis" title="${esc(x.event)}">${esc(x.event)}</td>${GAP_COLS.filter(c=>c[0]!=='src').map(c=>`<td style="text-align:center">${cell(x,c[0])}</td>`).join('')}<td>${x.has.src?src(x):x.r.r6esports_id||x.r.siegegg_id?src(x):cell(x,'src')}</td><td><button class="no" style="height:22px;padding:0 8px;font-size:11.5px;white-space:nowrap" data-a="gapres" data-ids="${esc(x.rows.map(g=>g.id).join(','))}" data-v="${x.resolved?'':'1'}" title="${x.resolved?'Show this game in Missing data again':'The missing information is not available: stop showing this game here'}">${x.resolved?'Undo':'Mark resolved'}</button></td></tr>${x.bad.length?`<tr><td></td><td colspan="${GAP_COLS.length+3}" style="padding-top:0"><div class="over" style="font-size:12px;display:flex;flex-direction:column;gap:2px;white-space:normal;overflow-wrap:anywhere">${x.bad.slice(0,6).map(b=>`<button class="u" style="padding:0;color:inherit;font-size:12px;text-align:left;justify-content:flex-start" data-a="smatch" data-id="${b.id}">⚠ ${esc(b.w)}</button>`).join('')}${x.bad.length>6?`<span>And ${x.bad.length-6} more.</span>`:''}</div></td></tr>`:''}`).join('')}</tbody></table></div>${l.length>200?'<p class="mu">Showing the first 200.</p>':''}</section>`:`<div class="cd"><p>Nothing missing${F?' here':''}.</p></div>`}${F==='resolved'?'':done.length?`<p class="mu" style="margin-top:8px;font-size:12px">${plural(done.length,'game')} marked resolved ${done.length>1?'are':'is'} hidden. See them under Resolved.</p>`:''}`;
 }
-const hubRows=()=>sco.m.map(r=>({r,foe:r.opponent,map:r.map,date:r.match_date,res:normRes(r.result),score:r.round_score}));
+const hubRows=()=>sco.m.filter(r=>!noMap(r)).map(r=>({r,foe:r.opponent,map:r.map,date:r.match_date,res:normRes(r.result),score:r.round_score}));
 // Another game with the same two teams, on the same map, on the same day: often one game split in two by a restart
 const joinMates=r=>{const s=sco;if(s._jm!==s.m){const m=new Map();s.m.forEach(x=>{const k=x.match_date+'|'+mapCanon(x.map);(m.get(k)||m.set(k,[]).get(k)).push(x)});s._jm=s.m;s._jmm=m}
  return(s._jmm.get(r.match_date+'|'+mapCanon(r.map))||[]).filter(x=>x.id!==r.id&&(sameName(x.team,r.team)&&sameName(x.opponent,r.opponent)||sameName(x.team,r.opponent)&&sameName(x.opponent,r.team)))};
@@ -9033,6 +9034,10 @@ function matchB(r){
  const num=(k,l)=>`<td><input id="mf-${k}" class="fi mvnum" inputmode="numeric" data-mn="${k}" value="${esc(r[k]??'')}" aria-label="${l}"></td>`;
  const sec=(h,body,note='')=>`<section class="cd mvc" style="gap:12px"><div><h2 style="font-size:15px;font-weight:600">${h}</h2>${note?`<p class="mu" style="font-size:12.5px">${note}</p>`:''}</div>${body}</section>`;
  const ban=(k,l)=>`<div class="mvf"><label for="mf-${k}">${l}</label><input id="mf-${k}" class="fi" data-mf="${k}" list="mfops" value="${esc(r[k]??'')}" autocomplete="off"></div>`;
+ if(noMap(r))return `<div class="row wrap" style="margin-bottom:12px;gap:8px"><div style="flex:1 1 240px;min-width:0"><h1 class="serif" style="font-size:22px;overflow-wrap:anywhere">New series</h1><p class="mu">Save the map veto and its picks become the maps, or add a map yourself. Then open a map for its rounds, bans and score.</p></div><span class="row wrap" style="gap:8px"><button class="go" data-a="seradd">+ Add a map</button><button class="no" data-a="smview">Done editing</button></span></div>
+ ${mvSeries(r,c1,c2,true)}<form class="mvform" data-s="smatch" data-dirty data-auto="smatch"><button class="go svb">Save changes</button><input type="hidden" data-mf="map" value="${esc(r.map)}">
+ ${sec('Series details',`<div class="mvg">${inp('match_date','Date','date','required')}${inp('league','League')}${inp('phase','Phase')}${inp('team','Team 1','text','required maxlength="120"')}${inp('opponent','Team 2','text','required maxlength="120"')}</div>`,'Changes save as you type.')}
+ <div class="row wrap" style="gap:8px"><button type="button" class="no" data-a="smdel">Delete series</button><button type="button" class="no" data-a="sermg">Merge with another series</button></div></form>`;
  return `<div class="row wrap" style="margin-bottom:12px;gap:8px"><div style="flex:1 1 240px;min-width:0"><h1 class="serif" style="font-size:22px;overflow-wrap:anywhere">Editing</h1><p class="mu">Changes save as you type.</p></div><span class="row wrap" style="gap:8px"><button class="no" data-a="seradd">+ Add a map</button><button class="no" data-a="sermg">Merge with another series</button><button class="go" data-a="smview">Done editing</button></span></div>
  ${mvSeries(r,c1,c2,true)}${matchView(r,true)}<div id="wrtop">${wrongTop(r)}</div>${fixB(r)}
  <form class="mvform" data-s="smatch" data-dirty data-auto="smatch"><button class="go svb">Save changes</button>
@@ -9060,7 +9065,9 @@ const mvPk=n=>{const x=twinOf(n);return x?'t'+x.id:squash(n)},mvPair=(a,b)=>[mvP
 function vetoIdx(){const s=sco;if(s._vi&&s._vi.v===s.v&&s._vi.n===s.v.length&&s._vi.t===s.teams)return s._vi.m;const m=new Map();s.v.forEach(v=>{const k=mvPair(v.team,v.opponent);(m.get(k)||m.set(k,[]).get(k)).push(v)});s._vi={v:s.v,n:s.v.length,t:s.teams,m};return m}
 function mvSeriesRows(r){
  seriesMap();const k=mgKey(r),rows=[...(sco._sr.g.get(k)||[])];if(!rows.includes(r))rows.push(r);
- const day=s=>Date.parse(s+'T00:00:00Z')||0,vs=(vetoIdx().get(mvPair(r.team,r.opponent))||[]).filter(v=>Math.abs(day(v.veto_date)-day(r.match_date))<=864e5);
+ // a veto belongs to another series of these two teams when its day, or its phase on that day, is that one's and not this one's
+ const pk=mvPair(r.team,r.opponent),fit=(x,v)=>x.match_date!==v.veto_date?0:norm(x.phase)===norm(v.phase)?2:1,elsewhere=v=>{const mine=Math.max(...rows.map(x=>fit(x,v)));return mine<2&&sco.m.some(x=>Math.abs(day(x.match_date)-day(v.veto_date))<1&&fit(x,v)>mine&&!rows.includes(x)&&mvPair(x.team,x.opponent)===pk)};
+ const day=s=>Date.parse(s+'T00:00:00Z')||0,vs=(vetoIdx().get(mvPair(r.team,r.opponent))||[]).filter(v=>Math.abs(day(v.veto_date)-day(r.match_date))<=864e5&&!elsewhere(v));
  const veto=vs.sort((a,b)=>(+(norm(b.phase)===norm(r.phase))-+(norm(a.phase)===norm(r.phase)))||Math.abs(day(a.veto_date)-day(r.match_date))-Math.abs(day(b.veto_date)-day(r.match_date)))[0]||null;
  const ord=veto?[veto.t1_pick,veto.t2_pick,veto.t1_pick_2,veto.t2_pick_2,veto.decider].map(mapCanon).filter(Boolean):[],at=x=>{const i=ord.indexOf(mapCanon(x.map));return i<0?99:i},idx=sco._sr.idx;
  const num=x=>x.map_number!=null?x.map_number:50+at(x);return{rows:rows.sort((a,b)=>num(a)-num(b)||(idx.get(a.id)??0)-(idx.get(b.id)??0)),veto};
@@ -9068,8 +9075,13 @@ function mvSeriesRows(r){
 // MAP VETO EDITOR on the series edit page: one line per step (ban, pick or decider, which team, which map), saved to the series' veto
 // maps a veto can name: the built-in ones plus the others that have been in competitive play
 const VETO_MAPS=['Bank','Border','Chalet','Clubhouse','Coastline','Consulate','Emerald Plains','Fortress','Kafe Dostoyevsky','Kanal','Lair','Nighthaven Labs','Oregon','Outback','Skyscraper','Stadium Bravo','Theme Park','Villa'];
-function vedInit(r,rows,veto,st0){
- const k=mgKey(r);if(sco.ved?.k===k)return sco.ved;
+// an empty veto laid out in the usual order for the format
+function vedBlank(r,f){
+ const T=[r.team,r.opponent],ban=i=>({type:'ban',team:T[i%2],map:''}),pick=i=>({type:'pick',team:T[i%2],map:''}),dec={type:'decider',team:null,map:''},B=n=>Array.from({length:n},(_,i)=>ban(i));
+ return f==='Bo3'?[...B(4),pick(0),pick(1),ban(0),ban(1),dec]:f==='Bo5'?[...B(2),pick(0),pick(1),pick(2),pick(3),ban(0),ban(1),dec]:f==='Bo2'?[...B(2),pick(0),pick(1)]:[...B(8),dec];
+}
+function vedInit(r,rows0,veto,st0){
+ const rows=rows0.filter(x=>!noMap(x)),k=mgKey(r);if(sco.ved?.k===k)return sco.ved;
  let steps=st0.length?st0.map(s=>({...s})):[];
  if(!steps.length){// nothing saved: the usual order, with the maps the series played as the picks and the last one as the decider
   const L=[...rows].sort((a,b)=>(a.map_number||99)-(b.map_number||99)),who=x=>/decider/i.test(x.picked_by||'')?null:twinSame(x.picked_by,r.opponent)?r.opponent:twinSame(x.picked_by,r.team)?r.team:null;
@@ -9079,11 +9091,11 @@ function vedInit(r,rows,veto,st0){
  sco.ved={k,steps,format:veto?.format||(rows.length>=4?'Bo5':rows.length>=2?'Bo3':'Bo1'),id:veto?.id||null,dirty:false};return sco.ved;
 }
 function vedHtml(r,rows,veto,st0){
- const e=vedInit(r,rows,veto,st0),maps=[...new Set([...MAP_POOL.map(m=>m[0]),...VETO_MAPS,...sco.m.map(x=>mapCanon(x.map)).filter(Boolean),...e.steps.map(s=>s.map).filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
+ const e=vedInit(r,rows,veto,st0),maps=[...new Set([...MAP_POOL.map(m=>m[0]),...VETO_MAPS,...sco.m.filter(x=>!noMap(x)).map(x=>mapCanon(x.map)).filter(Boolean),...e.steps.map(s=>s.map).filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
  const W={type:'flex:0 0 110px',team:'flex:1 1 0',map:'flex:1.4 1 0',format:'width:84px'},sel=(i,k,opts,v)=>`<select class="fi" data-c="ved" data-i="${i}" data-k="${k}" style="height:34px;min-width:0;${W[k]}">${opts.map(o=>`<option value="${esc(o[0])}"${o[0]===(v??'')?' selected':''}>${esc(o[1])}</option>`).join('')}</select>`;
  const line=(s,i)=>`<div class="row" style="gap:6px;align-items:center"><span class="mu" style="width:20px;text-align:right;flex:none">${i+1}</span>${sel(i,'type',[['ban','Ban'],['pick','Pick'],['decider','Decider']],s.type)}${s.type==='decider'?'<span class="mu" style="flex:1 1 0;min-width:0;text-indent:12px">Left over</span>':sel(i,'team',[[r.team,r.team],[r.opponent,r.opponent]],twinSame(s.team,r.opponent)?r.opponent:r.team)}${sel(i,'map',[['','Pick a map'],...maps.map(m=>[m,m])],s.map)}<button class="no" style="height:34px;width:34px;padding:0;flex:none" data-a="vedx" data-i="${i}" aria-label="Remove step ${i+1}">×</button></div>`;
  return `<section class="cd" id="vedsec" style="gap:10px"><div class="row wrap" style="justify-content:space-between;gap:8px"><h2 style="font-size:15px;font-weight:600">Map veto</h2><span class="row" style="gap:6px"><span class="mu" style="font-size:12.5px">Format</span>${sel(-1,'format',[['Bo1','Bo1'],['Bo2','Bo2'],['Bo3','Bo3'],['Bo5','Bo5']],e.format)}</span></div>
- <p class="mu" style="font-size:12.5px">${e.id?'The saved veto, step by step. Change any step, then save.':'No veto is saved for this series yet. The maps it played are filled in as picks; add the bans, then save.'}</p>
+ <p class="mu" style="font-size:12.5px">${e.id?'The saved veto, step by step. Change any step, then save.':rows.every(noMap)?'Choose the format, then fill in the bans and picks. Saving adds the picked maps to the series, so you can open each one.':'No veto is saved for this series yet. The maps it played are filled in as picks; add the bans, then save.'}</p>
  <div style="display:flex;flex-direction:column;gap:6px">${e.steps.map(line).join('')}</div>
  <div class="row wrap" style="gap:6px"><button class="no" data-a="vedadd" data-k="ban">+ Ban</button><button class="no" data-a="vedadd" data-k="pick">+ Pick</button><button class="no" data-a="vedadd" data-k="decider">+ Decider</button><span style="flex:1"></span><button class="go" data-a="vedsave" data-id="${r.id}">${e.id?'Save veto':'Save veto'}</button></div></section>`;
 }
@@ -9093,14 +9105,33 @@ async function vedSave(id){
  const steps=e.steps.filter(s=>s.map).map(s=>({type:s.type,team:s.type==='decider'?null:s.team,map:s.map}));if(!steps.length)return toast('Pick a map for at least one step first.');
  const mine=(s,k)=>s.team&&(k===1?twinSame(s.team,r.team):twinSame(s.team,r.opponent)),of=w=>steps.filter(s=>s.type===w);
  const b1=of('ban').filter(s=>mine(s,1)).map(s=>s.map),b2=of('ban').filter(s=>mine(s,2)).map(s=>s.map),p1=of('pick').filter(s=>mine(s,1)).map(s=>s.map),p2=of('pick').filter(s=>mine(s,2)).map(s=>s.map),dc=of('decider')[0]?.map||'';
- const {veto}=mvSeriesRows(r),old=veto&&veto.id===e.id?veto:null,flip=old&&!twinSame(old.team,r.team)&&twinSame(old.team,r.opponent);
+ const {veto}=mvSeriesRows(r),old=veto&&veto.id===e.id?veto:null,old0=old?[old.t1_pick,old.t2_pick,old.t1_pick_2,old.t2_pick_2,old.decider].filter(Boolean):[],flip=old&&!twinSame(old.team,r.team)&&twinSame(old.team,r.opponent);
  const [A1,A2]=flip?[b2,b1]:[b1,b2],[P1,P2]=flip?[p2,p1]:[p1,p2];
  const cols={t1_ban_1:A1[0]||'',t1_ban_2:A1[1]||'',t1_ban_3:A1[2]||'',t1_ban_4:A1[3]||'',t2_ban_1:A2[0]||'',t2_ban_2:A2[1]||'',t2_ban_3:A2[2]||'',t2_ban_4:A2[3]||'',t1_pick:P1[0]||'',t2_pick:P2[0]||'',t1_pick_2:P1[1]||'',t2_pick_2:P2[1]||'',decider:dc,format:e.format||'',steps};
  let u;if(old)u=await sb.from('scout_vetoes').update(cols).eq('id',old.id).select().single();
  else u=await sb.from('scout_vetoes').insert({owner_team_id:sco.tid,veto_date:r.match_date,team:r.team,opponent:r.opponent,league:r.league||'',phase:r.phase||'',source:'Manual',...cols}).select().single();
  if(u.error)return toast('Could not save the veto: '+(/duplicate key|unique/i.test(u.error.message)?'a veto with these teams, date and phase is already saved. Open the Vetoes tab to remove the old one.':scErr(u.error)));
  if(old)Object.assign(scAll('v').find(y=>y.id===old.id)||old,u.data);else scAll('v').push(u.data);
- sco.ved=null;sco._srv=(sco._srv||0)+1;render();toast('Map veto saved.');
+ sco._srv=(sco._srv||0)+1;
+ const was=old0.map(mapCanon),got=await vedMaps(r,steps,e.format,was);sco._srv++;
+ // steps not filled in yet stay in the editor, so a veto can be entered while it happens
+ if(sco.ved===e)Object.assign(e,{k:mgKey(r),id:u.data.id,dirty:false});render();
+ toast(got.err?'Map veto saved, but a map could not be added: '+got.err:got.l.length?'Map veto saved. '+got.l.join(' and ')+(got.l.length>1?' are':' is')+' in the series. Click a map at the top to fill it in.':'Map veto saved.');
+}
+// the maps a saved veto settles go into a series made by hand: the picks, or the decider of a Bo1. A Bo3 or Bo5 decider may not be played, so it is added with Add a map.
+// An empty spot takes a map first: the series' "no map yet" row, or a still empty map whose step in the veto was corrected
+async function vedMaps(r,steps,fmt,was){
+ const out={l:[],err:''},{rows}=mvSeriesRows(r),C=x=>mapCanon(x.map),pk=steps.filter(s=>s.type==='pick'),dc=steps.find(s=>s.type==='decider'),now=new Set([...pk,...(dc?[dc]:[])].map(C));
+ const want=(pk.length?pk.slice(0,fmt==='Bo5'?3:2):fmt==='Bo1'&&dc?[dc]:[]).filter(s=>!rows.some(x=>C(x)===C(s)));if(!want.length)return out;
+ const hand=rows.every(x=>x.source_name==='Manual'&&!x.r6esports_id&&!x.siegegg_id),bare=x=>!x.round_score&&!x.replay_match_id&&!x.our_atk_ban&&!x.our_def_ban&&!x.opp_atk_ban&&!x.opp_def_ban&&!gameRounds(x).length&&!sbFor(x).length;
+ const free=[...rows.filter(noMap),...(hand?rows.filter(x=>!noMap(x)&&was.includes(C(x))&&!now.has(C(x))&&bare(x)):[])];
+ for(const s of want){const who=s.type==='decider'?'Decider':s.team||'',x=free.shift();let q;
+  if(x)q=await sb.from('scout_matches').update({map:s.map,picked_by:who}).eq('id',x.id).select().single();
+  else if(hand&&pk.length)q=await sb.from('scout_matches').insert({...serRow(r,s.map),picked_by:who}).select().single();
+  else continue;
+  if(q.error){out.err=/duplicate|unique/i.test(q.error.message)?s.map+' is already saved for these teams that day.':scErr(q.error);break}
+  if(x)Object.assign(x,q.data);else sco.m=[...scAll('m'),q.data];out.l.push(s.map)}
+ return out;
 }
 function mvSeries(r,c1,c2,edit){
  const {rows,veto}=mvSeriesRows(r),k1=mvRGB(c1).join(','),k2=mvRGB(c2).join(','),k0='120,116,140';
@@ -9113,7 +9144,7 @@ function mvSeries(r,c1,c2,edit){
  const sm=(x,c)=>mvLogo(x,c).replace('class="mvlg','class="mvlgs');
  const tiles=L.map((m,i)=>{const[a,b]=(m.score||'').split('-');return `<button type="button" data-a="mvgo" data-id="${m.x.id}" style="--rc:${m.res==='W'?k1:m.res==='L'?k2:k0}" aria-current="${m.x.id===r.id}" aria-label="Map ${i+1}, ${esc(m.x.map)}${m.score?', '+m.score:''}">${thumb(m.x.map)}<span class="mvtop"><small>Map ${i+1}</small><b>${esc(mapCanon(m.x.map)||m.x.map)}</b></span><span class="mvsc">${m.res==='W'?sm(T1,c1):m.res==='L'?sm(T2,c2):''}${m.score?`<span>${Math.max(+a,+b)}</span><i>–</i><span class="lo">${Math.min(+a,+b)}</span>`:'<span style="opacity:.6;font-weight:600;font-size:12.5px">No score</span>'}</span></button>`}).join('');
  const meta=[fmtD(r.match_date),r.league,r.phase,veto?.format].filter(Boolean).map(esc).join(' · ');
- const head=`<section class="cd mvc" style="gap:14px;background:radial-gradient(ellipse 55% 140% at 0% 0%,rgba(${k1},.34),transparent 65%),radial-gradient(ellipse 55% 140% at 100% 0%,rgba(${k2},.34),transparent 65%),linear-gradient(180deg,rgba(var(--pk-rgb),.08),rgba(6,5,9,.65))"><div class="mvm" style="text-align:center;color:var(--tx);opacity:.8">${meta}</div>${(()=>{const sw=w2>w1,[A,ca,wa,B,cb,wb]=sw?[T2,c2,w2,T1,c1,w1]:[T1,c1,w1,T2,c2,w2];return `<div class="mvsh">${tm(A,ca)}<div class="mvss"><span class="${wa<wb?'lo':''}" style="${wa>wb?`color:${ca};text-shadow:0 0 18px ${ca}`:''}">${wa}</span><i>–</i><span class="${wb<wa?'lo':''}" style="${wb>wa?`color:${cb};text-shadow:0 0 18px ${cb}`:''}">${wb}</span><small>Series · ${plural(rows.length,'map')}</small></div>${tm(B,cb)}</div>`})()}<div class="mvmt">${tiles}</div>${seriesDups(rows)?`<div class="row wrap" style="gap:8px;justify-content:center"><span class="over">${esc(seriesDups(rows).maps.join(', '))} ${seriesDups(rows).maps.length>1?'are':'is'} saved more than once in this series.</span>${dupBtn(rows,'height:30px')}</div>`:''}</section>`;
+ const head=`<section class="cd mvc" style="gap:14px;background:radial-gradient(ellipse 55% 140% at 0% 0%,rgba(${k1},.34),transparent 65%),radial-gradient(ellipse 55% 140% at 100% 0%,rgba(${k2},.34),transparent 65%),linear-gradient(180deg,rgba(var(--pk-rgb),.08),rgba(6,5,9,.65))"><div class="mvm" style="text-align:center;color:var(--tx);opacity:.8">${meta}</div>${(()=>{const sw=w2>w1,[A,ca,wa,B,cb,wb]=sw?[T2,c2,w2,T1,c1,w1]:[T1,c1,w1,T2,c2,w2];return `<div class="mvsh">${tm(A,ca)}<div class="mvss"><span class="${wa<wb?'lo':''}" style="${wa>wb?`color:${ca};text-shadow:0 0 18px ${ca}`:''}">${wa}</span><i>–</i><span class="${wb<wa?'lo':''}" style="${wb>wa?`color:${cb};text-shadow:0 0 18px ${cb}`:''}">${wb}</span><small>Series · ${rows.every(noMap)?'no maps yet':plural(rows.filter(x=>!noMap(x)).length,'map')}</small></div>${tm(B,cb)}</div>`})()}<div class="mvmt">${tiles}</div>${seriesDups(rows)?`<div class="row wrap" style="gap:8px;justify-content:center"><span class="over">${esc(seriesDups(rows).maps.join(', '))} ${seriesDups(rows).maps.length>1?'are':'is'} saved more than once in this series.</span>${dupBtn(rows,'height:30px')}</div>`:''}</section>`;
  // map veto
  const chip=(n,cls='',rc='')=>{const p=mapImg(n,160);return `<span class="mvv ${cls}"${rc?` style="--rc:${rc}"`:''}>${p?`<img src="${esc(p)}" alt="" loading="lazy">`:'<span class="ph0" style="display:inline-block;background:var(--bd)"></span>'}<span>${esc(mapCanon(n)||n)}</span></span>`};
  // map veto as a timeline. Only who banned and picked what is saved, so the order is the usual one:
@@ -9140,7 +9171,7 @@ function mvSeries(r,c1,c2,edit){
  const gaps=L.reduce((n,m)=>n+cols.filter(c=>!c[1](m.x)&&!ndOf(m.x,NO_DATA_KEYS[c[0]])).length,0)+(veto||ndV?0:1)+(src||ndS?0:1);
  const miss1=L.flatMap(m=>cols.filter(c=>!c[1](m.x)&&!ndOf(m.x,NO_DATA_KEYS[c[0]])).map(c=>[m.x.id,NO_DATA_KEYS[c[0]]]));
  const wr=seriesWrong(rows),miss=`<section class="cd mvc" style="gap:10px"><div class="row wrap" style="justify-content:space-between;gap:6px"><h2 style="font-size:15px;font-weight:600">${gaps||wr.length?'Missing or incorrect in this series':'Nothing missing or incorrect in this series'}</h2><span class="row wrap" style="gap:12px;font-size:12.5px;align-items:center">${banNeed(rows)&&canEditS()?`<button class="no" style="height:28px;padding:0 10px;font-size:12px" data-a="banpull" data-id="${r.id}">Fill in from official / siege.gg</button>`:''}<span>Map veto ${veto?y:ndV?nod(allIds,'veto'):no(allIds,'veto')}</span><span>Source ${src?y:ndS?nod(allIds,'src'):no(allIds,'src')}</span>${can&&gaps?`<button class="no" style="height:28px;padding:0 10px;font-size:12px" data-a="ndall" data-m='${esc(JSON.stringify({m:miss1,v:!veto&&!ndV,s:!src&&!ndS,ids:rows.map(x=>x.id)}))}'>Mark all missing as no data</button>`:''}</span></div><div style="overflow-x:auto"><table class="tbl mvmiss"><thead><tr><th scope="col">Map</th>${cols.map(c=>`<th scope="col">${c[0]}</th>`).join('')}</tr></thead><tbody>${L.map((m,i)=>`<tr${m.x.id===r.id?' style="background:rgba(var(--pk-rgb),.08)"':''}><td><button class="u" style="padding:0;font-weight:600" data-a="mvgo" data-id="${m.x.id}">${i+1}. ${esc(mapCanon(m.x.map)||m.x.map)}</button></td>${cols.map(c=>`<td>${cell(m.x,NO_DATA_KEYS[c[0]],c[1](m.x))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${wr.length?`<div class="over" style="font-size:12.5px;display:flex;flex-direction:column;gap:3px">${wr.map(x=>`<span>⚠ ${esc(x.w)}</span>`).join('')}</div>`:''}</section>`;
- return `<div class="mvsr">${head}${vet}${gaps||wr.length?miss:''}<h2 class="serif" style="font-size:20px;margin-top:4px">Map ${L.findIndex(m=>m.x.id===r.id)+1}: ${esc(mapCanon(r.map)||r.map)}</h2></div>`;
+ return `<div class="mvsr">${head}${vet}${noMap(r)?'':`${gaps||wr.length?miss:''}<h2 class="serif" style="font-size:20px;margin-top:4px">Map ${L.findIndex(m=>m.x.id===r.id)+1}: ${esc(mapCanon(r.map)||r.map)}</h2>`}</div>`;
 }
 function matchView(r,only){
  const res=normRes(r.result),p=parseScore(r.round_score),T1=twinOf(r.team)||{name:r.team},T2=twinOf(r.opponent)||{name:r.opponent};
@@ -9154,6 +9185,7 @@ function matchView(r,only){
  const lk=[/^https?:\/\//i.test(r.vod_link||'')?`<a class="vod" href="${esc(r.vod_link)}" target="_blank" rel="noopener noreferrer">▶ Watch VOD</a>`:'',/^https:\/\//i.test(r.replay_link||'')?`<a class="vod" style="background:#6b5bd2" href="${esc(r.replay_link)}" target="_blank" rel="noopener noreferrer">Replay</a>`:'',/^\d+$/.test(r.r6esports_id||'')?safeLink('https://www.ubisoft.com/en-us/esports/rainbow-six/siege/match/'+r.r6esports_id,'Official match page'):'',/^\d+$/.test(r.siegegg_id||'')?safeLink('https://siege.gg/matches/'+r.siegegg_id,'siege.gg'):'',r.source_link?safeLink(r.source_link,r.source_name||'Source'):''].filter(Boolean).join('');
  const hero=`<section class="mvh">${ph?`<img src="${esc(ph)}" alt="" loading="lazy">`:''}<div class="mvi">${meta?`<div class="mvm">${meta}</div>`:''}<div class="mvs">${flip?tm(T2,w2,c2):tm(T1,w1,c1)}<div class="mvn">${num}</div>${flip?tm(T1,w1,c1):tm(T2,w2,c2)}</div><div class="mvmap">${esc(r.map||'')}</div>${lk?`<div class="mvl">${lk}</div>`:''}</div></section>`;
  if(only)return hero;
+ if(noMap(r))return `<div class="row wrap" style="justify-content:flex-end;gap:8px;margin-bottom:12px">${canEditS()?'<button class="go" data-a="smedit">Edit</button><button class="no" data-a="seradd">+ Add a map</button>':''}<button class="no" data-a="smback">Back</button></div>${mvSeries(r,c1,c2)}<p class="mu">No maps in this series yet.${canEditS()?' Click Edit to add the map veto, or add a map.':''}</p>`;
  const card=(l,v)=>v?`<div><b>${l}</b><span>${esc(v)}</span></div>`:'';
  const ss=startNorm(r.start_side),facts=[card('Result',res==='W'?r.team+' won':res==='L'?r.opponent+' won':res==='D'?'Draw':''),card(esc(r.team)+' started on',side(r.start_side)),card(esc(r.opponent)+' started on',ss==='attack'?'Defense':ss==='defense'?'Attack':''),card('Map picked by',r.picked_by),card('Score after 6 rounds',r.split_score),card('Overtime side',side(r.ot_start))].join('');
  const ban=(l,o,k)=>{const ops=opNames(o);return `<p><span>${l}</span>${ops.length?`<span class="mvbo" style="width:auto;--rc:${k}">${ops.map(x=>`<span title="${esc(x)}">${opIcon(x)}<span style="position:absolute;left:-9999px">${esc(x)}</span></span>`).join('')}</span>`:'<span class="mu" style="width:auto">None</span>'}</p>`},K1=mvRGB(c1).join(','),K2=mvRGB(c2).join(',');
@@ -9192,7 +9224,7 @@ function seriesMap(){
  const seen=new Map(),add=(k,id)=>{if(seen.has(k))uni(seen.get(k),id);else seen.set(k,id)},nmc=new Map(),nm=n=>{const q=norm(n);if(nmc.has(q))return nmc.get(q);const x=twinOf(n),v=x?'t'+x.id:squash(n);nmc.set(q,v);return v},pairOf=r=>[nm(r.team),nm(r.opponent)].sort().join('|');
  s.m.forEach(r=>par.set(r.id,r.id));
  const day=new Map();s.m.forEach(r=>{const k=r.match_date+'|'+pairOf(r);(day.get(k)||day.set(k,[]).get(k)).push(r)});
- day.forEach((rows,k)=>{const ph=[...new Set(rows.map(r=>norm(r.phase)).filter(Boolean))];rows.forEach(r=>add('d|'+k+'|'+(norm(r.phase)||(ph.length===1?ph[0]:'')),r.id))});
+ day.forEach((rows,k)=>{const ph=[...new Set(rows.map(r=>norm(r.phase)).filter(x=>x&&!/^series \d+$/.test(x)))];rows.forEach(r=>add('d|'+k+'|'+(norm(r.phase)||(ph.length===1?ph[0]:'')),r.id))});
  s.m.forEach(r=>{if(r.r6esports_id)add('o|'+r.r6esports_id,r.id);if(r.siegegg_id)add('g|'+r.siegegg_id,r.id)});
  const k=new Map(),g=new Map(),idx=new Map();s.m.forEach((r,i)=>{const x=find(r.id);k.set(r.id,x);idx.set(r.id,i);(g.get(x)||g.set(x,[]).get(x)).push(r)});s._sr={m:s.m,n:s.m.length,v:s._srv,k,g,idx};return k;
 }
@@ -9435,12 +9467,12 @@ function serAddOpen(){
  d.innerHTML=`<h2 class="serif" style="font-size:22px">Add a map to this series</h2><p class="mu" style="margin-bottom:12px">${esc(r.team)} vs ${esc(r.opponent)}, ${esc(fmtD(r.match_date))}${r.phase?' · '+esc(r.phase):''}. Pick the map; it opens so you can fill in the score and the rest.</p><div class="row wrap" style="gap:8px;max-height:60vh;overflow-y:auto">${VETO_MAPS.map(btn).join('')}</div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="no" data-a="seraddx">Cancel</button></div>`;
  if(!d.open)d.showModal();
 }
+const serRow=(r,map)=>{const row={owner_team_id:r.owner_team_id||sco.tid,match_date:r.match_date,team:r.team,opponent:r.opponent,map};['league','phase','source_name','source_link','r6esports_id','siegegg_id','vod_link'].forEach(k=>{if(r[k])row[k]=r[k]});return row};
 async function serAddDo(map,b){
- const r=sco.m.find(x=>x.id===sco.matchId);if(!r)return;b.disabled=true;
- const row={owner_team_id:r.owner_team_id||sco.tid,match_date:r.match_date,team:r.team,opponent:r.opponent,map};['league','phase','source_name','source_link','r6esports_id','siegegg_id','vod_link'].forEach(k=>{if(r[k])row[k]=r[k]});
- const n=await sb.from('scout_matches').insert(row).select().single();b.disabled=false;
+ const r=sco.m.find(x=>x.id===sco.matchId);if(!r)return;b.disabled=true;await autoFlush();
+ const spot=mvSeriesRows(r).rows.find(noMap),n=spot?await sb.from('scout_matches').update({map}).eq('id',spot.id).select().single():await sb.from('scout_matches').insert(serRow(r,map)).select().single();b.disabled=false;
  if(n.error)return toast(n.error.code==='23505'||/duplicate key/i.test(n.error.message)?map+' between these teams on that day is already saved.':scErr(n.error));
- $('#dlg').close();sco.m=[...scAll('m'),n.data];sco._srv=(sco._srv||0)+1;sco.matchId=n.data.id;sco.meditId=n.data.id;render();window.scrollTo?.(0,0);toast('Added '+map+' to this series. Fill in its score below.');
+ $('#dlg').close();if(spot)Object.assign(spot,n.data);else sco.m=[...scAll('m'),n.data];sco._srv=(sco._srv||0)+1;sdirty=false;sco.matchId=n.data.id;sco.meditId=n.data.id;render();window.scrollTo?.(0,0);toast('Added '+map+' to this series. Fill in its score below.');
 }
 function serMergeOpen(){
  const r=sco.m.find(x=>x.id===sco.matchId);if(!r)return;const d=$('#dlg'),mine=mgKey(r);
@@ -11000,7 +11032,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
 window.addEventListener('beforeunload',e=>{if(sdirty||sco?.lp?.running||rxBusy()){e.preventDefault();e.returnValue=''}});
 document.addEventListener('input',e=>{if(e.target.closest('[data-dirty]'))sdirty=true;if(e.target.dataset.c==='tsx'){const v=normHex(e.target.value);document.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===v))}if(e.target.dataset.c==='scq'){sco.q=e.target.value;const l=$('#scl');if(l)l.innerHTML=homeCards()}if(e.target.dataset.c==='stq'){stra.q=e.target.value;const l=$('#stl');if(l)l.innerHTML=stratCards()}if(e.target.dataset.c==='hex'){const v=normHex(e.target.value);if(v){fm.color=v;document.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===v));$('#lp').innerHTML=tile({color:v,name:$('#tn').value||'?'},56)}}if(e.target.dataset.c==='filter'){const q=e.target.value.toLowerCase();document.querySelectorAll('[data-s]').forEach(x=>x.hidden=!x.dataset.s.includes(q))}});
 document.addEventListener('input',e=>{if(e.target.dataset?.c==='anlq'&&an){an.lq=e.target.value;an.lp=0;clearTimeout(an._lqT);an._lqT=setTimeout(()=>{const pos=e.target.selectionStart;render();const i=document.querySelector('[data-c=anlq]');if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch{}}},250)}});
-document.addEventListener('change',e=>{const c=e.target.dataset.c;if((c==='aspvp'||c==='aspvw')&&prep?.pv){prep.pv[c==='aspvp'?'who':'win']=e.target.value;render();return}if(c==='pnseen'&&pl){pnSeen(e.target);return}if(c==='pnf'&&scr?.pnf){scr.pnf[e.target.dataset.k]=e.target.value;if(e.target.dataset.k==='text')return;return}if(c==='gaplg'&&sco){sco.gapLg=e.target.value;render();return}if(c==='gapev'&&sco){sco.gapEv=e.target.value;render();return}if(c==='ved'&&sco?.ved){const i=+e.target.dataset.i,k=e.target.dataset.k,v=e.target.value;if(k==='format')sco.ved.format=v;else if(sco.ved.steps[i]){sco.ved.steps[i][k]=v;if(k==='type')vedPaint()}sco.ved.dirty=true;return}if(c==='dkout'){const o=sco.deck.out;if(e.target.checked)o.add(e.target.dataset.k);else o.delete(e.target.dataset.k);return dkSum()}if(c==='sw'){if(!leaveOk()){e.target.value=cur.id;return}cur=teams.find(t=>t.id===e.target.value);viewing=false;if(view==='scrims')return A.scrims();if(view==='schedule')return openSch(sch?.forUser===me.id?me.id:'',false);if(view==='player')return openPlayer(pl.page);if(view==='roster')return openRoster();if(view==='analyst')return openAnalyst(an.page);if(view==='strats')return openStrats();if(view==='cover')return openCover();if(view==='tset')return openTset();if(view==='sc')return openSc(['opp','match'].includes(sco.page)?'home':sco.page,sco.kind);render()}
+document.addEventListener('change',e=>{const c=e.target.dataset.c;if((c==='aspvp'||c==='aspvw')&&prep?.pv){prep.pv[c==='aspvp'?'who':'win']=e.target.value;render();return}if(c==='pnseen'&&pl){pnSeen(e.target);return}if(c==='pnf'&&scr?.pnf){scr.pnf[e.target.dataset.k]=e.target.value;if(e.target.dataset.k==='text')return;return}if(c==='gaplg'&&sco){sco.gapLg=e.target.value;render();return}if(c==='gapev'&&sco){sco.gapEv=e.target.value;render();return}if(c==='ved'&&sco?.ved){const i=+e.target.dataset.i,k=e.target.dataset.k,v=e.target.value;if(k==='format'){sco.ved.format=v;const r=sco.m.find(x=>x.id===sco.matchId);if(r&&!sco.ved.id&&!sco.ved.steps.some(s=>s.map)){sco.ved.steps=vedBlank(r,v);vedPaint()}}else if(sco.ved.steps[i]){sco.ved.steps[i][k]=v;if(k==='type')vedPaint()}sco.ved.dirty=true;return}if(c==='dkout'){const o=sco.deck.out;if(e.target.checked)o.add(e.target.dataset.k);else o.delete(e.target.dataset.k);return dkSum()}if(c==='sw'){if(!leaveOk()){e.target.value=cur.id;return}cur=teams.find(t=>t.id===e.target.value);viewing=false;if(view==='scrims')return A.scrims();if(view==='schedule')return openSch(sch?.forUser===me.id?me.id:'',false);if(view==='player')return openPlayer(pl.page);if(view==='roster')return openRoster();if(view==='analyst')return openAnalyst(an.page);if(view==='strats')return openStrats();if(view==='cover')return openCover();if(view==='tset')return openTset();if(view==='sc')return openSc(['opp','match'].includes(sco.page)?'home':sco.page,sco.kind);render()}
  if(c==='mapsel'){const box=e.target.closest('.mapd');box.dataset.map=e.target.value;box.querySelector('.mph').innerHTML=mapPhoto(e.target.value);if($('#sftabs'))sfShow()}
  if(c==='sou'&&e.target.files[0]){$('#sop2').innerHTML=`<span class="lt" style="--s:56px;border-color:var(--pk)"><img src="${URL.createObjectURL(e.target.files[0])}" alt=""></span>`}
  if(c==='tsf'&&e.target.files[0]){$('#tsp').innerHTML=`<span class="lt" style="--s:56px;border-color:var(--pk)"><img src="${URL.createObjectURL(e.target.files[0])}" alt=""></span>`}
