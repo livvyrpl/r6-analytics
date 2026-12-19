@@ -19,6 +19,12 @@ function slide(xml) {
     const sz = Math.max(0, ...[...sp.matchAll(/\bsz="(\d+)"/g)].map(x => +x[1] / 100));
     texts.push({ t: paras.join('\n').slice(0, 300), sz: sz || null, ph: /<p:ph[^>]*type="(title|ctrTitle)"/.exec(sp)?.[1] || '' });
   }
+  // text in a table: each cell counts as a text box
+  for (const m of xml.matchAll(/<a:tc(?:\s[^>]*)?>([\s\S]*?)<\/a:tc>/g)) {
+    const paras = [...m[1].matchAll(/<a:p(?:\s[^>]*)?>([\s\S]*?)<\/a:p>/g)].map(p => [...p[1].matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g)].map(t => unesc(t[1])).join('').trim()).filter(Boolean);
+    const sz = Math.max(0, ...[...m[1].matchAll(/\bsz="(\d+)"/g)].map(x => +x[1] / 100));
+    if (paras.length) texts.push({ t: paras.join('\n').slice(0, 300), sz: sz || null, ph: '' });
+  }
   return { texts, pics: (xml.match(/<a:blip\b/g) || []).length, hidden: /<p:sld\b[^>]*\bshow="0"/.test(xml) };
 }
 async function readDeck(id) {
