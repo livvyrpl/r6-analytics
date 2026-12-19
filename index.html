@@ -1166,10 +1166,23 @@ async function scrPnSave(b){
  if(q.error)return toast(/roster_id|map|schema cache/i.test(q.error.message)?'Paste stage58.sql into the Supabase SQL Editor and run it first.':sErr(q.error));
  scr.pn=[...(scr.pn||[]).filter(x=>x.id!==q.data.id),q.data];scr.pnf={sid:s.id,roster:f.roster,map:'',text:'',edit:null};render();toast('Note saved');
 }
+// OPPONENT BOX: type a name. Saved teams are suggested; a name that is none of them is added as a team on saving
+const oppTeams=()=>((view==='sc'?sco?.teams:scr?.teams)||[]).filter(t=>!scOwn(t));
 function scrOppSelect(cur0,teams=scr.teams){
- const ts=(teams||[]).filter(t=>!scOwn(t)).sort((a,b)=>a.name.localeCompare(b.name)),hit=cur0?ts.find(t=>scSame(t,cur0)):null,loose=cur0&&!hit;
- return `<label for="sfo">Opponent</label><select id="sfo" class="fi" data-c="sfo" required><option value="">Choose a team</option><option value="__new">+ Create new team</option>${loose?`<option value="${esc(cur0)}" selected>${esc(cur0)} (not a team yet)</option>`:''}${ts.length?`<optgroup label="Your teams">${ts.map(t=>`<option value="${esc(t.name)}"${hit===t?' selected':''}>${esc(t.name)}</option>`).join('')}</optgroup>`:''}</select>
- <div id="sfonw" hidden style="margin-top:6px"><label for="sfon">New team name</label><input id="sfon" class="fi" maxlength="120" placeholder="Team name"></div>`;
+ const ts=(teams||[]).filter(t=>!scOwn(t)).sort((a,b)=>a.name.localeCompare(b.name)),hit=cur0?ts.find(t=>scSame(t,cur0)):null,v=hit?hit.name:cur0||'';
+ return `<label for="sfo">Opponent</label><input id="sfo" class="fi" data-c="sfo" list="sfol" required maxlength="120" autocomplete="off" spellcheck="false" placeholder="Type a team name" value="${esc(v)}"><datalist id="sfol">${ts.map(t=>`<option value="${esc(t.name)}">`).join('')}</datalist>
+ <div id="sfoh" aria-live="polite" style="font-size:12.5px;margin-top:6px">${v&&!hit?oppHint(v,ts):''}</div>`;
+}
+function oppHint(v,ts=oppTeams()){
+ v=v.trim();if(!v)return '';if(isOwnName(v))return '<span class="over">That is your own team.</span>';
+ const t=ts.find(x=>scSame(x,v));if(t)return norm(t.name)===norm(v)?'':`<span class="mu">Saved as ${esc(t.name)}.</span>`;
+ const q=squash(v),near=q.length<2?[]:ts.filter(x=>[...scKeys(x)].some(k=>squash(k).includes(q))).slice(0,4);
+ return `<span class="mu">New team: ${esc(v)} is added to your teams when you save.</span>${near.length?`<span class="row wrap" style="gap:6px;margin-top:6px"><span class="mu">Or did you mean</span>${near.map(x=>`<button type="button" class="no" style="height:28px;padding:0 10px;font-size:12.5px" data-a="oppuse" data-n="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</span>`:''}`;
+}
+// the saved team for a typed name, added first when there is none
+async function oppTeam(name,list,tid){
+ const t=list.find(x=>scSame(x,name));if(t)return{t};
+ const c=await sb.from('scout_teams').insert({owner_team_id:tid,name}).select().single();if(c.error)return{err:scErr(c.error)};list.push(c.data);return{t:c.data,added:true};
 }
 // EDIT SCRIM: date, opponent and notes on top, then a tile per map (and Add map). Picking a map shows only its
 // details below, and under that its rounds, deaths and trades and scoreboard. Every map stays in the form (hidden),
@@ -1238,8 +1251,12 @@ async function loadDetail(id){
 async function saveScrim(form,qt){
  const btn=form.querySelector('.go'),v=id=>$(id).value,mb=readBlocks(),row={scrim_date:v('#sfd'),opponent:v('#sfo').trim(),maps:mb.rows.map(x=>x.map),notes:v('#sfn')};
  if(!row.scrim_date||!row.opponent)return say(qt,'Enter a date and choose an opponent');
- if(row.opponent==='__new'){const nm=($('#sfon')?.value||'').trim();if(!nm)return say(qt,"Enter the new team's name");if(qt)return{err:`The new team is added when you click ${scr.id?'Done':'Add scrim'}`};const ex=scrTeam(nm);if(ex)row.opponent=ex.name;else{const c=await sb.from('scout_teams').insert({owner_team_id:scr.tid,name:nm}).select().single();if(c.error)return say(qt,scErr(c.error));(scr.teams=scr.teams||[]).push(c.data);row.opponent=c.data.name}}
+ if(isOwnName(row.opponent))return say(qt,'That is your own team');
+ const was0=scr.id?(scr.list||[]).find(x=>x.id===scr.id)?.opponent||'':'',oldT=scrTeam(row.opponent);
+ // while typing, an unknown name may be half finished: it only becomes a team on Done
+ if(qt&&!oldT&&norm(row.opponent)!==norm(was0))return{err:`${row.opponent} is added as a new team when you click ${scr.id?'Done':'Add scrim'}`};
  if(mb.err)return say(qt,mb.err);
+ let newT='';if(!qt||oldT){if(btn.disabled)return;btn.disabled=true;const o=await oppTeam(row.opponent,scr.teams=scr.teams||[],scr.tid);btn.disabled=false;if(o.err)return say(qt,o.err);row.opponent=o.t.name;if(o.added)newT=o.t.name}
  btn.disabled=true;
  const r=scr.id?await sb.from('scrims').update(row).eq('id',scr.id).select().single():await sb.from('scrims').insert({...row,team_id:scr.tid}).select().single();
  if(r.error){btn.disabled=false;return say(qt,sErr(r.error))}
@@ -1247,7 +1264,7 @@ async function saveScrim(form,qt){
  let pnErr='';
  btn.disabled=false;
  if(qt){const i=(scr.list||[]).findIndex(x=>x.id===r.data.id);if(i>=0)scr.list[i]=r.data;if($('#sfrounds')){const have=[...document.querySelectorAll('.sfrp')].map(x=>norm(x.dataset.map)).join('|');if(have!==r.data.maps.map(norm).join('|')){$('#sfrounds').innerHTML=scrRoundsEditH(r.data);sfShow()}}return me2||pnErr?{err:me2||pnErr}:{}}
- sdirty=false;view='scrims';await fetchScrims();await A.sopen({id:r.data.id});toast(me2||pnErr||'Scrim saved');
+ sdirty=false;view='scrims';await fetchScrims();await A.sopen({id:r.data.id});toast(me2||pnErr||'Scrim saved'+(newT?'. '+newT+' was added to your teams.':''));
 }
 async function scrimNotesSave(b,qt){
 const mb=readBlocks();if(mb.err)return say(qt,mb.err);const s=curScrim(),gen=$('#sgen').value,rows=[...document.querySelectorAll('[data-p]')].filter(t=>t.value!==(scr.notes[t.dataset.p]||'')).map(t=>({scrim_id:s.id,team_id:scr.tid,user_id:t.dataset.p,notes:t.value}));
@@ -8222,18 +8239,17 @@ async function oAddSave(b){
 async function gdHand(form){
  const b=form.querySelector('.go'),s=sco,date=$('#sfd')?.value||'';let opp=($('#sfo')?.value||'').trim();
  if(!date||!opp)return toast('Enter a date and choose an opponent');if(b.disabled)return;
- const isNew=opp==='__new';if(isNew)opp=($('#sfon')?.value||'').trim();if(!opp)return toast("Enter the new team's name");if(isOwnName(opp))return toast('That is your own team');
+ if(isOwnName(opp))return toast('That is your own team');
  const open=g=>{s.gdi=null;A.smatch({id:g.id});s.meditId=g.id;s.ved=null;render()};
  const had=scAll('m').find(x=>x.match_date===date&&(isOwnName(x.team)&&twinSame(x.opponent,opp)||isOwnName(x.opponent)&&twinSame(x.team,opp)));
  if(had&&!confirm('You already have a series against '+opp+' that day. Create another one?\n\nCancel opens the one you have.'))return open(had);
- b.disabled=true;let t=s.teams.find(x=>scSame(x,opp));
- if(isNew&&!t){const c=await sb.from('scout_teams').insert({owner_team_id:s.tid,name:opp}).select().single();if(c.error){b.disabled=false;return toast(scErr(c.error))}s.teams.push(t=c.data)}
- const row={owner_team_id:s.tid,match_date:date,team:cur.name,opponent:t?.name||opp,map:NOMAP,source_name:'Manual'};
+ b.disabled=true;const o=await oppTeam(opp,s.teams,s.tid),t=o.t;if(o.err){b.disabled=false;return toast(o.err)}
+ const row={owner_team_id:s.tid,match_date:date,team:cur.name,opponent:t.name,map:NOMAP,source_name:'Manual'};
  // a second series of the same two teams that day needs its own phase to stay apart from the first
  if(had)for(let n=2,ph=new Set(scAll('m').filter(x=>x.match_date===date).map(x=>norm(x.phase)));;n++)if(!ph.has('series '+n)){row.phase='Series '+n;break}
  const q=await sb.from('scout_matches').insert(row).select().single();b.disabled=false;
  if(q.error)return toast(/duplicate|unique/i.test(q.error.message)?'That game is already saved.':scErr(q.error));
- s.m=[...scAll('m'),q.data];s._srv=(s._srv||0)+1;if(sco!==s||view!=='sc')return;open(q.data);toast('Series created. Add the map veto or a map.');
+ s.m=[...scAll('m'),q.data];s._srv=(s._srv||0)+1;if(sco!==s||view!=='sc')return;open(q.data);toast((o.added?t.name+' was added to your teams. ':'')+'Series created. Add the map veto or a map.');
 }
 async function lpRun(){
  const l=sco.lp,pages=[...l.on],teams=[...l.tOn],from=lpFrom();
@@ -11025,12 +11041,13 @@ new MutationObserver(ms=>{for(const m of ms){const t=m.target;if(m.type==='attri
  for(const n of m.addedNodes)if(n.nodeType===1){if(n.nodeName==='SELECT')tsMake(n);else if(n.nodeName==='OPTION'||n.nodeName==='OPTGROUP'){const s=n.closest('select');if(s){if(s._ts)tsFill(s);else tsMake(s)}}else if(n.querySelector)n.querySelectorAll('select').forEach(tsMake)}}
 }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
 document.querySelectorAll('select').forEach(tsMake);
-Object.assign(A,RG_A,LV_A,{trmap:d=>{trSel[d.k]=+d.i;render()}});
+Object.assign(A,RG_A,LV_A,{trmap:d=>{trSel[d.k]=+d.i;render()},oppuse:d=>{const i=$('#sfo');if(!i)return;i.value=d.n;i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()}});
 const LEAVE=new Set(['navback','go','open','out','savename','sdash','sback','sform','sedit','scancel','sopen','schcancel','updnow','schedule','pmysch','pover','pjournal','pstats','pmystats','pnotes','pmine','aover','astats','ateam','aimport','aparse','asopen','scout','tset','smatch','smback','somap','fixmap','smok','gapopen','gapback','gapfix','tdel','sct','slm','slr','slv','sx','sopp','sotab','soadd','soedit','socancel','cover','strats','stropen','stadd','stedit','stcancel','stback','stview','phub','phopen','gform','gedit','gcancel','gnoteopen','gnotecancel']),leaveOk=()=>!sdirty||(confirm('You have unsaved changes. Leave without saving?')&&!(sdirty=false));
 document.addEventListener('click',e=>{document.querySelectorAll('details.tmenu[open]').forEach(d=>{if(!d.contains(e.target)||e.target.closest('.tmenu-b [data-a]'))d.open=false})});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||!A[b.dataset.a])return;const a=b.dataset.a;if(boxOff(a)){toast('That is temporarily unavailable.');return}if(autoPending()&&!b.closest('[data-auto]'))await autoFlush();else if(LEAVE.has(a)&&sdirty&&document.querySelector('[data-auto]'))await autoFlush();if(LEAVE.has(a)&&!leaveOk())return;if(view==='dash'&&b.closest('.dgr'))deckFresh();if(RD_ACTS.has(a))rdWith(()=>A[a](b.dataset,b));else A[a](b.dataset,b);if(AUTO_AFTER.has(a))setTimeout(()=>{const f=document.querySelector('[data-auto]');if(f)autoQueue(f,250)},0)});
 window.addEventListener('beforeunload',e=>{if(sdirty||sco?.lp?.running||rxBusy()){e.preventDefault();e.returnValue=''}});
 document.addEventListener('input',e=>{if(e.target.closest('[data-dirty]'))sdirty=true;if(e.target.dataset.c==='tsx'){const v=normHex(e.target.value);document.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===v))}if(e.target.dataset.c==='scq'){sco.q=e.target.value;const l=$('#scl');if(l)l.innerHTML=homeCards()}if(e.target.dataset.c==='stq'){stra.q=e.target.value;const l=$('#stl');if(l)l.innerHTML=stratCards()}if(e.target.dataset.c==='hex'){const v=normHex(e.target.value);if(v){fm.color=v;document.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===v));$('#lp').innerHTML=tile({color:v,name:$('#tn').value||'?'},56)}}if(e.target.dataset.c==='filter'){const q=e.target.value.toLowerCase();document.querySelectorAll('[data-s]').forEach(x=>x.hidden=!x.dataset.s.includes(q))}});
+document.addEventListener('input',e=>{if(e.target.id==='sfo'){const x=$('#sfoh');if(x)x.innerHTML=oppHint(e.target.value)}});
 document.addEventListener('input',e=>{if(e.target.dataset?.c==='anlq'&&an){an.lq=e.target.value;an.lp=0;clearTimeout(an._lqT);an._lqT=setTimeout(()=>{const pos=e.target.selectionStart;render();const i=document.querySelector('[data-c=anlq]');if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch{}}},250)}});
 document.addEventListener('change',e=>{const c=e.target.dataset.c;if((c==='aspvp'||c==='aspvw')&&prep?.pv){prep.pv[c==='aspvp'?'who':'win']=e.target.value;render();return}if(c==='pnseen'&&pl){pnSeen(e.target);return}if(c==='pnf'&&scr?.pnf){scr.pnf[e.target.dataset.k]=e.target.value;if(e.target.dataset.k==='text')return;return}if(c==='gaplg'&&sco){sco.gapLg=e.target.value;render();return}if(c==='gapev'&&sco){sco.gapEv=e.target.value;render();return}if(c==='ved'&&sco?.ved){const i=+e.target.dataset.i,k=e.target.dataset.k,v=e.target.value;if(k==='format'){sco.ved.format=v;const r=sco.m.find(x=>x.id===sco.matchId);if(r&&!sco.ved.id&&!sco.ved.steps.some(s=>s.map)){sco.ved.steps=vedBlank(r,v);vedPaint()}}else if(sco.ved.steps[i]){sco.ved.steps[i][k]=v;if(k==='type')vedPaint()}sco.ved.dirty=true;return}if(c==='dkout'){const o=sco.deck.out;if(e.target.checked)o.add(e.target.dataset.k);else o.delete(e.target.dataset.k);return dkSum()}if(c==='sw'){if(!leaveOk()){e.target.value=cur.id;return}cur=teams.find(t=>t.id===e.target.value);viewing=false;if(view==='scrims')return A.scrims();if(view==='schedule')return openSch(sch?.forUser===me.id?me.id:'',false);if(view==='player')return openPlayer(pl.page);if(view==='roster')return openRoster();if(view==='analyst')return openAnalyst(an.page);if(view==='strats')return openStrats();if(view==='cover')return openCover();if(view==='tset')return openTset();if(view==='sc')return openSc(['opp','match'].includes(sco.page)?'home':sco.page,sco.kind);render()}
  if(c==='mapsel'){const box=e.target.closest('.mapd');box.dataset.map=e.target.value;box.querySelector('.mph').innerHTML=mapPhoto(e.target.value);if($('#sftabs'))sfShow()}
@@ -11060,7 +11077,6 @@ if(c==='tidr'){const v=e.target.value;if(v!=='x'){const n=+v;prep.dr=n?{from:day
  if(c==='prepdr'){const r=prep.dr={...(prep.dr||{}),[e.target.dataset.k]:e.target.value};if(r.from&&r.to&&r.from>r.to)[r.from,r.to]=[r.to,r.from];const id=e.target.id;render();document.getElementById(id)?.focus()}
 if(c==='mapimg'){mapImgUp(e.target);return}
 if(c==='sodr'){const r=sco.dr={...(sco.dr||{}),[e.target.dataset.k]:e.target.value};if(r.from&&r.to&&r.from>r.to)[r.from,r.to]=[r.to,r.from];const id=e.target.id;render();document.getElementById(id)?.focus()}
- if(c==='sfo'){const w=$('#sfonw');if(w)w.hidden=e.target.value!=='__new';if(e.target.value==='__new')$('#sfon')?.focus()}
  if(c==='rpteam'){adm.rt=e.target.value;render()}
  if(c==='lgf'){(adm.lf=adm.lf||{})[e.target.dataset.k]=e.target.value;logLoad()}
  if(c==='scrsort'){scr.sort=e.target.value;render();document.getElementById('scrsort')?.focus()}
