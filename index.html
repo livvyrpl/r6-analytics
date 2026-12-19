@@ -2704,7 +2704,7 @@ function drawCharts(){
 }
 const fmtSize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
 // REPLAYS: read in a worker on this device, previewed, then saved. The files themselves never leave the browser.
-const REC_VER='2026-12-04a',REC_TIMEOUT=12e4,TRADE_SECS=5,squash=s=>norm(s).replace(/[^a-z0-9]/g,'');
+const REC_VER='2026-12-19a',REC_TIMEOUT=12e4,TRADE_SECS=5,squash=s=>norm(s).replace(/[^a-z0-9]/g,'');
 const repMap=n=>{n=mapUnk(n);const s=squash(n),p=MAP_POOL.find(m=>squash(m[0])===s);return p?p[0]:String(n||'').replace(/([a-z])([A-Z0-9])/g,'$1 $2')};
 const repOp=n=>{const s=squash(opKey(n)),o=OPS.find(x=>squash(opKey(x[0]))===s);return o?o[0]:String(n||'')};
 const repErr=e=>/schema cache|does not exist|column/i.test(e.message)?'The replay database tables are not set up yet. Paste stage12.sql and stage13.sql into the Supabase SQL Editor and run them.':scErr(e);
@@ -3003,7 +3003,7 @@ function recAlready(a,k){
  const gid=ex.row?.replay_match_id||s.id,has2d=n=>rpNoBucket||!canEditS()||!!rpListedNow(a.tid,gid)?.has(rpName(n));
  const done=new Set(ex.done.filter(n=>has2d(n)));
  if(nums.every(n=>done.has(n))){
-  const had=parseScore(ex.row.round_score),top=Math.max(...nums),short=!had||had.a+had.b<top||!ex.row.result;
+  const had=parseScore(ex.row.round_score),top=Math.max(...nums),short=!had||had.a+had.b<top||!ex.row.result;if(!short&&canEditS()&&recLacks(ex.row))return false;
   if(!short||a.sfixTried?.has(k)){a.recs=a.recs.filter(y=>!g.files.includes(y));a.preSaved=(a.preSaved||0)+1;recPaint();return true}
   // keep only the last round to read
   const keep=g.files.filter(y=>!y.res&&recRoundNo(y.name)===top),skip=g.files.filter(y=>!y.res&&!y.busy&&!keep.includes(y));
@@ -3043,6 +3043,7 @@ async function recCheck(a,onlyKey){
  gs.forEach(g=>{const s=recSummary(g),ex=a.rex[s.id];if(ex&&!g.files.some(x=>!x.res)&&s.rounds.every(r=>ex.done.includes(r.roundNumber)))ddAdd(g.files.filter(x=>x.res?.ok).flatMap(x=>[x.driveKey,x.fkey]))});
  await Promise.all(ss.map(s=>a.rex[s.id]&&rpList(tid,a.rex[s.id].row.replay_match_id||s.id)));
  ss.forEach(s=>{const ex=a.rex[s.id];if(ex)rpFillGame(tid,s,ex.row.replay_match_id)});
+ if(canEditS()){let n=0;for(const s of ss)if(a.rex[s.id]&&!s.pending&&!s.mixed)try{if(await recFill(a.rex[s.id].row,s))n++}catch{}if(n&&rx===a)toast('Filled in empty boxes (bans, score after 6 rounds, rounds won on each side) on '+plural(n,'saved game')+' from the replay.')}
  if(rx===a)recPaint();
 }
 // a game's 2D files all live in its own folder: rounds read from another folder (a restarted match) or saved under another
@@ -3145,7 +3146,8 @@ async function recSaveScrim(a,s,c,o){
  let w=await sb.from('scrim_rounds').upsert(rows,{onConflict:'scrim_id,map,round_number'});if(w.error&&/live_log/i.test(w.error.message||'')){rows.forEach(r=>delete r.live_log);w=await sb.from('scrim_rounds').upsert(rows,{onConflict:'scrim_id,map,round_number'})}chk(w);
  const tot=(u,f)=>s.rounds.reduce((n,r)=>n+Math.max(0,i32(r.players.find(p=>p.username===u)?.[f])),0),bd=(m,t)=>[...m].map(([u,j])=>({t,j,k:tot(u,'kills'),d:tot(u,'deaths'),a:tot(u,'assists'),name:t==='a'?cols[j]:'Opp '+(j+1)}));
  const r1=s.rounds.find(r=>r.roundNumber===1),r6=s.rounds.find(r=>r.roundNumber===6),sd1=String(r1?.teams[T]?.role||'').toLowerCase(),sc=s.score[T]+'-'+s.score[T^1],sp=r6?r6.teams[T].score+'-'+r6.teams[T^1].score:'';
- const up={scrim_id:x.id,team_id:tid,map,our_players:cols,scoreboard:[...bd(at,'a'),...bd(th,'b')],replay_match_id:s.id,...(mr0?.score?{}:{score:sc}),...(mr0?.split||!sp?{}:{split:sp}),...(mr0?.started_on||!/^(attack|defense)$/.test(sd1)?{}:{started_on:sd1})},put=()=>sb.from('scrim_map_results').upsert(up,{onConflict:'scrim_id,map'}).select().single();
+ const [bu,bt]=recTeams(s,T),bn=Object.fromEntries([['our_atk_bans',bu.atk],['our_def_bans',bu.def],['their_atk_bans',bt.atk],['their_def_bans',bt.def]].filter(([k,l])=>l.length&&!mr0?.[k]?.length).map(([k,l])=>[k,l.slice(0,3)]));
+ const up={...bn,scrim_id:x.id,team_id:tid,map,our_players:cols,scoreboard:[...bd(at,'a'),...bd(th,'b')],replay_match_id:s.id,...(mr0?.score?{}:{score:sc}),...(mr0?.split||!sp?{}:{split:sp}),...(mr0?.started_on||!/^(attack|defense)$/.test(sd1)?{}:{started_on:sd1})},put=()=>sb.from('scrim_map_results').upsert(up,{onConflict:'scrim_id,map'}).select().single();
  let q=await put(),note='';if(q.error&&/replay_match_id/i.test(q.error.message||'')){delete up.replay_match_id;note=' Paste stage86.sql into the Supabase SQL Editor and run it, so the site remembers this replay is saved.';q=await put()}const mr=chk(q);
  const all=[...mrs.filter(y=>norm(y.map)!==norm(map)),mr].map(y=>parseScore(y.score)).filter(Boolean),txt=(x.maps||[]).length<=1?fmtPair(all[0]):all.filter(p=>p.a>p.b).length+'-'+all.filter(p=>p.a<p.b).length;
  if(all.length&&txt!==x.score){const u=await sb.from('scrims').update({score:txt}).eq('id',x.id).select().single();if(!u.error)x=u.data}
@@ -3158,6 +3160,41 @@ function recRows(s,c){
  const ex=rx.rex[s.id]?.row||null,plan=recPlan(s,c,ex),t1=plan.t1,t2=t1^1,done=recDone(rx,s);
  const rs=s.rounds,a=s.score[t1],b=s.score[t2],sideOf=(r,i)=>r.teams[i]?.role||'',wins=(i,side,ot)=>rs.filter(r=>(r.roundNumber>12)===ot&&r.winningTeam===i&&sideOf(r,i)===side).length,r1=rs.find(r=>r.roundNumber===1),r13=rs.find(r=>r.roundNumber===13);
  return{ex,plan,t1,t2,fresh:rs.filter(r=>!done.has(r.roundNumber)),score:`${a}-${b}`,sides:s.part?{}:{t1_atk:wins(t1,'Attack',false),t1_def:wins(t1,'Defense',false),t1_ot_atk:wins(t1,'Attack',true),t1_ot_def:wins(t1,'Defense',true),t2_atk:wins(t2,'Attack',false),t2_def:wins(t2,'Defense',false),t2_ot_atk:wins(t2,'Attack',true),t2_ot_def:wins(t2,'Defense',true)},start:r1?sideOf(r1,t1):'',ot:r13?sideOf(r13,t1):'',result:s.gaps&&!gameDone(a,b)?'':a>b?'W':a<b?'L':'D'};
+}
+// WHAT A REPLAY SAYS ABOUT THE WHOLE MAP, per team: bans, starting side, score after 6 rounds, rounds won on each side.
+// The round files list both teams' bans (2 each from round 1, a third from round 4, and again from rounds 7 and 10).
+function recTeams(S,t1){
+ const R=S.rounds,at=n=>R.find(r=>r.roundNumber===n),r6=at(6),whole=R.length&&R.length===S.max;
+ return[t1,t1^1].map(i=>{const low=n=>String(at(n)?.teams[i]?.role||'').toLowerCase(),won=(sd,ot)=>whole?R.filter(r=>(r.roundNumber>12)===ot&&r.winningTeam===i&&r.teams[i]?.role===sd).length:null,b=sd=>[...new Set(R.flatMap(r=>(r.bans||[]).filter(x=>x.team===i&&x.role===sd).map(x=>repOp(x.operator))))];
+  return{start:low(1),ot_start:low(13),split:r6?r6.teams[i]?.score??null:null,won_atk:won('Attack',false),won_def:won('Defense',false),won_ot_atk:won('Attack',true),won_ot_def:won('Defense',true),atk:b('Attack'),def:b('Defense')}});
+}
+// the game's empty boxes this replay can fill; what is already there stays
+function recBlanks(x,S,t1){
+ const [a,b]=recTeams(S,t1),up=srcFacts(x,a,b);
+ [['our_atk_ban',a.atk],['our_def_ban',a.def],['opp_atk_ban',b.atk],['opp_def_ban',b.def]].forEach(([k,l])=>{if(l.length&&!String(x[k]||'').trim())up[k]=l.join(', ')});
+ const p=parseScore(x.round_score);if(!normRes(x.result)&&p&&p.a===S.score[t1]&&p.b===S.score[t1^1]&&gameDone(p.a,p.b))up.result=p.a>p.b?'W':'L';
+ return up;
+}
+async function recFill(game,S){
+ const up=recBlanks(game,S,game.replay_t1_index??0);if(!Object.keys(up).length)return false;
+ const r=await sb.from('scout_matches').update(up).eq('id',game.id);if(r.error)throw r.error;Object.assign(game,up);
+ const o=sco?.tid===game.owner_team_id&&Array.isArray(sco.m)?sco.m.find(x=>x.id===game.id):null;if(o)Object.assign(o,up);return true;
+}
+// a saved game that still has empty boxes a replay can fill, so adding its files again reads all of them
+const recLacks=x=>!['our_atk_ban','our_def_ban','opp_atk_ban','opp_def_ban'].some(k=>String(x[k]||'').trim())||!String(x.split_score||'').trim()||['t1_atk','t1_def','t2_atk','t2_def'].every(k=>x[k]==null);
+// games saved from a replay before this was read: the score after 6 rounds and the rounds won on each side are worked out
+// from their saved rounds, only when every round is there and they add up to the score. Bans need the replay itself.
+async function gmFillRounds(s){
+ if(!s||s.filled||!canEditS()||!Array.isArray(s.m)||!s.r?.length)return;s.filled=true;
+ const by=new Map();s.r.forEach(r=>{const k=norm(r.match_id);(by.get(k)||by.set(k,[]).get(k)).push(r)});const job=[];
+ for(const g of s.m){const sc=g.replay_match_id&&!noMap(g)?parseScore(g.round_score):null;if(!sc||!gameDone(sc.a,sc.b)||(String(g.split_score||'').trim()&&g.t1_atk!=null))continue;
+  const m=new Map();(by.get(norm(matchId(g)))||[]).forEach(r=>{const x=sameName(r.team,g.opponent)&&!sameName(r.team,g.team)?flipRound(r):r;if(!m.has(r.round_number)||sameName(r.team,g.team))m.set(r.round_number,x)});
+  const l=[...m.values()].map(r=>({n:r.round_number,sd:startNorm(r.side),w:normRes(r.result)})),N=sc.a+sc.b;if(l.length!==N||l.some(r=>r.n<1||r.n>N||!/^(attack|defense)$/.test(r.sd||'')||!/^[WL]$/.test(r.w||'')))continue;
+  const at=n=>l.find(r=>r.n===n)?.sd||'',won=(w,sd,ot)=>l.filter(r=>(r.n>12)===ot&&r.w===w&&r.sd===sd).length,six=w=>l.filter(r=>r.n<=6&&r.w===w).length;
+  const up=srcFacts(g,{start:at(1),ot_start:at(13),split:six('W'),won_atk:won('W','attack',false),won_def:won('W','defense',false),won_ot_atk:won('W','attack',true),won_ot_def:won('W','defense',true)},{split:six('L'),won_atk:won('L','defense',false),won_def:won('L','attack',false),won_ot_atk:won('L','defense',true),won_ot_def:won('L','attack',true)});
+  if(Object.keys(up).length)job.push([g,up])}
+ let n=0;for(let i=0;i<job.length;i+=8)await Promise.all(job.slice(i,i+8).map(async([g,up])=>{const r=await sb.from('scout_matches').update(up).eq('id',g.id);if(!r.error){Object.assign(g,up);n++}}));
+ if(n){s._srv=(s._srv||0)+1;if(sco===s&&view==='sc'&&!sdirty&&!s.meditId)render()}
 }
 // Finds or creates the one library game for this replay. Safe to repeat if a save is interrupted.
 async function recGame(s,c,tid,pick){
@@ -3206,7 +3243,7 @@ async function recSave(key,b,quiet,auto){
  if(first&&op.scrim&&!auto){try{const t=await recSaveScrim(a,s,c,op);if(rx===a)recPaint();if(!quiet||/stage86|typed in/.test(t))toast(t);return true}catch(e){b.disabled=false;b.textContent='Save';if(rx===a)recPaint();return toast('Could not save '+g.label+': '+(e.message||e))}}
  try{
   const note=a.rex[s.id]?'':await recApplyTeams(s,c,a);
-  const game=await recGame(s,c,tid,first&&!auto?op.k:null),rid=s.reuse?s.cands[0]:s.id;if(s.reuse)await recReuse(a,s,game);
+  const game=await recGame(s,c,tid,first&&!auto?op.k:null),rid=s.reuse?s.cands[0]:s.id;if(s.reuse)await recReuse(a,s,game);await recFill(game,s);
   const t1=game.replay_t1_index??0,t2=t1^1,our=game.our_team_index,mid=matchId(game),done=recDone(a,s),fresh=s.rounds.filter(r=>!done.has(r.roundNumber));
   const side=v=>v==='Attack'?'attack':v==='Defense'?'defense':'';
   const rounds=fresh.map(r=>{const ops=i=>r.players.filter(p=>p.teamIndex===i).map(p=>recOp(c,r,p)),mine=ops(t1),row={owner_team_id:tid,match_id:mid,round_date:game.match_date,map:game.map,round_number:r.roundNumber,team:game.team,opponent:game.opponent,side:r.teams[t1]?.role||'',site:r.site||'',result:r.winningTeam===null?'':r.winningTeam===t1?'W':'L',opponent_operators:ops(t2).join(' ')};[0,1,2,3,4].forEach(i=>row['operator_'+(i+1)]=mine[i]||'');row.facts=r.inferred?null:rdSafe(r);return row});
@@ -3532,6 +3569,7 @@ async function rpRefGame(m,S){
   const full={round_score:a+'-'+b,total_rounds:a+b,result:a>b?'W':a<b?'L':'D',start_side:role(1,t1),ot_start:role(13,t1),t1_atk:wins(t1,'Attack',false),t1_def:wins(t1,'Defense',false),t1_ot_atk:wins(t1,'Attack',true),t1_ot_def:wins(t1,'Defense',true),t2_atk:wins(t2,'Attack',false),t2_def:wins(t2,'Defense',false),t2_ot_atk:wins(t2,'Attack',true),t2_ot_def:wins(t2,'Defense',true)},up={};
   for(const [k,z] of Object.entries(full)){if(z===''||!(k in m))continue;const blank=m[k]==null||m[k]==='';if(m[k]!==z&&(blank||m.source_name==='Replay'))up[k]=z}
   if(Object.keys(up).length){chk(await sb.from('scout_matches').update(up).eq('id',m.id));Object.assign(m,up)}}
+ {const up=recBlanks(m,S,t1);if(Object.keys(up).length){chk(await sb.from('scout_matches').update(up).eq('id',m.id));Object.assign(m,up)}}
 }
 // joins a saved game to its replay: which replay team is the game's first team, from the names, or else from the score
 function rpRefJoin(m,S,gid){
@@ -7362,7 +7400,7 @@ async function openSc(page,kind,oppId){
  const s=sco,tid=s.tid,q=t=>sb.from(t).select('*').eq('owner_team_id',tid),[t,m,v,r,c,x,st]=await Promise.all([q('scout_teams'),allRows(()=>q('scout_matches').order('id')),allRows(()=>q('scout_vetoes').order('id')),allRows(()=>q('scout_rounds').order('id')),sb.from('scrims').select('*').eq('team_id',tid),sb.from('scrim_map_results').select('*').eq('team_id',tid),q('scout_settings')]);
  if(sco!==s)return;
  const bad=t.error||m.error||v.error||r.error;
- if(!bad&&canEditS())setTimeout(()=>{if(sco===s){scoreRepair(s);aliasRepair(s);seriesIdFill(s).then(()=>banAuto(s))}},0);Object.assign(s,{err:bad?scErr(bad):'',loaded:true,teams:(t.data||[]).sort((a,b)=>a.name.localeCompare(b.name)),m:m.data||[],v:v.data||[],r:r.data||[]});sbLoad(s);
+ if(!bad&&canEditS())setTimeout(()=>{if(sco===s){scoreRepair(s);aliasRepair(s);seriesIdFill(s).then(()=>banAuto(s))}},0);Object.assign(s,{err:bad?scErr(bad):'',loaded:true,teams:(t.data||[]).sort((a,b)=>a.name.localeCompare(b.name)),m:m.data||[],v:v.data||[],r:r.data||[]});sbLoad(s);if(!bad)gmFillRounds(s).catch(()=>{});
  if(!an||an.tid!==tid)an={tid,list:null,res:[],err:'',mode:'our',from:'',to:'',map:'',recs:[],skipped:0,rc:{},rex:{},rpick:{},rp:null,rerr:'',rteams:null,rroster:[],page:'over'};
  {const cl=tdrRows(tid,c.data||[],'scrim_date'),ok=new Set(cl.map(y=>y.id));an.list=cl;an.res=teamDR(tid)?(x.data||[]).filter(y=>ok.has(y.scrim_id)):x.data||[]}s.st=(st.data||[])[0]||null;
  sb.from('scout_events').select('*').eq('owner_team_id',tid).then(r=>{if(sco!==s)return;s.events=r.error?[]:r.data||[];if(view==='sc'&&s.events.length)render()});

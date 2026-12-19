@@ -33,6 +33,7 @@ type Result struct {
 	WinCondition string                `json:"winCondition,omitempty"`
 	Site         string                `json:"site"` // empty if the replay does not say
 	Players      []Player              `json:"players,omitempty"`
+	Bans         []dissect.Ban         `json:"bans,omitempty"` // operators banned in this round
 	Kills        []Kill                `json:"kills,omitempty"`
 	Objectives   []Objective           `json:"objectives,omitempty"`
 	Warnings     []string              `json:"warnings"`
@@ -122,6 +123,8 @@ func parse(data []byte, warnings *warningCollector) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	// Read frees the data when it is done, so the start is kept for the ban lists
+	start := r.Start()
 	if err := r.Read(); err != nil {
 		if !dissect.Ok(err) {
 			return Result{}, err
@@ -175,6 +178,11 @@ func parse(data []byte, warnings *warningCollector) (Result, error) {
 		})
 	}
 
+	var unknown []uint64
+	res.Bans, unknown = dissect.FindBans(start)
+	for _, id := range unknown {
+		warnings.add("A banned operator is not in the parser's table yet, portrait id " + strconv.FormatUint(id, 10) + ".")
+	}
 	res.Players, res.Kills, res.Objectives = players(r, roles, warnings)
 	if len(res.Players) == 0 {
 		warnings.add("No players were found in this replay.")
