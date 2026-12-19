@@ -2004,11 +2004,11 @@ function aSpH(){
 // What a replay round says beyond its result, kept by side (attack / defense) so it stays right whichever team is listed first.
 function rdFacts(r){
  const P=new Map((r.players||[]).filter(p=>p.username).map(p=>[p.username,{t:p.teamIndex,op:repOp(p.operator),sd:String(p.role||(r.teams||[])[p.teamIndex]?.role||'').toLowerCase()}]));
- const K=(r.kills||[]).filter(k=>k.target&&P.has(k.target)),T=k=>{const v=k.timeSeconds??k.time;return v==null?null:+v},f={v:1},cl=r.clock||{};
- if(!P.size||!Array.isArray(r.kills))return null;
+ const K=(r.kills||[]).filter(k=>k.target&&P.has(k.target)),T=k=>{const v=k.timeSeconds??k.time;return v==null?null:+v},f={v:1,ta:1},cl=r.clock||{};
+ if(!P.size||!Array.isArray(r.kills))return null;const tb=repTrades(r); // ta: trades by the any-enemy rule
  const i0=K.findIndex(k=>P.has(k.killer)&&P.get(k.killer).t!==P.get(k.target).t);
  if(i0>=0){const k=K[i0],a=P.get(k.killer),b=P.get(k.target);Object.assign(f,{ok:k.killer,od:k.target,oko:a.op,odo:b.op,os:a.sd});if(T(k)!=null)f.at=Math.round(T(k));
-  f.tr=K.slice(i0+1).some(x=>x.target===k.killer&&P.get(x.killer)?.t===b.t&&Math.abs(T(k)-T(x))<=10)}
+  f.tr=!!tb[k.target]}
  // the biggest lead in players each side had, and who was first two players up
  const up={attack:0,defense:0},n={attack:0,defense:0};P.forEach(p=>{if(p.sd in n)n[p.sd]++});
  for(const k of K){const sd=P.get(k.target).sd;if(!(sd in n))continue;n[sd]--;const d=n.attack-n.defense;up.attack=Math.max(up.attack,d);up.defense=Math.max(up.defense,-d);if(!f.two&&Math.abs(d)>=2)f.two=d>0?'attack':'defense'}
@@ -2016,7 +2016,9 @@ function rdFacts(r){
  if(cl.end>0&&cl.actionStart>0&&cl.end>cl.actionStart)f.len=Math.round(cl.end-cl.actionStart);
  if(f.at!=null&&cl.actionSeconds)f.oe=Math.max(0,Math.round(cl.actionSeconds-f.at));
  {const pp=rpPlant(r);f.pl=!!pp;if(pp?.t!=null&&cl.actionStart>0&&pp.t>=cl.actionStart)f.pt=Math.round((pp.t-cl.actionStart)*10)/10}f.df=!!rpDefuse(r);
- {const tb={};K.forEach((d,i)=>{const a=P.get(d.killer),b=P.get(d.target);if(!a||a.t===b.t)return;const x=K.slice(i+1).find(y=>y.target===d.killer&&P.get(y.killer)?.t===b.t&&Math.abs((T(d)||0)-(T(y)||0))<=10);if(x)tb[d.target]=x.killer});if(Object.keys(tb).length)f.tb=tb}
+ if(Object.keys(tb).length)f.tb=tb;
+ // each side's first death: [seconds into the action phase, who]
+ {const fd={},A0=+cl.actionStart;if(A0>0)for(const x of repTimes(r).K){const sd=P.get(x.k.target).sd;if((sd==='attack'||sd==='defense')&&!(sd in fd))fd[sd]=x.t==null?null:[Math.max(0,Math.round((x.t-A0)*10)/10),x.k.target]}f.fd=fd}
  f.win=r.winCondition||'';
  // DRONE PREP: the drones thrown in prep that were not shot before it ended, where each sat when prep ended and when it got
  // there (its last move before then): pd [[x,y,z,t,thrower,kind]], pa = when prep ended (seconds from the start of prep).
@@ -2059,18 +2061,28 @@ async function rdLoad(){
 // player's kills, or whether they died (the log, or Died ticked)
 const lvK=(r,j)=>{const L=Array.isArray(r.live_log)?r.live_log:[];if(j==null)return L.some(e=>e&&(e.e==='k'||e.e==='d'));return L.filter(e=>e&&e.e==='k'&&+e.j===j).length};
 const lvD=(r,j)=>(Array.isArray(r.live_log)&&r.live_log.some(e=>e&&e.e==='d'&&+e.j===j))||!!r.deaths?.[j]?1:0;
+// OUR TEAM'S FIRST DEATH, in seconds into the action phase: from a live log (a death in prep counts as 0), or null when its
+// time is not known. fdAvg: the average over some rounds, only the ones where someone on our team died at a known time.
+const fdLog=L=>{const d=lvSort(Array.isArray(L)?L.filter(Boolean):[]).find(e=>e.e==='d');return d&&d.t!=null?Math.max(0,d.t-LV_PREP):null};
+const fdGame=(r,raw,sd)=>{const d=r.facts?.fd?.[sd];if(d)return +d[0];const l=raw?.live;return l?.lg&&((l.t||1)===2?otherSide(startNorm(raw.side)):startNorm(raw.side))===sd?fdLog(l.lg):null};
+const fdAvg=q=>{const l=q.filter(x=>x.fdt!=null);return{n:l.length,t:l.length?l.reduce((a,x)=>a+x.fdt,0)/l.length:null}};
+// shown as the round clock, with the seconds into the round under or after it; past the round clock (after a plant) only the seconds
+const fdClk=t=>t<=LV_ACT?lvMs(LV_ACT-Math.round(t)):'+'+lvMs(Math.round(t)-LV_ACT),fdIn=t=>lvMs(t)+' in';
+const fdCell=q=>{const a=fdAvg(q);return a.n?`<span style="white-space:nowrap" title="Our first death: average of ${plural(a.n,'round')}, ${fdIn(a.t)}"><b style="font-weight:600">${fdClk(a.t)}</b> <span class="mu" style="font-size:12px">${fdIn(a.t)}</span></span>`:'<span class="mu">—</span>'};
+const fdTile=q=>{const a=fdAvg(q);return `<div class="stat"><span class="mu">Our first death (average)</span><b>${a.n?fdClk(a.t):'—'}</b><span class="mu" style="font-size:12px">${a.n?fdIn(a.t)+' · '+plural(a.n,'round'):'No times yet'}</span></div>`};
+const FD_NOTE='First death: the round clock when the first player on our team died, on average, and how far into the round that is. It needs a replay or a live log. Rounds where nobody on our team died are left out.';
 function rdAll(){
  const s=an;if(!s.rdG)return null;
  const key=[s.src,s.gp,s.sp,s.ros,s.rdG,s.list];if(s.rdMemo&&s.rdMemo.key.every((v,i)=>v===key[i]))return s.rdMemo.v;
  const cn=s.canon||(n=>n),nm=n=>plBare(cn(n)),out=[],gp=new Map(),L=s.sTeams||[],od=sd=>sd==='attack'?'defense':sd==='defense'?'attack':'';
  (s.gp||[]).forEach(x=>{const k=x.scout_match_id+'|'+x.round_number;(gp.get(k)||gp.set(k,[]).get(k)).push(x)});
- for(const {r,g,id} of s.rdG){
+ for(const {r,g,id,raw} of s.rdG){
   const us=g._us,opp=us?g.opponent:g.team,f=r.facts||null,sd=startNorm(r.side),res=normRes(r.result),ps=(gp.get(g.id+'|'+r.round_number)||[]).map(x=>({n:nm(x.player_username),op:opCanon(x.operator||''),k:x.kills||0,d:x.deaths>0?1:0,hs:x.headshots,ko:!!x.kost_point,rok:!!x.rok,rod:!!x.rod,tok:!!x.tok,tod:!!x.tod,tr:x.traded==null?null:!!x.traded,tm:x.trade_kills==null?null:+x.trade_kills||0,pt:x.plants==null?null:+x.plants>0}));
   let open='',ow='',at=null,tr=null;
   if(f&&f.os&&sd){open=f.os===sd?'k':'d';ow=nm(open==='k'?f.ok:f.od);at=f.at??null;tr=!!f.tr}
   else{const a=ps.find(p=>p.rok),b=ps.find(p=>p.rod);if(a){open='k';ow=a.n}else if(b){open='d';ow=b.n;tr=b.tr}}
   const t=rdTeam(L,opp);
-  out.push({src:'game',id,gid:g.id,key:'g'+g.id,date:g.match_date||'',map:mapCanon(r.map||g.map),site:r.site||'',sd,res:res==='D'?'':res,num:r.round_number,ours:[1,2,3,4,5].flatMap(i=>opNames(r['operator_'+i])),theirs:opNames(r.opponent_operators),opp,tier:tierOf(t)||tierAuto(g.league),league:g.league||'',bans:[g.our_atk_ban,g.our_def_ban,g.opp_atk_ban,g.opp_def_ban].flatMap(opNames),ps,open,ow,tr,at,gap:f&&f.len!=null&&f.oe!=null?Math.max(0,f.len-f.oe):null,st:String(r.strat||'').trim(),pl:f&&f.pl!=null?!!f.pl:null,two:f?.two&&sd?(f.two===sd?'us':'them'):'',fx:!!f,up:f?.up&&sd?f.up[sd]:null,down:f?.up&&sd?f.up[od(sd)]:null,dn:Array.isArray(f?.pd)?f.pd.length:null});
+  out.push({src:'game',id,gid:g.id,key:'g'+g.id,date:g.match_date||'',map:mapCanon(r.map||g.map),site:r.site||'',sd,res:res==='D'?'':res,num:r.round_number,ours:[1,2,3,4,5].flatMap(i=>opNames(r['operator_'+i])),theirs:opNames(r.opponent_operators),opp,tier:tierOf(t)||tierAuto(g.league),league:g.league||'',bans:[g.our_atk_ban,g.our_def_ban,g.opp_atk_ban,g.opp_def_ban].flatMap(opNames),ps,open,ow,tr,at,gap:f&&f.len!=null&&f.oe!=null?Math.max(0,f.len-f.oe):null,st:String(r.strat||'').trim(),pl:f&&f.pl!=null?!!f.pl:null,two:f?.two&&sd?(f.two===sd?'us':'them'):'',fx:!!f,up:f?.up&&sd?f.up[sd]:null,down:f?.up&&sd?f.up[od(sd)]:null,dn:Array.isArray(f?.pd)?f.pd.length:null,fdt:fdGame(r,raw,sd)});
  }
  if(s.src==='all'&&s.sp){const sc=new Map((s.list||[]).map(x=>[x.id,x])),rb=new Map((s.res||[]).map(x=>[x.scrim_id+'|'+norm(x.map),x]));
   for(const r of s.sp){if(r._sb||!r.round_number)continue;const c=sc.get(r.scrim_id);if(!c||c.scrim_date>today())continue;
@@ -2078,7 +2090,7 @@ function rdAll(){
    if(mine(r.opening_kill)){open='k';ow=nm(r.opening_kill)}else if(mine(r.opening_death)){open='d';ow=nm(r.opening_death);const j=cols.findIndex(x=>x&&norm(cn(x))===norm(cn(r.opening_death))),x=r.deaths?.[j];tr=x?!!x.t:null}else if(has(r.opening_kill))open='d';else if(has(r.opening_death))open='k';
    const b=rb.get(r.scrim_id+'|'+norm(r.map))||{},ops=(r.our_ops||[]).map(o=>has(o)?opCanon(o):'');
    const same=(a,b)=>has(a)&&norm(cn(a))===norm(cn(b)),ps=cols.map((n,j)=>has(n)?{n:nm(n),op:ops[j]||'',scr:1,d:r.deaths?.[j]?1:0,tr:!!r.deaths?.[j]?.t,tok:same(r.team_opening_kill,n),tod:same(r.team_opening_death,n),tm:Object.values(r.deaths||{}).filter(x=>x&&x.t&&same(x.by,n)).length,...(lvK(r)?{k:lvK(r,j),d:lvD(r,j)}:{}),pt:r.plant==='yes'&&has(r.planted_by)?same(r.planted_by,n):null}:null).filter(Boolean);
-   out.push({src:'scrim',sid:r.scrim_id,key:'s'+r.scrim_id+norm(r.map),date:r._d||'',map:mapCanon(r.map),site:siteCanon(r.map,r.site||'')||'',sd:startNorm(r.side||''),res:normRes(r.result||''),num:r.round_number,ours:ops.filter(Boolean),theirs:(r.their_ops||[]).filter(has).map(opCanon),opp:c.opponent,tier:tierOf(rdTeam(L,c.opponent)),league:'Scrim',bans:BANS.flatMap(k=>b[k[0]]||[]).map(opCanon),ps,open,ow,tr,at:null,gap:null,st:String(r.strat||'').trim(),pl:r.plant==='yes'?true:r.plant==='no'?false:null,two:'',fx:false,up:null,down:null})}}
+   out.push({src:'scrim',sid:r.scrim_id,key:'s'+r.scrim_id+norm(r.map),date:r._d||'',map:mapCanon(r.map),site:siteCanon(r.map,r.site||'')||'',sd:startNorm(r.side||''),res:normRes(r.result||''),num:r.round_number,ours:ops.filter(Boolean),theirs:(r.their_ops||[]).filter(has).map(opCanon),opp:c.opponent,tier:tierOf(rdTeam(L,c.opponent)),league:'Scrim',bans:BANS.flatMap(k=>b[k[0]]||[]).map(opCanon),ps,open,ow,tr,at:null,gap:null,st:String(r.strat||'').trim(),pl:r.plant==='yes'?true:r.plant==='no'?false:null,two:'',fx:false,up:null,down:null,fdt:fdLog(r.live_log)})}}
  out.sort((a,b)=>b.date.localeCompare(a.date)||a.key.localeCompare(b.key)||a.num-b.num);
  s.rdMemo={key,v:out};return out;
 }
@@ -2199,7 +2211,7 @@ function rdPlayersT(all){
   const rate=(l,w)=>'<div class="phop"><div class="l"><small>'+l+'</small><small>'+(w.n?w.w+'-'+w.l:'')+'</small></div><b style="color:'+rdColr(w.p)+'">'+pc(w.p)+'</b><div class="phbar" role="img" aria-label="'+l+' '+pc(w.p)+'">'+(w.n?'<i style="width:'+w.p+'%;background:'+(w.p>=55?'#4ade80':w.p<=45?'#ff6b6b':'rgb(var(--pk-rgb))')+'"></i>':'')+'</div></div>',fa=(l,v)=>'<div><b>'+v+'</b><small>'+l+'</small></div>';
   return '<article class="phc" aria-label="'+esc(x.n)+'"><div class="phh"><span class="av" aria-hidden="true">'+esc((x.n[0]||'?').toUpperCase())+'</span><div style="min-width:0;flex:1"><div class="phn">'+esc(x.n)+'</div><span class="mu" style="font-size:12.5px">'+([x.rounds?plural(x.rounds,'round')+(x.xn?' with us':''):'',x.xn?plural(x.xn,'round')+' for '+esc(x.xt):''].filter(Boolean).join(' · ')||'No rounds in this range')+'</span></div></div><div class="phb"><div class="ph3">'+big('kost','KOST',pc(x.kost))+big('kd','K/D',x.kd==null?'—':x.kd.toFixed(2))+big('hs','Headshots',pc(x.hs))+'</div><div class="phops" style="grid-template-columns:repeat(3,minmax(0,1fr))">'+rate('Rounds won',x.w)+rate('Attack',x.atk)+rate('Defense',x.def)+'</div><div class="phops" style="grid-template-columns:repeat(3,minmax(0,1fr))">'+rate('Round openings',{w:x.ok,l:x.od,n:x.ok+x.od,p:x.okp})+rate('After round OPK',x.okw)+rate('After round OPD',x.odw)+'</div><div class="phops" style="grid-template-columns:repeat(3,minmax(0,1fr))">'+rate('Team openings',{w:x.tk,l:x.td,n:x.tk+x.td,p:x.tkp})+rate('After team OPK',x.tkw)+rate('After team OPD',x.tdw)+'</div><div class="ph4" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+fa('Times traded'+(x.ddn?' · '+pc(x.tr)+' of '+plural(x.ddn,'death'):''),x.ddn?x.trd:'—')+fa('Trades made (traded a teammate)',x.tm==null?'—':x.tm)+'</div><div class="ph4" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:auto">'+fa('OPD traded'+(x.odn?' · '+x.odt+' of '+x.odn:''),pc(rdP(x.odt,x.odn)))+fa('Average opening',rdClk(x.at))+'</div></div>'+(plAllOk()?'<div class="phf" style="grid-template-columns:1fr"><button class="m" data-a="rdpl" data-n="'+esc(x.n)+'">'+(pick===x?'Back to all players':'Operators, maps and openings')+'</button></div>':'')+'</article>'};
  const sorts=[['R','Rounds'],['w','Win %'],['kost','KOST'],['kd','K/D'],['ok','Round openings'],['tok','Team openings'],['odt','OPD traded'],['trd','Times traded'],['tm','Trades made'],['name','Name']];
- const tbl=(rdPxB()?'<div class="row wrap" style="gap:6px;margin-bottom:12px">'+rdPxB()+'</div>':'')+(S.length>1&&!pick?'<div class="row wrap" style="gap:6px;margin-bottom:12px;align-items:center" role="group" aria-label="Sort players"><span class="mu" style="font-size:12.5px">Sort by</span>'+sorts.map(q=>'<button class="ch" style="height:30px" data-a="rdps" data-k="'+q[0]+'" aria-pressed="'+(os.k===q[0])+'">'+q[1]+(os.k===q[0]?' <span aria-hidden="true">'+(os.d<0?'▼':'▲')+'</span>':'')+'</button>').join('')+'</div>':'')+'<div class="phg">'+(pick?[pick]:S).map(card).join('')+'</div><p class="mu" style="font-size:12.5px;margin:10px 0 16px">Rounds won is the team\'s rounds with that player in. KOST, K/D and headshots come from game replays only. Round openings: the round\'s first kill (OPK) or first death (OPD) was theirs. Team openings: our team\'s first kill or first death of the round was theirs, even if the other team had already got a kill. Average opening is the clock when their round opening happened. OPD traded: when they died first in the round, how often a teammate killed their killer within 10 seconds (scrims count when the death and trade are ticked). Times traded: how many of their deaths a teammate traded within 10 seconds. Trades made: how many times they traded a teammate\'s death. Scrims count these from Died and Traded (or the live log) when Include scrims is on.'+(rdPx().length?' Rounds for a player\'s earlier teams count on their own card only, never in the team\'s numbers.':'')+'</p>';
+ const tbl=(rdPxB()?'<div class="row wrap" style="gap:6px;margin-bottom:12px">'+rdPxB()+'</div>':'')+(S.length>1&&!pick?'<div class="row wrap" style="gap:6px;margin-bottom:12px;align-items:center" role="group" aria-label="Sort players"><span class="mu" style="font-size:12.5px">Sort by</span>'+sorts.map(q=>'<button class="ch" style="height:30px" data-a="rdps" data-k="'+q[0]+'" aria-pressed="'+(os.k===q[0])+'">'+q[1]+(os.k===q[0]?' <span aria-hidden="true">'+(os.d<0?'▼':'▲')+'</span>':'')+'</button>').join('')+'</div>':'')+'<div class="phg">'+(pick?[pick]:S).map(card).join('')+'</div><p class="mu" style="font-size:12.5px;margin:10px 0 16px">Rounds won is the team\'s rounds with that player in. KOST, K/D and headshots come from game replays only. Round openings: the round\'s first kill (OPK) or first death (OPD) was theirs. Team openings: our team\'s first kill or first death of the round was theirs, even if the other team had already got a kill. Average opening is the clock when their round opening happened. OPD traded: when they died first in the round, how often a teammate got a kill back within 10 seconds (scrims count when the death and trade are ticked). Times traded: how many of their deaths a teammate traded within 10 seconds. Trades made: how many times they traded a teammate\'s death. Scrims count these from Died and Traded (or the live log) when Include scrims is on.'+(rdPx().length?' Rounds for a player\'s earlier teams count on their own card only, never in the team\'s numbers.':'')+'</p>';
  let det='';
  if(pick){const n=pick.n,opk=(l,k)=>l.filter(x=>x.open===k&&norm(x.ow)===norm(n)).length,by=sd=>[...rdGrp(rdSide(pick.R,sd),x=>x.ps.find(p=>norm(p.n)===norm(n))?.op||'')].map(([op,l])=>({op,l,w:rdW(l)})).sort((a,b)=>b.l.length-a.l.length),grade=w=>w.n<3?'<span class="mu">Few rounds</span>':w.p>=70?'Really good':w.p>=60?'Good':w.p>=45?'Medium':w.p>=33?'Bad':'Poor';
   const ot=(t,l)=>rdCard(t,'',l.length?scTbl(['Operator','Rounds','Win %','Opening','Grade'],l.map(x=>[`<span class="opr">${opIcon(x.op)}${esc(x.op)}</span>`,x.l.length,rdCell(x.w),opk(x.l,'k')+opk(x.l,'d')?opk(x.l,'k')+'-'+opk(x.l,'d'):'—',grade(x.w)]),[1,2,3,4]):'<p class="mu">No operators recorded.</p>');
@@ -2347,7 +2359,7 @@ function scrFmt(rows){
  const sc=new Map((scr.list||[]).map(x=>[x.id,x])),cn=rosCanonOf(scr.roster||[]);
  return (rows||[]).filter(r=>!r._sb&&r.round_number).map(r=>{const c=sc.get(r.scrim_id),opp=c?.opponent||'',cols=(r._c||[]).map(x=>String(x||'').trim()),has=v=>!!String(v||'').trim()&&!isNA(v),mine=n=>has(n)&&cols.some(x=>x&&norm(cn(x))===norm(cn(n)));let open='',ow='',tr=null;
   if(mine(r.opening_kill)){open='k';ow=cn(r.opening_kill)}else if(mine(r.opening_death)){open='d';ow=cn(r.opening_death);const j=cols.findIndex(x=>x&&norm(cn(x))===norm(cn(r.opening_death))),d=r.deaths?.[j];tr=d?!!d.t:null}else if(has(r.opening_kill))open='d';else if(has(r.opening_death))open='k';
-  return{src:'scrim',sid:r.scrim_id,num:r.round_number,key:'s'+r.scrim_id+norm(r.map),date:r._d||'',map:mapCanon(r.map)||r.map,site:r.site||'',sd:startNorm(r.side||''),res:normRes(r.result||''),st:String(r.strat||'').trim(),opp,tier:tierOf(scrTeam(opp)),open,ow,tr,pl:r.plant==='yes'?true:r.plant==='no'?false:null,ours:(r.our_ops||[]).filter(has).map(opCanon),theirs:(r.their_ops||[]).filter(has).map(opCanon),ps:cols.map((nm,j)=>has(nm)?{n:cn(nm),scr:1,...(lvK(r)?{k:lvK(r,j)}:{}),d:lvK(r)?lvD(r,j):r.deaths?.[j]?1:0,tr:r.deaths?.[j]?!!r.deaths[j].t:null,tm:Object.values(r.deaths||{}).filter(x=>x&&x.t&&has(x.by)&&norm(cn(x.by))===norm(cn(nm))).length}:null).filter(Boolean)}});
+  return{src:'scrim',sid:r.scrim_id,num:r.round_number,key:'s'+r.scrim_id+norm(r.map),date:r._d||'',map:mapCanon(r.map)||r.map,site:r.site||'',sd:startNorm(r.side||''),res:normRes(r.result||''),st:String(r.strat||'').trim(),opp,tier:tierOf(scrTeam(opp)),open,ow,tr,fdt:fdLog(r.live_log),pl:r.plant==='yes'?true:r.plant==='no'?false:null,ours:(r.our_ops||[]).filter(has).map(opCanon),theirs:(r.their_ops||[]).filter(has).map(opCanon),ps:cols.map((nm,j)=>has(nm)?{n:cn(nm),scr:1,...(lvK(r)?{k:lvK(r,j)}:{}),d:lvK(r)?lvD(r,j):r.deaths?.[j]?1:0,tr:r.deaths?.[j]?!!r.deaths[j].t:null,tm:Object.values(r.deaths||{}).filter(x=>x&&x.t&&has(x.by)&&norm(cn(x.by))===norm(cn(nm))).length}:null).filter(Boolean)}});
 }
 // OPPONENTS: who we beat and who we lose to, and how we do against each rank. o.split: games and scrims columns;
 // o.teamOf(name): the Scouting team, for its rank buttons
@@ -2376,7 +2388,7 @@ function stNotesH(o,k,rk){
 }
 function stRoundsT(R,o={},k=''){
  const L=[...R].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(a.num||0)-(b.num||0));
- return scTbl(['','Date','Opponent','Site','Round','','','Notes'],L.map(x=>[x.res?`<span class="fm f${x.res}">${x.res}</span>`:'—',esc(x.date?fmtD(x.date):''),esc(x.opp||'—'),esc(x.site||'—'),x.num??'—',`<span class="mu" style="font-size:12px">${x.src==='scrim'?'Scrim':'Game'}</span>`,x.src==='scrim'&&x.sid||x.src==='game'&&x.gid?`<button class="no" style="height:26px;padding:0 10px;font-size:12px" data-a="stround" data-src="${x.src}" data-id="${x.src==='scrim'?x.sid:x.gid}" data-m="${esc(x.map)}" data-n="${x.num??''}">Open</button>`:'',`<div style="min-width:180px;white-space:normal">${o.tid&&k?stNotesH(o,k,sntKey(x)):''}</div>`]),[4]);
+ return scTbl(['','Date','Opponent','Site','Round','First death','','','Notes'],L.map(x=>[x.res?`<span class="fm f${x.res}">${x.res}</span>`:'—',esc(x.date?fmtD(x.date):''),esc(x.opp||'—'),esc(x.site||'—'),x.num??'—',x.fdt!=null?`<span style="white-space:nowrap">${fdClk(x.fdt)} <span class="mu" style="font-size:12px">${fdIn(x.fdt)}</span></span>`:'<span class="mu">—</span>',`<span class="mu" style="font-size:12px">${x.src==='scrim'?'Scrim':'Game'}</span>`,x.src==='scrim'&&x.sid||x.src==='game'&&x.gid?`<button class="no" style="height:26px;padding:0 10px;font-size:12px" data-a="stround" data-src="${x.src}" data-id="${x.src==='scrim'?x.sid:x.gid}" data-m="${esc(x.map)}" data-n="${x.num??''}">Open</button>`:'',`<div style="min-width:180px;white-space:normal">${o.tid&&k?stNotesH(o,k,sntKey(x)):''}</div>`]),[4,5]);
 }
 // STRAT NOTES (stage83): general notes on a strat and notes on single rounds it was run in
 const SNT={};let sntCx=null;
@@ -2406,10 +2418,10 @@ function stPlT(R,names){
 }
 // the strats of one map: attack then defense, with openings and win % against each rank
 function stMapH(m,l,o){
- const head=['Strat','Site','Rounds','Win %','Opening duels','vs T1','vs T2','vs T3',...(o.split?['Games','Scrims']:[])],num=[2,3,4,5,6,7,...(o.split?[8,9]:[])];
+ const head=['Strat','Site','Rounds','Win %','Opening duels','First death','vs T1','vs T2','vs T3',...(o.split?['Games','Scrims']:[])],num=[2,3,4,5,6,7,8,...(o.split?[9,10]:[])];
  const tb=sd=>{const q0=rdSide(l,sd),g=[...rdGrp(q0,x=>x.st+'\u0001'+String(x.site||'').trim())].sort((a,b)=>b[1].length-a[1].length);if(!g.length)return '';
-  return rdCard(`${sd==='attack'?'Attack':'Defense'} <span class="mu" style="font-weight:400;font-size:12.5px">${plural(q0.length,'round')} · ${rdW(q0).p}% won</span>`,'',scTbl(head,g.map(([gk,q])=>{const [n,st]=gk.split('\u0001');return[`<button type="button" class="stlk" data-a="${o.pre}stdet" data-k="${esc(m+'|'+sd+'|'+n)}" title="Players, notes, rounds and more">${esc(n)}</button>`,st?esc(st):'<span class="mu">—</span>',q.length,rdCell(q),odCell(q),...RK.slice(0,3).map(([t])=>rdCell(q.filter(x=>x.tier===t))),...(o.split?[rdCell(q.filter(x=>x.src==='game')),rdCell(q.filter(x=>x.src==='scrim'))]:[])]}),num))};
- return `<div class="row" style="gap:12px;align-items:center;margin:8px 0 12px">${mapPhoto(m,'t')}<h2 class="oph" style="margin:0">${esc(m)} <span class="mu" style="font-size:12.5px;font-weight:400;font-family:Inter,system-ui,sans-serif">click a strat for players, notes and every round</span></h2></div>${stTake(l)}${tb('attack')}${tb('defense')}`;
+  return rdCard(`${sd==='attack'?'Attack':'Defense'} <span class="mu" style="font-weight:400;font-size:12.5px">${plural(q0.length,'round')} · ${rdW(q0).p}% won</span>`,'',scTbl(head,g.map(([gk,q])=>{const [n,st]=gk.split('\u0001');return[`<button type="button" class="stlk" data-a="${o.pre}stdet" data-k="${esc(m+'|'+sd+'|'+n)}" title="Players, notes, rounds and more">${esc(n)}</button>`,st?esc(st):'<span class="mu">—</span>',q.length,rdCell(q),odCell(q),fdCell(q),...RK.slice(0,3).map(([t])=>rdCell(q.filter(x=>x.tier===t))),...(o.split?[rdCell(q.filter(x=>x.src==='game')),rdCell(q.filter(x=>x.src==='scrim'))]:[])]}),num))};
+ return `<div class="row" style="gap:12px;align-items:center;margin:8px 0 12px">${mapPhoto(m,'t')}<h2 class="oph" style="margin:0">${esc(m)} <span class="mu" style="font-size:12.5px;font-weight:400;font-family:Inter,system-ui,sans-serif">click a strat for players, notes and every round</span></h2></div>${stTake(l)}${tb('attack')}${tb('defense')}<p class="mu" style="font-size:12.5px;margin:0 0 6px">${FD_NOTE}</p>`;
 }
 // the strats page: an overview, pick a map, then its strats; a strat opens its detail. o.st holds the picks (an or scr)
 function stPageH(L,o){
@@ -2418,7 +2430,7 @@ function stPageH(L,o){
  if(!S.length)return o.empty||'';
  const maps=[...rdGrp(S,x=>x.map)].sort((a,b)=>b[1].length-a[1].length),pick=st.stMap&&maps.some(([m])=>m===st.stMap)?st.stMap:'';
  const K=S.filter(x=>x.open==='k'),D=S.filter(x=>x.open==='d');
- const tiles=rdTiles(rdTile('Rounds won with a strat',S,plural(S.length,'round'))+(o.split?rdTile('Games',S.filter(x=>x.src==='game'))+rdTile('Scrims',S.filter(x=>x.src==='scrim')):'')+odTile(K,D));
+ const tiles=rdTiles(rdTile('Rounds won with a strat',S,plural(S.length,'round'))+(o.split?rdTile('Games',S.filter(x=>x.src==='game'))+rdTile('Scrims',S.filter(x=>x.src==='scrim')):'')+odTile(K,D)+fdTile(S));
  const rk=rdTiles(RK.map(([t,l])=>[t,l,S.filter(x=>(x.tier||'')===t)]).filter(x=>x[2].length).map(([t,l,q])=>rdTile(t?'vs '+l+' teams':'vs unranked',q)).join(''));
  const card=([m,l])=>{const b=rdBest(rdGrp(l,x=>x.st),3),n=new Set(l.map(x=>x.st)).size,w=rdW(l);return `<button type="button" class="stmc" data-a="${o.pre}stmap" data-k="${esc(m)}" aria-pressed="${pick===m}">${mapPhoto(m,'t')}<span class="stmb"><span class="stmn">${esc(m)}</span><span class="mu" style="font-size:12px">${plural(n,'strat')} · ${plural(l.length,'round')}</span>${b?`<span class="mu" style="font-size:11.5px">Best: ${esc(b.hi.k)} ${b.hi.w.p}%</span>`:''}</span><b style="color:${rdColr(w.p)}">${w.p}%</b></button>`};
  return `${tiles}${'<h2 class="oph" style="margin:4px 0 8px">Win % by team rank <span class="mu" style="font-size:12.5px;font-weight:400;font-family:Inter,system-ui,sans-serif">T1 the best</span></h2>'+rk}${stTake(L)}<h2 class="oph" style="margin:8px 0">Maps <span class="mu" style="font-size:12.5px;font-weight:400;font-family:Inter,system-ui,sans-serif">pick one to see its strats</span></h2><div class="stmg">${maps.map(card).join('')}</div>${pick?stMapH(pick,S.filter(x=>x.map===pick),o):''}<p class="mu" style="font-size:12.5px">Hover a number to see the rounds won and lost. Faded numbers are from fewer than 5 rounds.</p>`;
@@ -2434,6 +2446,7 @@ function stDetH(A,k,o={}){
  const wk=rdW(K),wd=rdW(D);if(wk.n>=3&&wk.p>=80)add(true,`Closes out <b>${wk.p}%</b> of rounds after the opening kill.`);if(wk.n>=3&&wk.p<60)add(false,`Only wins <b>${wk.p}%</b> of rounds after getting the opening kill.`);if(wd.n>=3&&wd.p>=45)add(true,`Still wins <b>${wd.p}%</b> after losing the opening duel.`);if(wd.n>=3&&wd.p<=20)add(false,`Wins only <b>${wd.p}%</b> after losing the opening duel.`);
  const fd=[...rdGrp(D.filter(x=>x.ow),x=>x.ow)].sort((a,b)=>b[1].length-a[1].length)[0];if(fd&&fd[1].length>=3&&fd[1].length>=R.length*.25)add(false,`<b>${esc(fd[0])}</b> dies first in ${plural(fd[1].length,'round')} of this strat.`);
  const fk=[...rdGrp(K.filter(x=>x.ow),x=>x.ow)].sort((a,b)=>b[1].length-a[1].length)[0];if(fk&&fk[1].length>=3&&fk[1].length>=R.length*.25)add(true,`<b>${esc(fk[0])}</b> gets the opening kill in ${plural(fk[1].length,'round')} of this strat.`);
+ const ft=fdAvg(R),fo=fdAvg(rest);if(ft.n>=3&&fo.n>=3&&Math.abs(ft.t-fo.t)>=10)add(ft.t>fo.t,`Our first death comes at <b>${fdClk(ft.t)}</b> on average, ${Math.round(Math.abs(ft.t-fo.t))} seconds ${ft.t>fo.t?'later':'earlier'} than with our other ${sd} strats on ${esc(m)}.`);
  const dt=D.filter(x=>x.tr!=null);if(dt.length>=3){const p=rdP(dt.filter(x=>x.tr).length,dt.length);if(p>=50)add(true,`<b>${p}%</b> of opening deaths get traded.`);else if(p<=25)add(false,`Only <b>${p}%</b> of opening deaths get traded.`)}
  const P=R.filter(x=>x.pl!=null),y=P.filter(x=>x.pl),wy=rdW(y);
  if(sd==='attack'){if(P.length>=3&&y.length<P.length){const p=rdP(y.length,P.length);if(p>=70)add(true,`Gets the plant down in <b>${p}%</b> of rounds.`);else if(p<=40)add(false,`Gets the plant down in only <b>${p}%</b> of rounds.`)}if(wy.n>=3)add(wy.p>=65,`Wins <b>${wy.p}%</b> of post-plants (${wy.w}-${wy.l}).`)}else if(wy.n>=3)add(wy.p>=40,`Wins <b>${wy.p}%</b> of retakes when they plant (${wy.w}-${wy.l}).`);
@@ -2444,12 +2457,12 @@ function stDetH(A,k,o={}){
  const tb=th.length?[...th].sort((a,b)=>b.w.p-a.w.p)[0]:null;if(tb&&tb.w.p>=75&&tb.w.p>=w.p+15)add(true,`Does well when they have <b>${esc(tb.op)}</b>: ${tb.w.p}% of ${tb.w.n} rounds won.`);
  const li=(l,c)=>l.length?`<ul class="stdl">${l.slice(0,6).map(t=>`<li><i style="background:${c}"></i><span>${t}</span></li>`).join('')}</ul>`:'<p class="mu" style="font-size:13px">Nothing stands out yet. More rounds with this strat will tell.</p>';
  const site=[...rdGrp(R,x=>x.site)].sort((a,b)=>b[1].length-a[1].length)[0],lib=(o.lib||[]).find(z=>z.name===n&&z.side===sd&&norm(mapCanon(z.map)||z.map)===norm(m));
- const tiles=rdTiles(rdTile('Rounds won',R,plural(R.length,'round'))+(o.split?rdTile('Games',R.filter(x=>x.src==='game'))+rdTile('Scrims',R.filter(x=>x.src==='scrim')):'')+odTile(K,D)+rdTile(sd==='attack'?'Won after our plant':'Retakes won',y));
+ const tiles=rdTiles(rdTile('Rounds won',R,plural(R.length,'round'))+(o.split?rdTile('Games',R.filter(x=>x.src==='game'))+rdTile('Scrims',R.filter(x=>x.src==='scrim')):'')+odTile(K,D)+fdTile(R)+rdTile(sd==='attack'?'Won after our plant':'Retakes won',y));
  const rk=rdTiles(RK.map(([t,l])=>[t,l,R.filter(x=>(x.tier||'')===t)]).filter(x=>x[2].length).map(([t,l,q])=>rdTile(t?'vs '+l+' teams':'vs unranked',q)).join(''));
  const opT=scTbl(['Opponent','Rank','Rounds','Won'],[...rdGrp(R,x=>x.opp||'Unknown')].sort((a,b)=>b[1].length-a[1].length).map(([t,q])=>[esc(t),o.teamOf?tierCell(o.teamOf(t)):esc(tierS(q[0].tier)),q.length,rdCell(q)]),[2,3]);
  return `<div class="row wrap" style="gap:10px;align-items:center;margin-bottom:12px">${back}<div style="flex:1 1 240px;min-width:0"><h2 class="oph" style="margin:0">${esc(n)}</h2><p class="mu" style="margin:0">${esc(m)} · ${sd==='attack'?'Attack':'Defense'}${lib?.site||site?' · '+esc(stCap(lib?.site||site[0])):''}${o.split?' · games and scrims':' · scrims'}</p></div></div>${tiles}
  <div class="plsp" style="margin-bottom:16px"><section class="cd" style="gap:8px;border-top:3px solid #4ade80"><h2 style="font-size:15px;font-weight:600;color:#4ade80">Going well</h2>${li(pro,'#4ade80')}</section><section class="cd" style="gap:8px;border-top:3px solid #ff6b6b"><h2 style="font-size:15px;font-weight:600;color:#ff6b6b">Needs work</h2>${li(con,'#ff6b6b')}</section></div>
- ${'<h2 class="oph" style="margin:4px 0 8px">Win % by team rank <span class="mu" style="font-size:12.5px;font-weight:400;font-family:Inter,system-ui,sans-serif">T1 the best</span></h2>'+rk}${rdCard('Players','in rounds with this strat',stPlT(R,o.names?o.names():[]))}${stNotesH(o,k,'gen')}${rdCard('Opponents','',opT)}${rdCard(plural(R.length,'round')+' with this strat','newest first · Open goes to the round',stRoundsT(R,o,k))}<p class="mu" style="font-size:12.5px">Hover a number to see the rounds won and lost. Faded numbers are from fewer than 5 rounds.</p>`;
+ ${'<h2 class="oph" style="margin:4px 0 8px">Win % by team rank <span class="mu" style="font-size:12.5px;font-weight:400;font-family:Inter,system-ui,sans-serif">T1 the best</span></h2>'+rk}${rdCard('Players','in rounds with this strat',stPlT(R,o.names?o.names():[]))}${stNotesH(o,k,'gen')}${rdCard('Opponents','',opT)}${rdCard(plural(R.length,'round')+' with this strat','newest first · Open goes to the round',stRoundsT(R,o,k))}<p class="mu" style="font-size:12.5px">${FD_NOTE} Hover a number to see the rounds won and lost. Faded numbers are from fewer than 5 rounds.</p>`;
 }
 // STRATS: win % for each strat, by map and side. R: rounds with map, sd, res, st, site and src ('game' or 'scrim').
 // split: columns for together, games and scrims. lib: the strat library, for each strat's site.
@@ -2704,15 +2717,35 @@ function drawCharts(){
 }
 const fmtSize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
 // REPLAYS: read in a worker on this device, previewed, then saved. The files themselves never leave the browser.
-const REC_VER='2026-12-19a',REC_TIMEOUT=12e4,TRADE_SECS=5,squash=s=>norm(s).replace(/[^a-z0-9]/g,'');
+const REC_VER='2026-12-19a',REC_TIMEOUT=12e4,TRADE_SECS=10,squash=s=>norm(s).replace(/[^a-z0-9]/g,'');
 const repMap=n=>{n=mapUnk(n);const s=squash(n),p=MAP_POOL.find(m=>squash(m[0])===s);return p?p[0]:String(n||'').replace(/([a-z])([A-Z0-9])/g,'$1 $2')};
 const repOp=n=>{const s=squash(opKey(n)),o=OPS.find(x=>squash(opKey(x[0]))===s);return o?o[0]:String(n||'')};
 const repErr=e=>/schema cache|does not exist|column/i.test(e.message)?'The replay database tables are not set up yet. Paste stage12.sql and stage13.sql into the Supabase SQL Editor and run them.':scErr(e);
-// A round counts for KOST with a kill, an objective, by surviving, or if the player's killer is killed soon after
+// A round counts for KOST with a kill, an objective, by surviving, or if the death was traded
 function repKost(r,p){
  if(p.kills||!p.deaths||(r.objectives||[]).some(o=>o.player===p.username))return true;
- const ks=r.kills||[],i=ks.findIndex(k=>k.target===p.username);if(i<0)return false;
- return ks.slice(i+1).some(k=>k.target===ks[i].killer&&Math.abs(ks[i].timeSeconds-k.timeSeconds)<=TRADE_SECS);
+ return !!rsOpen(r)[p.username]?.traded;
+}
+// TRADES, the one rule for the whole site (owner, 2026-12-19): a death is traded when a teammate kills any enemy within
+// TRADE_SECS seconds after it, not only the one who got the kill. Returns {who died: who traded it}.
+// The time between two kills is real time: the round clock starts over at 45 when the bomb is planted.
+// repTimes: the kills in order, t = seconds since prep started (null when it can't be known).
+function repTimes(r){
+ const P=new Map((r.players||[]).filter(p=>p.username).map(p=>[p.username,p.teamIndex])),c=r.clock||{},end=c.actionSeconds?(+c.actionStart||0)+(+c.actionSeconds):null,pt=rpPlant(r)?.t??null;let prev=null,post=false;
+ const K=(r.kills||[]).filter(k=>k.target&&P.has(k.target)).map(k=>{const x=k.timeSeconds??k.time,v=x==null?null:+x;
+  if(v!=null){const left=pt!=null&&end!=null?end-pt:null;if(prev!=null&&v>prev+1||left!=null&&(v<=45&&left>45||v<left))post=true;prev=v}
+  const at=c.deaths?.[k.target];return{k,v,post,t:at!=null?+at:v==null||end==null?null:post?pt==null?null:pt+45-v:end-v}});
+ // kills in the same second can be listed the wrong way round: someone's kill comes before their own death (not when two
+ // players killed each other)
+ for(let i=1;i<K.length;i++){const j=K.findIndex(x=>x.k.target===K[i].k.killer);if(j>=0&&j<i&&K[j].v!=null&&K[j].v===K[i].v&&K[j].k.killer!==K[i].k.target)K.splice(j,0,K.splice(i,1)[0])}
+ return{P,K};
+}
+function repTrades(r){
+ const{P,K}=repTimes(r),out={};
+ const gap=(a,b)=>a.t!=null&&b.t!=null?b.t-a.t:a.post===b.post&&a.v!=null&&b.v!=null?a.v-b.v:null;
+ K.forEach((d,i)=>{const ti=P.get(d.k.target),tk=P.get(d.k.killer);if(tk==null||tk===ti)return;
+  const x=K.slice(i+1).find(y=>y.k.killer!==d.k.target&&P.get(y.k.killer)===ti&&P.get(y.k.target)!==ti&&(g=>g!=null&&g<=TRADE_SECS)(gap(d,y)));if(x)out[d.k.target]=x.k.killer});
+ return out;
 }
 // Files are grouped by their folder, then by the Match-... start of the file name when it ends in -R01 and so on
 // REPLAY IMPORT: its state is kept apart from the page, so reading and saving carry on while other pages or teams are open
@@ -6394,9 +6427,9 @@ function rpOverviewH(R,mine){
  const uDet=items.length?items.map(o=>go(o.t,`<span class="rpov-tm">${at(o.t)}</span><span><b style="color:${o.team>=0?tc(o.team):'inherit'}">${esc(o.what)}</b>${o.who?' <span class="mu">· '+esc(o.who)+'</span>':''}</span><span class="mu">${esc(rpWhere(R,ms,o.x,o.y,o.z))}</span>`)).join(''):'';
  // a few more numbers
  const hs=kills.filter(k=>k.headshot).length,deaths=c.deaths||{},alive=[0,1].map(i=>R.players.filter(p=>p.teamIndex===i&&deaths[p.username]==null).length);
- const trade=kills.filter((k,i)=>kills.slice(0,i).some(j=>j.killer===k.target&&k.t-j.t<=5&&pl(j.target)?.teamIndex===pl(k.killer)?.teamIndex)).length;
+ const trade=Object.keys(repTrades(R)).length;
  const dur=(c.end||0)-(c.actionStart||pre);
- const moreB=`<section class="rpov"><div class="rpov-h" style="cursor:default"><span class="rpov-t">More</span><span class="rpov-kv"><span><b>${kills.length?Math.round(hs/kills.length*100)+'%':'—'}</b><small>headshot kills</small></span><span><b>${trade}</b><small>trades (5 s)</small></span><span><b><span style="color:${tc(0)}">${alive[0]}</span> v <span style="color:${tc(1)}">${alive[1]}</span></b><small>left alive</small></span><span><b>${dur>0?rpFmt(dur):'—'}</b><small>action phase</small></span></span></div></section>`;
+ const moreB=`<section class="rpov"><div class="rpov-h" style="cursor:default"><span class="rpov-t">More</span><span class="rpov-kv"><span><b>${kills.length?Math.round(hs/kills.length*100)+'%':'—'}</b><small>headshot kills</small></span><span><b>${trade}</b><small>deaths traded (10 s)</small></span><span><b><span style="color:${tc(0)}">${alive[0]}</span> v <span style="color:${tc(1)}">${alive[1]}</span></b><small>left alive</small></span><span><b>${dur>0?rpFmt(dur):'—'}</b><small>action phase</small></span></span></div></section>`;
  return `<div class="rpovs">${resB}${box('kills','Kills',kSum,kDet,'rgba(var(--pk-rgb),.8)')}${fbB}${plB}${opB}${box('util','Utility',uSum,uDet,'#22c7b8')}${moreB}</div>`;
 }
 function asReplayH(rows,sel){
@@ -7270,16 +7303,16 @@ function rpDefuse(r){
  return{by};
 }
 // OPENINGS AND TRADES FROM A REPLAY ROUND'S KILL FEED, for each player: their team's first kill or death (tok / tod),
-// the round's first kill or death (rok / rod), a death traded by a teammate within 10 seconds, and trade kills made
+// the round's first kill or death (rok / rod), a death traded (repTrades), and trade kills made
 function rsOpen(r){
  // who planted and defused needs the positions: worked out while they are still there (reading a replay drops them)
  if(r.rs)return r.rs;
  const team=n=>(r.players||[]).find(p=>p.username===n)?.teamIndex,out={},o=n=>out[n]||(out[n]={tok:false,tod:false,rok:false,rod:false,traded:false,trade_kills:0,plants:0,defuses:0});
  (r.players||[]).forEach(p=>{if(p.username)o(p.username)});
- const K=(r.kills||[]).filter(k=>k.killer&&k.target&&team(k.target)!=null),T=k=>+(k.timeSeconds??k.time)||0;
+ const K=(r.kills||[]).filter(k=>k.killer&&k.target&&team(k.target)!=null);
  if(K[0]&&team(K[0].killer)!=null){o(K[0].killer).rok=true;o(K[0].target).rod=true}
  for(const ti of [0,1]){const k=K.find(x=>team(x.killer)===ti&&team(x.target)!==ti);if(k)o(k.killer).tok=true;const d=K.find(x=>team(x.target)===ti);if(d)o(d.target).tod=true}
- K.forEach((d,i)=>{const ti=team(d.target),tk=team(d.killer);if(tk==null||tk===ti)return;const tr=K.slice(i+1).find(x=>x.target===d.killer&&team(x.killer)===ti&&Math.abs(T(d)-T(x))<=10);if(tr){o(d.target).traded=true;o(tr.killer).trade_kills++}});
+ for(const [d,by] of Object.entries(repTrades(r))){o(d).traded=true;o(by).trade_kills++}
  const pb=rpPlant(r)?.by;if(pb)o(pb).plants=1;const db=rpDefuse(r)?.by;if(db)o(db).defuses=1;
  return out;
 }
@@ -7319,6 +7352,51 @@ async function rsBackfill0(tid,job){
  await Promise.all([0,1,2,3].map(async()=>{while(todo.length){await one(todo.shift());if((done+miss)%100===0&&view==='analyst'&&an)rsLoadAn();actSet(job,{detail:(done+miss)+' of '+groups.size,pct:Math.round((done+miss)/groups.size*100)})}}));
  actEnd(job,'ok',`${plural(done,'round')} filled in${miss?` · ${miss} without a saved replay`:''}`);
  if(view==='analyst'&&an)rsLoadAn()
+}
+// ONCE, BY ITSELF, WHEN THE OWNER IS SIGNED IN: rounds saved from replays before the any-enemy trade rule get their trades and
+// KOST worked out again from the saved 2D replays, in every library, newest first. It only adds trades, so ones ticked by hand
+// stay. A round that is done says so (facts.ta), so it carries on where it stopped. Stopped: it starts again on the next visit.
+const TR_KEY='liv-trades-10s';
+async function trRedo(){
+ if(trRedo.on||!owner()||rpNoBucket)return;try{if(localStorage.getItem(TR_KEY)==='done')return}catch{return}
+ trRedo.on=true;const go=async l=>{if(navigator.locks&&!l)return;await trRedo0()};
+ try{if(navigator.locks)await navigator.locks.request(TR_KEY,{ifAvailable:true},go);else await go()}catch{}finally{trRedo.on=false}
+}
+async function trRedo0(){
+ const chk=q=>{if(q.error)throw q.error;return q.data||[]};let job=null,stop=false,done=0,miss=0,bad=0,err='';
+ try{
+  const ms=chk(await allRows(()=>sb.from('scout_matches').select('id,owner_team_id,match_date,team,opponent,map,phase,round_score,replay_match_id,board_none').order('id'))).filter(m=>m.replay_match_id&&!noMap(m));
+  const rs=chk(await allRows(()=>sb.from('scout_rounds').select('id,owner_team_id,match_id,round_number,ta:facts->ta').order('id'))),by=new Map();
+  rs.forEach(x=>{if(x.ta)return;const k=x.owner_team_id+'|'+norm(x.match_id);(by.get(k)||by.set(k,[]).get(k)).push(x)});
+  // the same game in several libraries is read once
+  const G=new Map();for(const m of ms){const l=by.get(m.owner_team_id+'|'+norm(matchId(m)));if(!l)continue;(G.get(m.replay_match_id)||G.set(m.replay_match_id,[]).get(m.replay_match_id)).push({m,l})}
+  const todo=[...G].sort((a,b)=>String(b[1][0].m.match_date||'').localeCompare(String(a[1][0].m.match_date||''))),n=todo.reduce((t,[,v])=>t+v.reduce((q,x)=>q+x.l.length,0),0);
+  const one=async([rid,L])=>{
+   const R=new Map();for(const no of [...new Set(L.flatMap(x=>x.l.map(y=>y.round_number)))]){if(stop)return;
+    for(const tid of new Set(L.map(x=>x.m.owner_team_id))){let x=null;try{x=await rpLoad(tid,rid,no)}catch{}rpCache.delete(rpPath(tid,rid,no));if(!x?.kills||!x.players?.length)continue;
+     const fx=rdFacts(x);if(fx)R.set(no,{players:x.players,kills:x.kills,teams:x.teams,winningTeam:x.winningTeam,objectives:x.objectives,rs:rsOpen(x),fx});break}}
+   for(const{m,l} of L){if(stop)return;const mine=l.filter(y=>R.has(y.round_number));miss+=l.length-mine.length;if(!mine.length)continue;
+    const st=chk(await sb.from('player_round_stats').select('id,round_number,player_username,deaths,rok,traded,trade_kills,kost_point').eq('owner_team_id',m.owner_team_id).eq('scout_match_id',m.id).limit(1000)),sets=new Map();
+    for(const x of st){const r=mine.some(y=>y.round_number===x.round_number)&&R.get(x.round_number);if(!r)continue;const v=r.rs[x.player_username]||Object.entries(r.rs).find(([u])=>norm(u)===norm(x.player_username))?.[1];if(!v)continue;const up={};
+     if(x.rok!=null){if(v.traded&&!x.traded)up.traded=true;if(v.trade_kills>(x.trade_kills||0))up.trade_kills=v.trade_kills}if(v.traded&&!x.kost_point)up.kost_point=true;
+     if(Object.keys(up).length){const k=JSON.stringify(up);(sets.get(k)||sets.set(k,{up,ids:[]}).get(k)).ids.push(x.id)}}
+    for(const q of sets.values())chk(await sb.from('player_round_stats').update(q.up).in('id',q.ids));
+    if([...sets.values()].some(q=>q.up.kost_point)){const b=chk(await sb.from('scout_scoreboard').select('source').eq('owner_team_id',m.owner_team_id).eq('scout_match_id',m.id));if(b.length&&b.every(x=>x.source==='replay'))await repBoard(m,R)}
+    // the round is marked last, so one that stops half-way is done again
+    const old=new Map(chk(await sb.from('scout_rounds').select('id,facts').in('id',mine.map(y=>y.id))).map(x=>[x.id,x.facts]));
+    for(const y of mine){const f=R.get(y.round_number).fx,o=old.get(y.id),nw=o?{...o,ta:1,...(f.fd?{fd:f.fd}:{}),tr:!!(o.tr||f.tr&&o.od===f.od),...(f.tb||o.tb?{tb:{...f.tb,...o.tb}}:{})}:f;chk(await sb.from('scout_rounds').update({facts:nw}).eq('id',y.id));done++}
+    actSet(job,{detail:(done+miss)+' of '+n,pct:Math.round((done+miss)/n*100)})}};
+  if(n){job=actStart('Trades: any kill back within 10 seconds, in games already saved',()=>{stop=true});noteWrite.mute=true;
+   await Promise.all([0,1,2].map(async()=>{while(todo.length&&!stop&&!err){try{await one(todo.shift())}catch(e){if(++bad>=5)err=e.message||String(e)}}}))}
+  // scrim rounds saved from a replay keep their log, with the time of every kill and death
+  if(!stop&&!err){const mr=chk(await allRows(()=>sb.from('scrim_map_results').select('*').order('scrim_id'))).filter(x=>x.replay_match_id);
+   for(const x of mr)for(const r of chk(await sb.from('scrim_rounds').select('*').eq('scrim_id',x.scrim_id)).filter(r=>norm(r.map)===norm(x.map)&&r.live_log?.length)){
+    const L=lvInfo(null,{lg:r.live_log}),dt={...(r.deaths||{})};let ch=false;for(const d of L.L.filter(e=>e.e==='d')){const k=L.trd.get(d.id);if(k&&dt[d.j]&&!dt[d.j].t){dt[d.j]={t:1,by:k.n||''};ch=true}}
+    if(ch)chk(await sb.from('scrim_rounds').update({deaths:dt}).eq('id',r.id))}}
+ }catch(e){err=e.message||String(e)}finally{noteWrite.mute=false}
+ if(!stop&&!err&&!bad)try{localStorage.setItem(TR_KEY,'done')}catch{}
+ if(job){actEnd(job,stop||err||bad?'warn':'ok',(stop?'Stopped. It carries on the next time you open the site. ':err?'Stopped: '+err+'. It carries on the next time you open the site. ':'')+plural(done,'round')+' updated'+(miss?' · '+miss+' without a saved 2D replay (Refresh from replays does those)':''));
+  if(done){if(an)try{rsLoadAn()}catch{}if(sco){sco.gmPs={};sco.trd={};scoSoon(sco.tid)}}}
 }
 // our players' rounds for other teams (a player who moved here from another team), from every library this account can read
 function rsPast(s){
@@ -7368,7 +7446,7 @@ function scrPlCalc(rounds,canon){
  return m;
 }
 const spPct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
-// our opening deaths that a teammate traded (killed the killer within 10 seconds)
+// our opening deaths that a teammate traded (a kill back within 10 seconds)
 // the numbers as small tiles (Player Hub) or a line of facts (coach overview)
 // a record and how often: Team OPK-OPD 3-4, OPK 40% of rounds
 const spRec=(p,k,d)=>p[k]+'-'+p[d];
@@ -11046,8 +11124,8 @@ function trendsH(R,who,where,st=''){
  return '<section class="cd mvc trnd" style="'+st+'"><div class="row wrap" style="justify-content:space-between;align-items:baseline;gap:6px"><h2>Trends'+(who?' · '+esc(who):'')+'</h2><span class="mu" style="font-size:12px">What happened often, '+where+' ('+plural(R.length,'round')+(multi?' on '+maps.length+' maps':'')+')</span></div>'
   +(G.length||B.length?'<div class="trg"><div><h3 style="color:'+RD_G+'">Going well</h3><ul>'+(G.map(x=>li(x,RD_G)).join('')||none)+'</ul></div><div><h3 style="color:'+RD_B+'">Needs work</h3><ul>'+(B.map(x=>li(x,RD_B)).join('')||none)+'</ul></div></div>':'<p class="mu">Nothing stands out yet: no pattern happened often enough. More rounds, openings, sites and deaths filled in give more to find.</p>')+'</section>';
 }
-// TRADES CARD: for each player, per map and overall: deaths, how many were traded (a teammate killed their
-// killer within 10 seconds) and trades made (they did that for a teammate). Buttons pick Overall or one map.
+// TRADES CARD: for each player, per map and overall: deaths, how many were traded (a teammate got a kill
+// back within 10 seconds) and trades made (they did that for a teammate). Buttons pick Overall or one map.
 // teams: [{name,col,L:[{n,v:[{d,t,m}|null per map]}]}], cols: [{s,l,cur}]
 const trSel={};
 function trView(key,cols,teams,sub){
@@ -11059,7 +11137,7 @@ function trView(key,cols,teams,sub){
   const tp=pc(tot.t,tot.d),tile=(l,v,c)=>'<div><small>'+l+'</small><b'+(c?' style="color:'+c+'"':'')+'>'+v+'</b></div>';
   const rows=L.sort((a,b)=>b.x.d-a.x.d||b.x.m-a.x.m||a.n.localeCompare(b.n)).map(p=>{const x=p.x,q=pc(x.t,x.d);return '<div class="trp"><span class="n" title="'+esc(p.n)+'">'+esc(p.n)+'</span><span class="trbar" role="img" aria-label="'+x.t+' of '+x.d+' deaths traded">'+(x.d?'<i style="flex:'+x.t+'"></i><u style="flex:'+(x.d-x.t)+'"></u>':'')+'</span><span class="v">'+(x.d?'<b>'+x.t+'</b> of '+x.d+' traded <b style="color:'+clr(q)+'">'+q+'%</b>':'no deaths')+'</span><span class="m'+(x.m?'':' z')+'">'+x.m+' trade'+(x.m===1?'':'s')+' made</span></div>'}).join('');
   return '<div class="trtm"><h3 style="color:'+T.col+'">'+esc(T.name)+'</h3><div class="trtl">'+tile('Deaths',tot.d)+tile('Traded',tot.t)+tile('Traded %',tp==null?'—':tp+'%',clr(tp))+tile('Trades made',tot.m)+'</div><div class="trl">'+rows+'</div></div>'};
- return '<div class="row wrap" style="justify-content:space-between;align-items:baseline;gap:6px"><h2 style="font-size:15px;font-weight:600">Trades</h2><span class="mu" style="font-size:12px">'+sub+'</span></div><div class="trc">'+chips+'<div class="trkey"><span><i style="background:#4ade80"></i>Traded: a teammate killed their killer within 10 seconds</span><span><i style="background:rgba(255,107,107,.6)"></i>Not traded</span><span><i style="background:rgba(var(--pk-rgb),.5)"></i>Trades made: they traded a teammate</span></div><div class="trteams">'+teams.map(tm).join('')+'</div></div>';
+ return '<div class="row wrap" style="justify-content:space-between;align-items:baseline;gap:6px"><h2 style="font-size:15px;font-weight:600">Trades</h2><span class="mu" style="font-size:12px">'+sub+'</span></div><div class="trc">'+chips+'<div class="trkey"><span><i style="background:#4ade80"></i>Traded: a teammate got a kill back within 10 seconds</span><span><i style="background:rgba(255,107,107,.6)"></i>Not traded</span><span><i style="background:rgba(var(--pk-rgb),.5)"></i>Trades made: they traded a teammate</span></div><div class="trteams">'+teams.map(tm).join('')+'</div></div>';
 }
 const trWrap=(h,id)=>'<section'+(id?' id="'+id+'"':'')+' class="cd mvc" style="gap:12px;margin-bottom:16px">'+h+'</section>';
 // a scrim: our players on every map and overall, from Died and Traded (the live log fills those in)
@@ -11250,8 +11328,9 @@ function gmFacts(G,r){
  const w=ours(r.ok)?'k':ours(r.od)?'d':has(r.ok)?'d':has(r.od)?'k':'';
  if(w&&r.side){f.os=w==='k'?r.side:otherSide(r.side);const nm=v=>has(v)&&!gmIs(v,G.them)?v:'',op=(v,t)=>{const j=G.cols[t].findIndex(n=>gmIs(v,n));return j>=0&&!isNA(r[t][j])?r[t][j]:''};
   f.ok=nm(r.ok);f.od=nm(r.od);f.oko=op(r.ok,w==='k'?'a':'b');f.odo=op(r.od,w==='k'?'b':'a');
-  if(w==='d'){const j=G.cols.a.findIndex(n=>gmIs(r.od,n));f.tr=!!r.dt?.[j]?.t}else{const k=KD[0];f.tr=!!(k&&k.e==='k'&&k.t!=null&&KD.some(e=>e.e==='d'&&e.j===k.j&&e.t!=null&&e.t>=k.t&&e.t-k.t<=LV_TRADE))}
+  if(w==='d'){const j=G.cols.a.findIndex(n=>gmIs(r.od,n));f.tr=!!r.dt?.[j]?.t}else{const k=KD[0];f.tr=!!(k&&k.e==='k'&&k.t!=null&&KD.some(e=>e.e==='d'&&e.t!=null&&e.t>=k.t&&e.t-k.t<=LV_TRADE))}
   const t=KD[0]?.t;if(t!=null&&t>=LV_PREP&&t<=LV_PREP+LV_ACT){f.at=Math.round(LV_PREP+LV_ACT-t);f.oe=Math.round(t-LV_PREP)}}
+ const d=fdLog(r.lg);if(d!=null&&r.side)f.fd={[r.side]:[d,'']};
  if(r.pl==='yes'||KD.length)f.pl=r.pl==='yes';if(r.df)f.df=true;return f;
 }
 // each of our players' numbers in a round logged live
@@ -11300,7 +11379,7 @@ async function gmRgSave(G,r){
  const v={team:G.us,opponent:G.them,round_number:r.n,side:r.side==='attack'?'Attack':r.side==='defense'?'Defense':'',result:r.res,site:r.site,opponent_operators:r.b.filter(Boolean).join(' ')};r.a.forEach((o,i)=>v['operator_'+(i+1)]=o);
  const st=r.flip?flipRound(v):v,row={round_number:st.round_number,side:st.side,result:st.result,site:st.site,opponent_operators:st.opponent_operators};for(let i=1;i<=5;i++)row['operator_'+i]=st['operator_'+i]||'';if(G.strat&&!stNoCol&&(r.st0||r.st))row.strat=r.st||'';
  const rp=!!g.replay_match_id,lvA=rp?r.lv0||r.sig!=null&&gmSig(r)!==r.sig||r.sig==null&&gmLvAny({rows:[r]}):G.livable&&(r.lv0||gmLvAny({rows:[r]}));
- if(lvA&&!gmNoLive){row.live={t:r.flip?2:1,lg:r.lg||[],ok:r.ok||'',od:r.od||'',tk:r.tk||'',td:r.td||'',dt:r.dt||{},pl:r.pl||'',pb:r.pb||'',df:!!r.df,db:r.db||'',p:G.cols.a.map(x=>String(x||'').trim())};row.facts=gmFacts(G,r);if(rp){const{live,v:_v,at,oe,...f}=row.facts||{};row.facts={...(r.fc||{v:1}),...f,pl:r.pl==='yes',df:!!r.df};r.fc=row.facts}}
+ if(lvA&&!gmNoLive){row.live={t:r.flip?2:1,lg:r.lg||[],ok:r.ok||'',od:r.od||'',tk:r.tk||'',td:r.td||'',dt:r.dt||{},pl:r.pl||'',pb:r.pb||'',df:!!r.df,db:r.db||'',p:G.cols.a.map(x=>String(x||'').trim())};row.facts=gmFacts(G,r);if(rp){const{live,v:_v,at,oe,...f}=row.facts||{};row.facts={...(r.fc||{v:1}),...f,...(r.fc?.fd?{fd:r.fc.fd}:{}),pl:r.pl==='yes',df:!!r.df};r.fc=row.facts}}
  const old=r.id?sco.r.find(x=>x.id===r.id):null;
  const put=()=>old?sb.from('scout_rounds').update(row).eq('id',r.id).select().single():sb.from('scout_rounds').insert({...row,owner_team_id:sco.tid,match_id:matchId(g),round_date:g.match_date,map:g.map,team:g.team,opponent:g.opponent,league:g.league||''}).select().single();
  let w=await put();
@@ -11462,7 +11541,7 @@ async function checkUpdate(){
   $('#upd').hidden=false;document.body.classList.add('upd')}catch{}
 }
 setInterval(checkUpdate,12e4);setTimeout(checkUpdate,5e3);document.addEventListener('visibilitychange',checkUpdate);
-sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_IN'&&me&&s?.user?.id===me.id)return;if(['SIGNED_IN','SIGNED_OUT','INITIAL_SESSION'].includes(ev))setTimeout(load,0)});
+sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_IN'&&me&&s?.user?.id===me.id)return;if(['SIGNED_IN','SIGNED_OUT','INITIAL_SESSION'].includes(ev))setTimeout(async()=>{await load();setTimeout(trRedo,4000)},0)});
 </script>
 </body>
 </html>
