@@ -410,6 +410,7 @@ h2.hh{font-size:14px;font-weight:600;margin:14px 0 8px}h2.hh:first-of-type{margi
 .u{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;border:1px solid transparent;background:none;color:var(--tx);width:100%;text-align:left;cursor:pointer}
 .u:hover{background:rgba(var(--pk-rgb),.08);border-color:rgba(var(--pk-rgb),.3)}.u[aria-current=true]{background:rgba(var(--pk-rgb),.14);border-color:var(--pk)}
 .av{width:30px;height:30px;border-radius:50%;background:#2a1d26;color:var(--pk-lt);display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}
+.oppw{position:relative}.oppl{position:absolute;z-index:40;top:calc(100% + 4px);left:0;width:100%;max-width:420px;max-height:300px;overflow:auto;padding:5px;border-radius:10px;border:1px solid rgba(var(--pk-rgb),.45);background:#0f0d13;box-shadow:0 14px 34px rgba(0,0,0,.6)}.oppl[hidden]{display:none}.oppl button{display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:7px;background:none;color:inherit;font:inherit;font-size:14px;cursor:pointer}.oppl button:hover,.oppl button[aria-selected=true]{background:rgba(var(--pk-rgb),.16)}.oppl .oppnew{position:sticky;top:-5px;z-index:1;background:#1b1722;color:var(--pk-lt);font-weight:600;margin-bottom:4px}.oppl .oppnew:hover,.oppl .oppnew[aria-selected=true]{background:#2a2434}.oppl p{padding:6px 10px}
 .tr{padding:10px;border-radius:10px;border:1px solid var(--bd);background:#0f0d13;display:flex;flex-direction:column;gap:10px}
 .sw{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}.sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--tx)}
 .two{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:20px;align-items:start}.two2{display:grid;grid-template-columns:1fr 1.3fr;gap:20px;align-items:start}
@@ -1166,11 +1167,11 @@ async function scrPnSave(b){
  if(q.error)return toast(/roster_id|map|schema cache/i.test(q.error.message)?'Paste stage58.sql into the Supabase SQL Editor and run it first.':sErr(q.error));
  scr.pn=[...(scr.pn||[]).filter(x=>x.id!==q.data.id),q.data];scr.pnf={sid:s.id,roster:f.roster,map:'',text:'',edit:null};render();toast('Note saved');
 }
-// OPPONENT BOX: type a name. Saved teams are suggested; a name that is none of them is added as a team on saving
+// OPPONENT BOX: type a name, or pick from our own list under it: Create new team first, then the saved teams. Saved teams are suggested; a name that is none of them is added as a team on saving
 const oppTeams=()=>((view==='sc'?sco?.teams:scr?.teams)||[]).filter(t=>!scOwn(t));
 function scrOppSelect(cur0,teams=scr.teams){
  const ts=(teams||[]).filter(t=>!scOwn(t)).sort((a,b)=>a.name.localeCompare(b.name)),hit=cur0?ts.find(t=>scSame(t,cur0)):null,v=hit?hit.name:cur0||'';
- return `<label for="sfo">Opponent</label><input id="sfo" class="fi" data-c="sfo" list="sfol" required maxlength="120" autocomplete="off" spellcheck="false" placeholder="Type a team name" value="${esc(v)}"><datalist id="sfol">${ts.map(t=>`<option value="${esc(t.name)}">`).join('')}</datalist>
+ return `<label for="sfo">Opponent</label><div class="oppw"><input id="sfo" class="fi" data-c="sfo" role="combobox" aria-expanded="false" aria-controls="sfol" aria-autocomplete="list" required maxlength="120" autocomplete="off" spellcheck="false" placeholder="Pick or type a team" value="${esc(v)}"><div id="sfol" class="oppl" role="listbox" aria-label="Teams" hidden></div></div>
  <div id="sfoh" aria-live="polite" style="font-size:12.5px;margin-top:6px">${v&&!hit?oppHint(v,ts):''}</div>`;
 }
 function oppHint(v,ts=oppTeams()){
@@ -1179,6 +1180,30 @@ function oppHint(v,ts=oppTeams()){
  const q=squash(v),near=q.length<2?[]:ts.filter(x=>[...scKeys(x)].some(k=>squash(k).includes(q))).slice(0,4);
  return `<span class="mu">New team: ${esc(v)} is added to your teams when you save.</span>${near.length?`<span class="row wrap" style="gap:6px;margin-top:6px"><span class="mu">Or did you mean</span>${near.map(x=>`<button type="button" class="no" style="height:28px;padding:0 10px;font-size:12.5px" data-a="oppuse" data-n="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</span>`:''}`;
 }
+// the list under the box: all teams when it opens, the fitting ones while typing; Create new team always stays on top
+function oppList(all){
+ const i=$('#sfo'),l=$('#sfol');if(!i||!l)return;const v=i.value.trim(),q=squash(v),ts=oppTeams().sort((a,b)=>a.name.localeCompare(b.name)),known=!v||isOwnName(v)||ts.some(x=>scSame(x,v)),hit=all||!q?ts:ts.filter(x=>squash(x.name).includes(q)||[...scKeys(x)].some(k=>squash(k).includes(q)));
+ l.innerHTML=`<button type="button" tabindex="-1" role="option" id="sfo_0" class="oppnew" data-a="oppnew">+ ${known?'Create new team':`Create new team "${esc(v)}"`}</button>`+hit.map((x,n)=>`<button type="button" tabindex="-1" role="option" id="sfo_${n+1}" data-a="oppuse" data-n="${esc(x.name)}">${esc(x.name)}</button>`).join('')+(hit.length?'':'<p class="mu">No saved team fits.</p>');
+ l.hidden=false;l.scrollTop=0;i.setAttribute('aria-expanded','true');i.removeAttribute('aria-activedescendant');
+}
+function oppClose(){const i=$('#sfo'),l=$('#sfol');if(l)l.hidden=true;i?.setAttribute('aria-expanded','false');i?.removeAttribute('aria-activedescendant')}
+function oppPut(n){const i=$('#sfo');if(!i)return;i.value=n;i.dispatchEvent(new Event('input',{bubbles:true}));i.focus();oppClose()}
+async function oppNew(b){
+ const i=$('#sfo');if(!i)return;const v=i.value.trim(),st=view==='sc'?sco:scr,ts=oppTeams();
+ if(!v||isOwnName(v)||ts.some(x=>scSame(x,v))){i.value='';i.placeholder="Type the new team's name";i.focus();oppClose();$('#sfoh').innerHTML='<span class="mu">Type the new team\'s name, then click Create new team.</span>';return}
+ b.disabled=true;const o=await oppTeam(v,st.teams=st.teams||[],st.tid);b.disabled=false;if(o.err)return toast(o.err);
+ toast(o.t.name+(o.added?' was added to your teams.':' is already one of your teams.'));if($('#sfo')===i)oppPut(o.t.name);
+}
+document.addEventListener('mousedown',e=>{if(e.target.closest?.('#sfol')){if(e.target.closest('button'))e.preventDefault()}else if(e.target.id==='sfo'&&$('#sfol')?.hidden)oppList(true)});
+document.addEventListener('focusout',e=>{if(e.target.id==='sfo'&&!e.relatedTarget?.closest?.('#sfol'))oppClose()});
+document.addEventListener('keydown',e=>{
+ if(e.target.id!=='sfo')return;const i=e.target,l=$('#sfol');if(!l)return;
+ if(e.key==='Escape'&&!l.hidden){e.preventDefault();e.stopImmediatePropagation();return oppClose()}
+ const bs=[...l.querySelectorAll('button')],at=l.hidden?-1:bs.findIndex(b=>b.id===i.getAttribute('aria-activedescendant'));
+ if(e.key==='Enter'&&at>=0){e.preventDefault();return bs[at].click()}
+ if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();if(l.hidden)return oppList(true);
+ const n=bs[at<0&&e.key==='ArrowUp'?bs.length-1:(at+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length];bs.forEach(b=>b.setAttribute('aria-selected',b===n));i.setAttribute('aria-activedescendant',n.id);n.scrollIntoView({block:'nearest'});
+});
 // the saved team for a typed name, added first when there is none
 async function oppTeam(name,list,tid){
  const t=list.find(x=>scSame(x,name));if(t)return{t};
@@ -11302,13 +11327,13 @@ new MutationObserver(ms=>{for(const m of ms){const t=m.target;if(m.type==='attri
  for(const n of m.addedNodes)if(n.nodeType===1){if(n.nodeName==='SELECT')tsMake(n);else if(n.nodeName==='OPTION'||n.nodeName==='OPTGROUP'){const s=n.closest('select');if(s){if(s._ts)tsFill(s);else tsMake(s)}}else if(n.querySelector)n.querySelectorAll('select').forEach(tsMake)}}
 }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
 document.querySelectorAll('select').forEach(tsMake);
-Object.assign(A,RG_A,LV_A,{trmap:d=>{trSel[d.k]=+d.i;render()},oppuse:d=>{const i=$('#sfo');if(!i)return;i.value=d.n;i.dispatchEvent(new Event('input',{bubbles:true}));i.focus()}});
+Object.assign(A,RG_A,LV_A,{trmap:d=>{trSel[d.k]=+d.i;render()},oppuse:d=>oppPut(d.n),oppnew:(d,b)=>oppNew(b)});
 const LEAVE=new Set(['navback','go','open','out','savename','sdash','sback','sform','sedit','scancel','sopen','schcancel','updnow','schedule','pmysch','pover','pjournal','pstats','pmystats','pnotes','pmine','aover','astats','ateam','aimport','aparse','asopen','scout','tset','smatch','smback','somap','fixmap','smok','gapopen','gapback','gapfix','tdel','sct','slm','slr','slv','sx','sopp','sotab','soadd','soedit','socancel','cover','strats','stropen','stadd','stedit','stcancel','stback','stview','phub','phopen','gform','gedit','gcancel','gnoteopen','gnotecancel']),leaveOk=()=>!sdirty||(confirm('You have unsaved changes. Leave without saving?')&&!(sdirty=false));
 document.addEventListener('click',e=>{document.querySelectorAll('details.tmenu[open]').forEach(d=>{if(!d.contains(e.target)||e.target.closest('.tmenu-b [data-a]'))d.open=false})});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||!A[b.dataset.a])return;const a=b.dataset.a;if(boxOff(a)){toast('That is temporarily unavailable.');return}if(/^(lv[a-z]+|rgadd)$/.test(a)){/* live logging never waits for a save: the click's time counts, and saves queue behind it */}else if(autoPending()&&!b.closest('[data-auto]'))await autoFlush();else if(LEAVE.has(a)&&sdirty&&document.querySelector('[data-auto]'))await autoFlush();if(LEAVE.has(a)&&!leaveOk())return;if(view==='dash'&&b.closest('.dgr'))deckFresh();if(RD_ACTS.has(a))rdWith(()=>A[a](b.dataset,b));else A[a](b.dataset,b);if(AUTO_AFTER.has(a))setTimeout(()=>{const f=document.querySelector('[data-auto]');if(f)autoQueue(f,250)},0)});
 window.addEventListener('beforeunload',e=>{if(sdirty||sco?.lp?.running||rxBusy()){e.preventDefault();e.returnValue=''}});
 document.addEventListener('input',e=>{if(e.target.closest('[data-dirty]'))sdirty=true;if(e.target.dataset.c==='tsx'){const v=normHex(e.target.value);document.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===v))}if(e.target.dataset.c==='scq'){sco.q=e.target.value;const l=$('#scl');if(l)l.innerHTML=homeCards()}if(e.target.dataset.c==='stq'){stra.q=e.target.value;const l=$('#stl');if(l)l.innerHTML=stratCards()}if(e.target.dataset.c==='hex'){const v=normHex(e.target.value);if(v){fm.color=v;document.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x.dataset.c===v));$('#lp').innerHTML=tile({color:v,name:$('#tn').value||'?'},56)}}if(e.target.dataset.c==='filter'){const q=e.target.value.toLowerCase();document.querySelectorAll('[data-s]').forEach(x=>x.hidden=!x.dataset.s.includes(q))}});
-document.addEventListener('input',e=>{if(e.target.id==='sfo'){const x=$('#sfoh');if(x)x.innerHTML=oppHint(e.target.value)}});
+document.addEventListener('input',e=>{if(e.target.id==='sfo'){const x=$('#sfoh');if(x)x.innerHTML=oppHint(e.target.value);oppTeams().some(t=>norm(t.name)===norm(e.target.value))?oppClose():oppList()}});
 document.addEventListener('input',e=>{if(e.target.dataset?.c==='anlq'&&an){an.lq=e.target.value;an.lp=0;clearTimeout(an._lqT);an._lqT=setTimeout(()=>{const pos=e.target.selectionStart;render();const i=document.querySelector('[data-c=anlq]');if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch{}}},250)}});
 document.addEventListener('change',e=>{const c=e.target.dataset.c;if((c==='aspvp'||c==='aspvw')&&prep?.pv){prep.pv[c==='aspvp'?'who':'win']=e.target.value;render();return}if(c==='pnseen'&&pl){pnSeen(e.target);return}if(c==='pnf'&&scr?.pnf){scr.pnf[e.target.dataset.k]=e.target.value;if(e.target.dataset.k==='text')return;return}if(c==='gaplg'&&sco){sco.gapLg=e.target.value;render();return}if(c==='gapev'&&sco){sco.gapEv=e.target.value;render();return}if(c==='ved'&&sco?.ved){const i=+e.target.dataset.i,k=e.target.dataset.k,v=e.target.value;if(k==='format'){sco.ved.format=v;const r=sco.m.find(x=>x.id===sco.matchId);if(r&&!sco.ved.id&&!sco.ved.steps.some(s=>s.map)){sco.ved.steps=vedBlank(r,v);vedPaint()}}else if(sco.ved.steps[i]){sco.ved.steps[i][k]=v;if(k==='type')vedPaint()}sco.ved.dirty=true;return}if(c==='dkout'){const o=sco.deck.out;if(e.target.checked)o.add(e.target.dataset.k);else o.delete(e.target.dataset.k);return dkSum()}if(c==='sw'){if(!leaveOk()){e.target.value=cur.id;return}cur=teams.find(t=>t.id===e.target.value);viewing=false;if(view==='scrims')return A.scrims();if(view==='schedule')return openSch(sch?.forUser===me.id?me.id:'',false);if(view==='player')return openPlayer(pl.page);if(view==='roster')return openRoster();if(view==='analyst')return openAnalyst(an.page);if(view==='strats')return openStrats();if(view==='cover')return openCover();if(view==='tset')return openTset();if(view==='sc')return openSc(['opp','match'].includes(sco.page)?'home':sco.page,sco.kind);render()}
  if(c==='mapsel'){const box=e.target.closest('.mapd');box.dataset.map=e.target.value;box.querySelector('.mph').innerHTML=mapPhoto(e.target.value);if($('#sftabs'))sfShow()}
