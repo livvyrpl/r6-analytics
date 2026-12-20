@@ -720,7 +720,8 @@ function noteWrite(u,o,r){
  const word=how==='DELETE'?WRITE_WORDS[m[1]].replace('saved','removed'):WRITE_WORDS[m[1]];
  clearTimeout(noteWrite.t);noteWrite.t=setTimeout(()=>{if(Date.now()-(toast.last||0)>900)toast(word)},700);
 }
-const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{global:{fetch:(u,o)=>{const w=svWrite(u,o)&&!sv.quiet;if(w){sv.n++;svPaint()}return fetch(u,o).then(r=>{noteWrite(u,o,r);if(w){sv.n--;if(!r.ok){const t=(/\/rest\/v1\/(?:rpc\/)?([a-z_]+)/.exec(String(u))||[])[1]||'';sv.bad='the database refused '+(SV_WHAT[t]||'a change');sv.why='';r.clone().json().then(j=>{sv.why=j?.message||'';svPaint()}).catch(()=>{})}else if(/^the database refused/.test(sv.bad))sv.bad='';svPaint()}return r},e=>{if(w){sv.n--;sv.bad='no connection';svPaint()}throw e})}}});
+let dbWrote=0;const dbWriteOf=(u,o)=>{if(!/^(GET|HEAD)$/i.test(o?.method||'GET')&&/\/(rest|functions)\/v1\/(?!rpc\/scout_fill)/.test(String(u?.url||u))&&!(noteWrite.mute&&trRedo.on))dbWrote=Date.now()};
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{global:{fetch:(u,o)=>{const w=svWrite(u,o)&&!sv.quiet;if(w){sv.n++;svPaint()}dbWriteOf(u,o);return fetch(u,o).then(r=>{dbWriteOf(u,o);noteWrite(u,o,r);if(w){sv.n--;if(!r.ok){const t=(/\/rest\/v1\/(?:rpc\/)?([a-z_]+)/.exec(String(u))||[])[1]||'';sv.bad='the database refused '+(SV_WHAT[t]||'a change');sv.why='';r.clone().json().then(j=>{sv.why=j?.message||'';svPaint()}).catch(()=>{})}else if(/^the database refused/.test(sv.bad))sv.bad='';svPaint()}return r},e=>{if(w){sv.n--;sv.bad='no connection';svPaint()}throw e})}}});
 const R={coach:'Coach',assistant_coach:'Assistant Coach',analyst:'Analyst',captain:'Captain',player:'Player'},ALL=Object.keys(R);
 // a captain is also a player: own goals, journal, stats and off days
 const plR=l=>(l||[]).includes('player')||(l||[]).includes('captain');
@@ -3243,7 +3244,8 @@ async function gmFillRounds(s){
   const at=n=>l.find(r=>r.n===n)?.sd||'',won=(w,sd,ot)=>l.filter(r=>(r.n>12)===ot&&r.w===w&&r.sd===sd).length,six=w=>l.filter(r=>r.n<=6&&r.w===w).length;
   const up=srcFacts(g,{start:at(1),ot_start:at(13),split:six('W'),won_atk:won('W','attack',false),won_def:won('W','defense',false),won_ot_atk:won('W','attack',true),won_ot_def:won('W','defense',true)},{split:six('L'),won_atk:won('L','defense',false),won_def:won('L','attack',false),won_ot_atk:won('L','defense',true),won_ot_def:won('L','attack',true)});
   if(Object.keys(up).length)job.push([g,up])}
- let n=0;for(let i=0;i<job.length;i+=8)await Promise.all(job.slice(i,i+8).map(async([g,up])=>{const r=await sb.from('scout_matches').update(up).eq('id',g.id);if(!r.error){Object.assign(g,up);n++}}));
+ let n=0;const sets=new Map();for(const[g,up]of job){const k=JSON.stringify(up);(sets.get(k)||sets.set(k,{up,l:[]}).get(k)).l.push(g)}
+ for(const{up,l}of sets.values())for(let i=0;i<l.length;i+=100){const q=l.slice(i,i+100),r=await sb.from('scout_matches').update(up).in('id',q.map(g=>g.id));if(r.error){if(dbBusy(r.error))return;continue}q.forEach(g=>Object.assign(g,up));n+=q.length}
  if(n){s._srv=(s._srv||0)+1;if(sco===s&&view==='sc'&&!sdirty&&!s.meditId)render()}
 }
 // Finds or creates the one library game for this replay. Safe to repeat if a save is interrupted.
@@ -7287,7 +7289,7 @@ async function rowsBy(t,cols,owner,n=500){const out=[];let last='';for(;;){const
 async function allRowsRaw(q){
  const first=await dbTry(()=>q().range(0,999));if(first.error||first.data.length<1000)return first.error?first:{data:first.data};
  const out=[...first.data];
- for(let i=1000;;i+=3000){const rs=await Promise.all([0,1,2].map(k=>dbTry(()=>q().range(i+k*1000,i+k*1000+999))));for(const r of rs){if(r.error)return r;out.push(...r.data);if(r.data.length<1000)return{data:out}}}
+ for(let i=1000;;i+=4000){const rs=await Promise.all([0,1,2,3].map(k=>dbTry(()=>q().range(i+k*1000,i+k*1000+999))));for(const r of rs){if(r.error)return r;out.push(...r.data);if(r.data.length<1000)return{data:out}}}
 }
 // WAS THE BOMB PLANTED in a replay round, when, and by whom ({by,t}), or null. The device object also appears when its
 // carrier drops it, so a plant needs proof: the parser's plant event, a defuser result, or the kill feed's clock having
@@ -7385,6 +7387,8 @@ async function trRedo(){
  trRedo.on=true;const go=async l=>{if(navigator.locks&&!l)return;await trRedo0()};
  try{if(navigator.locks)await navigator.locks.request(TR_KEY,{ifAvailable:true},go);else await go()}catch{}finally{trRedo.on=false}
 }
+let lastUse=0;for(const e of ['pointerdown','pointermove','keydown','wheel','touchstart'])addEventListener(e,()=>{lastUse=Date.now()},{passive:true,capture:true});
+const trIdle=async(stop,say)=>{while(!stop()&&!document.hidden&&Date.now()-lastUse<15000){say();await new Promise(q=>setTimeout(q,1500))}};
 async function trRedo0(){
  const chk=q=>{if(q.error)throw q.error;return q.data||[]};let job=null,stop=false,done=0,miss=0,bad=0,err='';
  try{
@@ -7394,7 +7398,7 @@ async function trRedo0(){
   const G=new Map();for(const m of ms){const l=by.get(m.owner_team_id+'|'+norm(matchId(m)));if(!l)continue;(G.get(m.replay_match_id)||G.set(m.replay_match_id,[]).get(m.replay_match_id)).push({m,l})}
   const todo=[...G].sort((a,b)=>String(b[1][0].m.match_date||'').localeCompare(String(a[1][0].m.match_date||''))),n=todo.reduce((t,[,v])=>t+v.reduce((q,x)=>q+x.l.length,0),0);
   const one=async([rid,L])=>{
-   const R=new Map();for(const no of [...new Set(L.flatMap(x=>x.l.map(y=>y.round_number)))]){if(stop)return;
+   const R=new Map();for(const no of [...new Set(L.flatMap(x=>x.l.map(y=>y.round_number)))]){await trIdle(()=>stop,()=>actSet(job,{detail:(done+miss)+' of '+n+', waiting while you use the site'}));if(stop)return;
     for(const tid of new Set(L.map(x=>x.m.owner_team_id))){let x=null;try{x=await rpLoad(tid,rid,no)}catch{}rpCache.delete(rpPath(tid,rid,no));if(!x?.kills||!x.players?.length)continue;
      const fx=rdFacts(x);if(fx)R.set(no,{players:x.players,kills:x.kills,teams:x.teams,winningTeam:x.winningTeam,objectives:x.objectives,rs:rsOpen(x),fx});break}}
    for(const{m,l} of L){if(stop)return;const mine=l.filter(y=>R.has(y.round_number));miss+=l.length-mine.length;if(!mine.length)continue;
@@ -7492,17 +7496,28 @@ const scErr=e=>dbBusy(e)?'The database is busy and did not answer in time. Nothi
 async function openSc(page,kind,oppId){
  view='sc';
  if(!sco||sco.tid!==cur.id)sco=scoNew({tid:cur.id,league:'',q:'',f:{}});
- const had=Array.isArray(sco.m)&&!sco.err;
+ const had=Array.isArray(sco.m)&&Array.isArray(sco.r)&&!sco.err;
+ // nothing was saved from here since it was read, under 3 minutes ago: no need to read every round again
+ const fresh=had&&sco.loaded&&!sco.stale&&sco.at&&Date.now()-sco.at<18e4&&dbWrote<sco.at;
  Object.assign(sco,{page,kind:kind||sco.kind,form:null,imp:null,loaded:had,err:'',tab:'over'});if(oppId)sco.oppId=oppId;
  render();
- if(!canSc())return;
+ if(!canSc()||fresh)return;
+ // already being read (a tab was switched meanwhile): the page draws itself when that is in
+ if(sco.reading)return sco.reading;
+ const p=scRead(had).finally(()=>{if(p0.reading===p)p0.reading=null}),p0=sco;sco.reading=p;return p;
+}
+async function scRead(had){
+ const at=Date.now();
  if(canEditS()&&!openSc.filled?.has(sco.tid)){(openSc.filled||(openSc.filled=new Set())).add(sco.tid);const s0=sco;sb.rpc('scout_fill',{p_owner:sco.tid}).then(r=>{if(r.data>0&&sco===s0)sb.from('scout_teams').select('*').eq('owner_team_id',s0.tid).then(q=>{if(!q.error&&sco===s0){s0.teams=q.data.sort((a,b)=>a.name.localeCompare(b.name));if(view==='sc'&&!s0.form)render()}})})}
- const s=sco,tid=s.tid,q=t=>sb.from(t).select('*').eq('owner_team_id',tid),[t,m,v,r,c,x,st]=await Promise.all([dbTry(()=>q('scout_teams')),allRows(()=>q('scout_matches').order('id')),allRows(()=>q('scout_vetoes').order('id')),allRows(()=>q('scout_rounds').order('id')),sb.from('scrims').select('*').eq('team_id',tid),sb.from('scrim_map_results').select('*').eq('team_id',tid),q('scout_settings')]);
+ const s=sco,tid=s.tid,q=t=>sb.from(t).select('*').eq('owner_team_id',tid),tq=dbTry(()=>q('scout_teams')),mq=allRows(()=>q('scout_matches').order('id'));
+ // the team list only needs teams and games, so it shows while the rounds are still coming
+ if(!had)Promise.all([tq,mq]).then(([t,m])=>{if(sco!==s||s.loaded||t.error||m.error)return;s.teams=t.data.sort((a,b)=>a.name.localeCompare(b.name));s.m=m.data;s.early=true;if(view==='sc'&&s.page==='home')render()}).catch(()=>{});
+ const [t,m,v,r,c,x,st]=await Promise.all([tq,mq,allRows(()=>q('scout_vetoes').order('id')),allRows(()=>q('scout_rounds').order('id')),sb.from('scrims').select('*').eq('team_id',tid),sb.from('scrim_map_results').select('*').eq('team_id',tid),q('scout_settings')]);
  if(sco!==s)return;
  const bad=t.error||m.error||v.error||r.error;
  // a refresh that failed keeps what is already on the page
  if(bad&&had&&dbBusy(bad)){toast('The database is busy, so this page shows what was loaded before.');return}
- if(!bad&&canEditS())setTimeout(()=>{if(sco===s){scoreRepair(s);aliasRepair(s);seriesIdFill(s).then(()=>banAuto(s))}},0);Object.assign(s,{err:bad?scErr(bad):'',loaded:true,teams:(t.data||[]).sort((a,b)=>a.name.localeCompare(b.name)),m:m.data||[],v:v.data||[],r:r.data||[]});sbLoad(s);if(!bad)gmFillRounds(s).catch(()=>{});
+ if(!bad&&canEditS())setTimeout(()=>{if(sco===s){scoreRepair(s);aliasRepair(s);seriesIdFill(s).then(()=>banAuto(s))}},0);Object.assign(s,{err:bad?scErr(bad):'',loaded:true,early:false,at:bad?0:at,stale:false,teams:(t.data||[]).sort((a,b)=>a.name.localeCompare(b.name)),m:m.data||[],v:v.data||[],r:r.data||[]});sbLoad(s);if(!bad)gmFillRounds(s).catch(()=>{});
  if(!an||an.tid!==tid)an={tid,list:null,res:[],err:'',mode:'our',from:'',to:'',map:'',recs:[],skipped:0,rc:{},rex:{},rpick:{},rp:null,rerr:'',rteams:null,rroster:[],page:'over'};
  {const cl=tdrRows(tid,c.data||[],'scrim_date'),ok=new Set(cl.map(y=>y.id));an.list=cl;an.res=teamDR(tid)?(x.data||[]).filter(y=>ok.has(y.scrim_id)):x.data||[]}s.st=(st.data||[])[0]||null;
  sb.from('scout_events').select('*').eq('owner_team_id',tid).then(r=>{if(sco!==s)return;s.events=r.error?[]:r.data||[];if(view==='sc'&&s.events.length)render()});
@@ -7524,7 +7539,7 @@ function scoutV(){
  if(sco.page==='match'){if(!sco.loaded)return wait;const r=sco.m.find(x=>x.id===sco.matchId);return r?matchB(r):'<div class="cd"><p>This game no longer exists.</p></div>'}
  if(sco.page==='opp'){if(!sco.loaded)return head('Scouting',esc(cur.name))+wait;const t=(sco.teams||[]).find(x=>x.id===sco.oppId);return t?oppB2(t):head('Scouting',esc(cur.name))+'<div class="cd"><p>This opponent is no longer tracked.</p></div>'}
  const btns=sco.loaded&&!sco.err?`<button class="no" data-a="lpopen">Pull from Liquipedia</button><details class="tmenu"><summary class="no">More tools</summary><div class="tmenu-b" role="menu"><button class="no" data-a="lplogos">Logos and colours from Liquipedia</button><button class="no" data-a="lpcheck">Check matches</button><button class="no" data-a="ccopen" data-t="">Cross-check</button>${gapBtn('')}<button class="no" data-a="mgopen">Merge teams</button><button class="no" data-a="xopen">Copy to Sheets…</button></div></details><button class="go" data-a="soadd">Add opponent</button>`:'';
- return head('Scouting',`Opponents ${esc(cur.name)} is tracking. Each team has its own separate copy.`,btns)+libTabs()+(!sco.loaded?wait:sco.err?`${scErrB()}`:(sco.lp?lpB():'')+(sco.form?soForm():homeB()));
+ return head('Scouting',`Opponents ${esc(cur.name)} is tracking. Each team has its own separate copy.`,btns)+libTabs()+(!sco.loaded?(sco.early?'<p class="mu" style="margin-bottom:4px">Loading rounds…</p>'+homeCards():wait):sco.err?`${scErrB()}`:(sco.lp?lpB():'')+(sco.form?soForm():homeB()));
 }
 const scErrB=()=>`<div class="cd"><p>${esc(sco.err)}</p><div><button class="go" data-a="scretry">Try again</button></div></div>`;
 const libTabs=()=>`<div class="row wrap" style="gap:8px;margin-bottom:16px" role="group" aria-label="Scouting pages">${[['sct','Opponents',sco.page==='home'],['slm','Match Library',sco.page==='lib'&&sco.kind==='m'],['slr','Round Library',sco.page==='lib'&&sco.kind==='r'],['slv','Vetoes',sco.page==='lib'&&sco.kind==='v']].map(x=>`<button class="ch" data-a="${x[0]}" aria-pressed="${x[2]}">${x[1]}</button>`).join('')}</div>`;
