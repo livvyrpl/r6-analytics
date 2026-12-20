@@ -7278,10 +7278,16 @@ const safeLink=(u,l)=>/^https?:\/\//i.test(u||'')?`<a href="${esc(u)}" target="_
 const canSc=()=>canAn();
 // Supabase returns at most 1,000 rows per request, so long lists are read in pages
 async function allRows(q){const r=await allRowsRaw(q);if(r.data)fixSites(r.data);return r}
+// the database stops a read that takes too long (it is busy): wait a moment and ask again, up to 3 more times
+const dbBusy=e=>!!e&&(e.code==='57014'||/statement timeout/i.test(e.message||''));
+const dbTry=async f=>{for(let i=0;;i++){const r=await f();if(!dbBusy(r.error)||i>=3)return r;await new Promise(q=>setTimeout(q,1500*(i+1)))}};
+// one library's rows of a table in small steps, each starting where the last one ended (quick however long the table is).
+// For work over every library: page numbers (allRows) make the database go through all the rows before the page again.
+async function rowsBy(t,cols,owner,n=500){const out=[];let last='';for(;;){const r=await dbTry(()=>{let b=sb.from(t).select(cols).eq('owner_team_id',owner);if(last)b=b.gt('id',last);return b.order('id').limit(n)});if(r.error)throw r.error;out.push(...r.data);if(r.data.length<n)return out;last=r.data[r.data.length-1].id}}
 async function allRowsRaw(q){
- const first=await q().range(0,999);if(first.error||first.data.length<1000)return first.error?first:{data:first.data};
+ const first=await dbTry(()=>q().range(0,999));if(first.error||first.data.length<1000)return first.error?first:{data:first.data};
  const out=[...first.data];
- for(let i=1000;;i+=6000){const rs=await Promise.all([0,1,2,3,4,5].map(k=>q().range(i+k*1000,i+k*1000+999)));for(const r of rs){if(r.error)return r;out.push(...r.data);if(r.data.length<1000)return{data:out}}}
+ for(let i=1000;;i+=3000){const rs=await Promise.all([0,1,2].map(k=>dbTry(()=>q().range(i+k*1000,i+k*1000+999))));for(const r of rs){if(r.error)return r;out.push(...r.data);if(r.data.length<1000)return{data:out}}}
 }
 // WAS THE BOMB PLANTED in a replay round, when, and by whom ({by,t}), or null. The device object also appears when its
 // carrier drops it, so a plant needs proof: the parser's plant event, a defuser result, or the kill feed's clock having
@@ -7373,17 +7379,16 @@ async function rsBackfill0(tid,job){
 // ONCE, BY ITSELF, WHEN THE OWNER IS SIGNED IN: rounds saved from replays before the any-enemy trade rule get their trades and
 // KOST worked out again from the saved 2D replays, in every library, newest first. It only adds trades, so ones ticked by hand
 // stay. A round that is done says so (facts.ta), so it carries on where it stopped. Stopped: it starts again on the next visit.
-const TR_KEY='liv-trades-10s';
+const TR_KEY='liv-trades-10s',TR_WAIT='liv-trades-wait';
 async function trRedo(){
- if(trRedo.on||!owner()||rpNoBucket)return;try{if(localStorage.getItem(TR_KEY)==='done')return}catch{return}
+ if(trRedo.on||!owner()||rpNoBucket)return;try{if(localStorage.getItem(TR_KEY)==='done'||+localStorage.getItem(TR_WAIT)>Date.now())return}catch{return}
  trRedo.on=true;const go=async l=>{if(navigator.locks&&!l)return;await trRedo0()};
  try{if(navigator.locks)await navigator.locks.request(TR_KEY,{ifAvailable:true},go);else await go()}catch{}finally{trRedo.on=false}
 }
 async function trRedo0(){
  const chk=q=>{if(q.error)throw q.error;return q.data||[]};let job=null,stop=false,done=0,miss=0,bad=0,err='';
  try{
-  const ms=chk(await allRows(()=>sb.from('scout_matches').select('id,owner_team_id,match_date,team,opponent,map,phase,round_score,replay_match_id,board_none').order('id'))).filter(m=>m.replay_match_id&&!noMap(m));
-  const rs=chk(await allRows(()=>sb.from('scout_rounds').select('id,owner_team_id,match_id,round_number,ta:facts->ta').order('id'))),by=new Map();
+  const ms=[],rs=[],by=new Map();for(const o of teams){const g=(await rowsBy('scout_matches','id,owner_team_id,match_date,team,opponent,map,phase,round_score,replay_match_id,board_none',o.id)).filter(m=>m.replay_match_id&&!noMap(m));if(!g.length)continue;ms.push(...g);for(const x of await rowsBy('scout_rounds','id,owner_team_id,match_id,round_number,ta:facts->ta',o.id))rs.push(x)}
   rs.forEach(x=>{if(x.ta)return;const k=x.owner_team_id+'|'+norm(x.match_id);(by.get(k)||by.set(k,[]).get(k)).push(x)});
   // the same game in several libraries is read once
   const G=new Map();for(const m of ms){const l=by.get(m.owner_team_id+'|'+norm(matchId(m)));if(!l)continue;(G.get(m.replay_match_id)||G.set(m.replay_match_id,[]).get(m.replay_match_id)).push({m,l})}
@@ -7404,15 +7409,15 @@ async function trRedo0(){
     for(const y of mine){const f=R.get(y.round_number).fx,o=old.get(y.id),nw=o?{...o,ta:1,...(f.fd?{fd:f.fd}:{}),tr:!!(o.tr||f.tr&&o.od===f.od),...(f.tb||o.tb?{tb:{...f.tb,...o.tb}}:{})}:f;chk(await sb.from('scout_rounds').update({facts:nw}).eq('id',y.id));done++}
     actSet(job,{detail:(done+miss)+' of '+n,pct:Math.round((done+miss)/n*100)})}};
   if(n){job=actStart('Trades: any kill back within 10 seconds, in games already saved',()=>{stop=true});noteWrite.mute=true;
-   await Promise.all([0,1,2].map(async()=>{while(todo.length&&!stop&&!err){try{await one(todo.shift())}catch(e){if(++bad>=5)err=e.message||String(e)}}}))}
+   while(todo.length&&!stop&&!err){try{await one(todo.shift())}catch(e){if(++bad>=5||dbBusy(e))err=dbBusy(e)?'the database is busy':e.message||String(e)}await new Promise(q=>setTimeout(q,150))}}
   // scrim rounds saved from a replay keep their log, with the time of every kill and death
   if(!stop&&!err){const mr=chk(await allRows(()=>sb.from('scrim_map_results').select('*').order('scrim_id'))).filter(x=>x.replay_match_id);
    for(const x of mr)for(const r of chk(await sb.from('scrim_rounds').select('*').eq('scrim_id',x.scrim_id)).filter(r=>norm(r.map)===norm(x.map)&&r.live_log?.length)){
     const L=lvInfo(null,{lg:r.live_log}),dt={...(r.deaths||{})};let ch=false;for(const d of L.L.filter(e=>e.e==='d')){const k=L.trd.get(d.id);if(k&&dt[d.j]&&!dt[d.j].t){dt[d.j]={t:1,by:k.n||''};ch=true}}
     if(ch)chk(await sb.from('scrim_rounds').update({deaths:dt}).eq('id',r.id))}}
  }catch(e){err=e.message||String(e)}finally{noteWrite.mute=false}
- if(!stop&&!err&&!bad)try{localStorage.setItem(TR_KEY,'done')}catch{}
- if(job){actEnd(job,stop||err||bad?'warn':'ok',(stop?'Stopped. It carries on the next time you open the site. ':err?'Stopped: '+err+'. It carries on the next time you open the site. ':'')+plural(done,'round')+' updated'+(miss?' · '+miss+' without a saved 2D replay (Refresh from replays does those)':''));
+ try{if(!stop&&!err&&!bad)localStorage.setItem(TR_KEY,'done');else if(err)localStorage.setItem(TR_WAIT,Date.now()+216e5)}catch{}
+ if(job){actEnd(job,stop||err||bad?'warn':'ok',(stop?'Stopped. It carries on the next time you open the site. ':err?'Stopped: '+err+'. It carries on by itself in a few hours. ':'')+plural(done,'round')+' updated'+(miss?' · '+miss+' without a saved 2D replay (Refresh from replays does those)':''));
   if(done){if(an)try{rsLoadAn()}catch{}if(sco){sco.gmPs={};sco.trd={};scoSoon(sco.tid)}}}
 }
 // our players' rounds for other teams (a player who moved here from another team), from every library this account can read
@@ -7483,7 +7488,7 @@ const statRows=async(tid,uids,extra=[])=>{
  const names=[...new Set([...(lk.data||[]).flatMap(rosNames),...extra].map(x=>String(x||'').trim().toLowerCase()).filter(Boolean))],parts=[...(uids.length?['user_id.in.('+uids.join(',')+')']:[]),...pkOr(names)];
  const r=await allRows(()=>sb.from('player_round_stats').select('*').or(parts.join(',')).order('id'));
  return r.error?r:{data:tdrRows(tid,prDedupe(tid,r.data),'match_date').map(x=>({...x,died:x.deaths>0}))}};
-const scErr=e=>/schema cache|does not exist/i.test(e.message)?'The scouting database tables are not set up yet. Paste stage8.sql into the Supabase SQL Editor and run it.':e.code==='PGRST116'||/row-level security/i.test(e.message)?'You do not have permission to make that change.':e.message;
+const scErr=e=>dbBusy(e)?'The database is busy and did not answer in time. Nothing is lost. Try again in a moment.':/schema cache|does not exist/i.test(e.message)?'The scouting database tables are not set up yet. Paste stage8.sql into the Supabase SQL Editor and run it.':e.code==='PGRST116'||/row-level security/i.test(e.message)?'You do not have permission to make that change.':e.message;
 async function openSc(page,kind,oppId){
  view='sc';
  if(!sco||sco.tid!==cur.id)sco=scoNew({tid:cur.id,league:'',q:'',f:{}});
@@ -7492,9 +7497,11 @@ async function openSc(page,kind,oppId){
  render();
  if(!canSc())return;
  if(canEditS()&&!openSc.filled?.has(sco.tid)){(openSc.filled||(openSc.filled=new Set())).add(sco.tid);const s0=sco;sb.rpc('scout_fill',{p_owner:sco.tid}).then(r=>{if(r.data>0&&sco===s0)sb.from('scout_teams').select('*').eq('owner_team_id',s0.tid).then(q=>{if(!q.error&&sco===s0){s0.teams=q.data.sort((a,b)=>a.name.localeCompare(b.name));if(view==='sc'&&!s0.form)render()}})})}
- const s=sco,tid=s.tid,q=t=>sb.from(t).select('*').eq('owner_team_id',tid),[t,m,v,r,c,x,st]=await Promise.all([q('scout_teams'),allRows(()=>q('scout_matches').order('id')),allRows(()=>q('scout_vetoes').order('id')),allRows(()=>q('scout_rounds').order('id')),sb.from('scrims').select('*').eq('team_id',tid),sb.from('scrim_map_results').select('*').eq('team_id',tid),q('scout_settings')]);
+ const s=sco,tid=s.tid,q=t=>sb.from(t).select('*').eq('owner_team_id',tid),[t,m,v,r,c,x,st]=await Promise.all([dbTry(()=>q('scout_teams')),allRows(()=>q('scout_matches').order('id')),allRows(()=>q('scout_vetoes').order('id')),allRows(()=>q('scout_rounds').order('id')),sb.from('scrims').select('*').eq('team_id',tid),sb.from('scrim_map_results').select('*').eq('team_id',tid),q('scout_settings')]);
  if(sco!==s)return;
  const bad=t.error||m.error||v.error||r.error;
+ // a refresh that failed keeps what is already on the page
+ if(bad&&had&&dbBusy(bad)){toast('The database is busy, so this page shows what was loaded before.');return}
  if(!bad&&canEditS())setTimeout(()=>{if(sco===s){scoreRepair(s);aliasRepair(s);seriesIdFill(s).then(()=>banAuto(s))}},0);Object.assign(s,{err:bad?scErr(bad):'',loaded:true,teams:(t.data||[]).sort((a,b)=>a.name.localeCompare(b.name)),m:m.data||[],v:v.data||[],r:r.data||[]});sbLoad(s);if(!bad)gmFillRounds(s).catch(()=>{});
  if(!an||an.tid!==tid)an={tid,list:null,res:[],err:'',mode:'our',from:'',to:'',map:'',recs:[],skipped:0,rc:{},rex:{},rpick:{},rp:null,rerr:'',rteams:null,rroster:[],page:'over'};
  {const cl=tdrRows(tid,c.data||[],'scrim_date'),ok=new Set(cl.map(y=>y.id));an.list=cl;an.res=teamDR(tid)?(x.data||[]).filter(y=>ok.has(y.scrim_id)):x.data||[]}s.st=(st.data||[])[0]||null;
@@ -7511,14 +7518,15 @@ function scoutV(){
  if(!canSc())return `<div class="cd"><p>Scouting is for this team's coaches, assistant coaches and analysts.</p><div>${backDash}</div></div>`;
  const wait='<p class="mu">Loading…</p>';
  const head=(t,sub,btn='')=>`<div class="row wrap" style="margin-bottom:16px">${tile(cur,48)}<div style="flex:1 1 200px;min-width:0"><h1 class="serif" style="font-size:24px">${t}</h1><p class="mu">${sub}</p></div><div class="row wrap">${backDash}${btn}</div></div>`;
- if(sco.page==='lib'){const L=LIB[sco.kind];return head(L.title,`${esc(cur.name)}'s scouting data`)+libTabs()+(!sco.loaded?wait:sco.err?`<div class="cd"><p>${esc(sco.err)}</p></div>`:libB())}
- if(sco.page==='games')return head('Game Deck',`${esc(cur.name)}'s own games. Click a map or Open series to see the whole series.`)+(!sco.loaded?wait:sco.err?`<div class="cd"><p>${esc(sco.err)}</p></div>`:(canEditS()?gdImpH():'')+libB());
+ if(sco.page==='lib'){const L=LIB[sco.kind];return head(L.title,`${esc(cur.name)}'s scouting data`)+libTabs()+(!sco.loaded?wait:sco.err?`${scErrB()}`:libB())}
+ if(sco.page==='games')return head('Game Deck',`${esc(cur.name)}'s own games. Click a map or Open series to see the whole series.`)+(!sco.loaded?wait:sco.err?`${scErrB()}`:(canEditS()?gdImpH():'')+libB());
  if(sco.page==='gaps'){if(!sco.loaded)return wait;return gapB()}
  if(sco.page==='match'){if(!sco.loaded)return wait;const r=sco.m.find(x=>x.id===sco.matchId);return r?matchB(r):'<div class="cd"><p>This game no longer exists.</p></div>'}
  if(sco.page==='opp'){if(!sco.loaded)return head('Scouting',esc(cur.name))+wait;const t=(sco.teams||[]).find(x=>x.id===sco.oppId);return t?oppB2(t):head('Scouting',esc(cur.name))+'<div class="cd"><p>This opponent is no longer tracked.</p></div>'}
  const btns=sco.loaded&&!sco.err?`<button class="no" data-a="lpopen">Pull from Liquipedia</button><details class="tmenu"><summary class="no">More tools</summary><div class="tmenu-b" role="menu"><button class="no" data-a="lplogos">Logos and colours from Liquipedia</button><button class="no" data-a="lpcheck">Check matches</button><button class="no" data-a="ccopen" data-t="">Cross-check</button>${gapBtn('')}<button class="no" data-a="mgopen">Merge teams</button><button class="no" data-a="xopen">Copy to Sheets…</button></div></details><button class="go" data-a="soadd">Add opponent</button>`:'';
- return head('Scouting',`Opponents ${esc(cur.name)} is tracking. Each team has its own separate copy.`,btns)+libTabs()+(!sco.loaded?wait:sco.err?`<div class="cd"><p>${esc(sco.err)}</p></div>`:(sco.lp?lpB():'')+(sco.form?soForm():homeB()));
+ return head('Scouting',`Opponents ${esc(cur.name)} is tracking. Each team has its own separate copy.`,btns)+libTabs()+(!sco.loaded?wait:sco.err?`${scErrB()}`:(sco.lp?lpB():'')+(sco.form?soForm():homeB()));
 }
+const scErrB=()=>`<div class="cd"><p>${esc(sco.err)}</p><div><button class="go" data-a="scretry">Try again</button></div></div>`;
 const libTabs=()=>`<div class="row wrap" style="gap:8px;margin-bottom:16px" role="group" aria-label="Scouting pages">${[['sct','Opponents',sco.page==='home'],['slm','Match Library',sco.page==='lib'&&sco.kind==='m'],['slr','Round Library',sco.page==='lib'&&sco.kind==='r'],['slv','Vetoes',sco.page==='lib'&&sco.kind==='v']].map(x=>`<button class="ch" data-a="${x[0]}" aria-pressed="${x[2]}">${x[1]}</button>`).join('')}</div>`;
 const scOwn=t=>[t.name,...(t.aliases||[])].some(isOwnName)||t.site_team_id===cur.id,scShown=()=>sco.teams.filter(t=>!scOwn(t));
 // does the team have its Liquipedia page linked
@@ -10483,7 +10491,7 @@ const A={
  lpallgo:()=>lpRunAll(),
  lpscan:()=>lpScan(),
  lpall:d=>{sco.lp.tOn=new Set(d.v==='1'?sco.lp.teams:[]);render()},
- lpgo:()=>lpRun(),cmgo:()=>cmGo(),cmall:d=>{const l=sco.lp;l.tOn=new Set(l.cmT.filter(x=>d.v==='1'||d.v==='in'&&x.inn||d.v==='have'&&(x.own||x.site)).map(x=>x.raw));render()},
+ scretry:()=>openSc(sco.page,sco.kind),lpgo:()=>lpRun(),cmgo:()=>cmGo(),cmall:d=>{const l=sco.lp;l.tOn=new Set(l.cmT.filter(x=>d.v==='1'||d.v==='in'&&x.inn||d.v==='have'&&(x.own||x.site)).map(x=>x.raw));render()},
  dkopen:()=>dkOpen(),
  dkquick:d=>{const k=sco.deck;k.quick=d.m;k.from=d.m==='all'?'':dkMonthsAgo(+d.m);k.to=d.m==='all'?'':today();dkSum()},
  dkapply:()=>{const f=$('#dkfrom').value,to=$('#dkto').value;if(f&&to&&f>to)return toast('From must be on or before To');Object.assign(sco.deck,{from:f,to,quick:f||to?'':'all'});dkSum()},
@@ -11619,7 +11627,7 @@ async function checkUpdate(){
   $('#upd').hidden=false;document.body.classList.add('upd')}catch{}
 }
 setInterval(checkUpdate,12e4);setTimeout(checkUpdate,5e3);document.addEventListener('visibilitychange',checkUpdate);
-sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_IN'&&me&&s?.user?.id===me.id)return;if(['SIGNED_IN','SIGNED_OUT','INITIAL_SESSION'].includes(ev))setTimeout(async()=>{await load();setTimeout(trRedo,4000)},0)});
+sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_IN'&&me&&s?.user?.id===me.id)return;if(['SIGNED_IN','SIGNED_OUT','INITIAL_SESSION'].includes(ev))setTimeout(async()=>{await load();setTimeout(trRedo,20000)},0)});
 </script>
 </body>
 </html>
