@@ -9547,8 +9547,9 @@ function mvSeriesRows(r){
  const pk=mvPair(r.team,r.opponent),fit=(x,v)=>x.match_date!==v.veto_date?0:norm(x.phase)===norm(v.phase)?2:1,elsewhere=v=>{const mine=Math.max(...rows.map(x=>fit(x,v)));return mine<2&&sco.m.some(x=>Math.abs(day(x.match_date)-day(v.veto_date))<1&&fit(x,v)>mine&&!rows.includes(x)&&mvPair(x.team,x.opponent)===pk)};
  const day=s=>Date.parse(s+'T00:00:00Z')||0,vs=(vetoIdx().get(mvPair(r.team,r.opponent))||[]).filter(v=>Math.abs(day(v.veto_date)-day(r.match_date))<=864e5&&!elsewhere(v));
  const veto=vs.sort((a,b)=>(+(norm(b.phase)===norm(r.phase))-+(norm(a.phase)===norm(r.phase)))||Math.abs(day(a.veto_date)-day(r.match_date))-Math.abs(day(b.veto_date)-day(r.match_date)))[0]||null;
- const ord=veto?[veto.t1_pick,veto.t2_pick,veto.t1_pick_2,veto.t2_pick_2,veto.decider].map(mapCanon).filter(Boolean):[],at=x=>{const i=ord.indexOf(mapCanon(x.map));return i<0?99:i},idx=sco._sr.idx;
- const num=x=>x.map_number!=null?x.map_number:50+at(x);return{rows:rows.sort((a,b)=>num(a)-num(b)||(idx.get(a.id)??0)-(idx.get(b.id)??0)),veto};
+ // the step-by-step veto knows which pick came first, whichever team made it, so it goes before everything else once it names every map played
+ const stp=(veto?.steps||[]).filter(s=>s.map&&s.type!=='ban'),ord=(stp.length?[...stp.filter(s=>s.type==='pick'),...stp.filter(s=>s.type==='decider')].map(s=>s.map):veto?[veto.t1_pick,veto.t2_pick,veto.t1_pick_2,veto.t2_pick_2,veto.decider]:[]).map(mapCanon).filter(Boolean),sure=stp.length&&rows.every(x=>noMap(x)||ord.includes(mapCanon(x.map))),at=x=>{const i=ord.indexOf(mapCanon(x.map));return i<0?99:i},idx=sco._sr.idx;
+ const num=x=>!sure&&x.map_number!=null?x.map_number:50+at(x);return{rows:rows.sort((a,b)=>num(a)-num(b)||(idx.get(a.id)??0)-(idx.get(b.id)??0)),veto};
 }
 // MAP VETO EDITOR on the series edit page: one line per step (ban, pick or decider, which team, which map), saved to the series' veto
 // maps a veto can name: the built-in ones plus the others that have been in competitive play
