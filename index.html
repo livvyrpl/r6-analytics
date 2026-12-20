@@ -7603,8 +7603,8 @@ function homeB(){
  const untracked=topCount(anPlayed().map(s=>s.opponent)).filter(x=>norm(x.name)!=='tbd'&&!tracked.has(norm(x.name)));
  const trackedS=new Set([...tracked].map(squash));teams.filter(x=>x.id!==cur.id&&!teamKeys(x).some(k=>trackedS.has(k))&&!untracked.some(u=>squash(u.name)===squash(x.name))).forEach(x=>untracked.push({name:x.name,n:0}));
  const extra=`<section class="cd" style="gap:10px;margin-top:16px"><div class="row wrap" style="justify-content:space-between"><h2 style="font-size:15px;font-weight:600">From your scrims</h2><button class="no" style="height:32px" data-a="scout">Bans from your scrims</button></div>${untracked.length?`<div class="row wrap" style="gap:8px">${untracked.map(x=>`<button class="no" style="height:32px" data-a="soadd" data-n="${esc(x.name)}" aria-label="Track ${esc(x.name)}">+ ${esc(x.name)}</button>`).join('')}</div>`:'<p class="mu">Everyone you have scrimmed is already tracked.</p>'}</section>`;
- if(!scShown().length)return `${twinsB()}${ntB()}${hubIssues()}<div class="cd"><p>No opponents tracked yet. Add your first one to start scouting them.</p></div>${extra}`;
- return `${twinsB()}${ntB()}${hubIssues()}${chips}<div id="scl">${homeCards()}</div>${extra}`;
+ if(!scShown().length)return `${sameB()}${twinsB()}${ntB()}${hubIssues()}<div class="cd"><p>No opponents tracked yet. Add your first one to start scouting them.</p></div>${extra}`;
+ return `${sameB()}${twinsB()}${ntB()}${hubIssues()}${chips}<div id="scl">${homeCards()}</div>${extra}`;
 }
 function homeCards(){
  const q=norm(sco.q),ev=sco.event&&(sco.events||[]).find(e=>e.id===sco.event),rows=scShown().filter(t=>(!sco.noLp||!scHasLp(t))&&(!sco.league||t.league===sco.league)&&(!ev||evHas(ev,t))&&(!q||norm(t.name+' '+t.short_name+' '+t.region+' '+t.league).includes(q)));
@@ -7975,7 +7975,7 @@ function libB(){
  const body=!all.length?`<div class="cd"><p>No ${esc(L.title.toLowerCase())} data yet. Click Import CSV to add some.</p></div>`:!rows.length?'<div class="cd"><p class="mu">No rows match these filters.</p></div>':`<section class="cd" style="gap:8px;padding:14px"><p class="mu">${plural(rows.length,'row')}${rows.length>200?', showing the first 200. Use filters or Copy to Sheets to see the rest.':''}</p>${scTbl([...heads.map(c=>c[1]),''],show.map(r=>[...heads.map(c=>k==='m'&&c[0]==='map'?`<button class="u" style="padding:0;font-weight:600;color:var(--pk)" data-a="smatch" data-id="${r.id}" title="Open the series">${libCell(r,c[0])}</button>`:libCell(r,c[0])),`<span class="row" style="gap:6px;flex-wrap:nowrap">${k==='m'?`<button class="go" style="height:28px;padding:0 10px" data-a="smatch" data-id="${r.id}" aria-label="Open the series for this game">Open series</button>`:''}<button class="no" style="height:28px;padding:0 10px" data-a="scrow" data-id="${r.id}" aria-label="Delete this row">Delete</button></span>`]))}</section>`;
  let vb='';if(k==='v'&&rows.length){const pick=f.opp?sco.teams.find(t=>scSame(t,f.opp)):null,keys=f.opp?(pick?scKeys(pick):new Set([norm(f.opp)])):new Set([cur.name,...(cur.aliases||[])].map(norm));vb=vetoBanB(keys,rows,f.opp?(pick?.name||f.opp):cur.name)}
  if(k==='v'&&sco.vtab==='mock')return vtabs()+mockVetoB();
- return (k==='v'?vtabs():'')+bar+(sco.imp?impB():'')+filt+vb+body;
+ return (k==='v'?vtabs():k==='m'?sameB():'')+bar+(sco.imp?impB():'')+filt+vb+body;
 }
 function impB(){
  const p=sco.imp;
@@ -8794,9 +8794,9 @@ const askTxt=('Kept: '+main.team+' vs '+main.opponent+', '+main.map+', '+(main.r
  const [m,r]=await Promise.all([allRows(()=>sb.from('scout_matches').select('*').eq('owner_team_id',tid).order('id')),allRows(()=>sb.from('scout_rounds').select('*').eq('owner_team_id',tid).order('id'))]);
  if(sco!==s)return;if(!m.error)s.m=m.data;if(!r.error)s.r=r.data;if(view==='sc'&&!sdirty)render();scoreRepair(s,true);
 }
-const twinMemo=()=>{const s=sco;if(!s._tm||s._tm.t!==s.teams||s._tm.n!==(s.teams||[]).length)s._tm={t:s.teams,n:(s.teams||[]).length,o:new Map(),s:new Map()};return s._tm};
+const twinMemo=()=>{const s=sco,own=cur?[cur.id,cur.name,...(cur.aliases||[])].join('|'):'';if(!s._tm||s._tm.t!==s.teams||s._tm.n!==(s.teams||[]).length||s._tm.own!==own)s._tm={own,t:s.teams,n:(s.teams||[]).length,o:new Map(),s:new Map()};return s._tm};
 const twinOf=n=>{const s=sco,k=norm(n),m=twinMemo().o;if(m.has(k))return m.get(k);const c=nameCore(n),v=(s.teams||[]).find(t=>scKeys(t).has(k))||(s.teams||[]).find(t=>[...scKeys(t)].some(x=>nameCore(x)===c))||null;m.set(k,v);return v};
-const twinSame=(x,y)=>{const m=twinMemo().s,k=norm(x)+'|'+norm(y);if(m.has(k))return m.get(k);let v=sameName(x,y);if(!v){const a=twinOf(x),b=twinOf(y);v=!!a&&a===b}m.set(k,v);return v};
+const twinSame=(x,y)=>{const m=twinMemo().s,k=norm(x)+'|'+norm(y);if(m.has(k))return m.get(k);let v=sameName(x,y);if(!v){const a=twinOf(x),b=twinOf(y);v=!!a&&a===b||cmOwn(x)&&cmOwn(y)}m.set(k,v);return v};
 function replayTwins(){
  const s=sco;if(s._tw&&s._tw.m===s.m&&s._tw.n===s.m.length)return s._tw.l;
  const idx=new Map();s.m.forEach(x=>{if(!x.source_name||x.source_name==='Replay'||x.replay_match_id)return;const k=x.match_date+'|'+mapCanon(x.map);(idx.get(k)||idx.set(k,[]).get(k)).push(x)});
@@ -8837,6 +8837,79 @@ const ntRow=p=>{const g=x=>`<b style="font-weight:600">${esc(x.team)} vs ${esc(x
  return `<div class="row wrap" style="gap:8px 12px;padding:8px 0;border-top:1px solid var(--bd)"><span style="flex:1 1 280px;min-width:0;overflow-wrap:anywhere">${esc(mapCanon(p.k.map))} ${esc(wsc(p.k.round_score))}: ${g(p.f)} and ${g(p.k)}</span><span class="row wrap" style="gap:6px"><button class="go" style="height:32px" data-a="${both?'ntmerge':'ntjoin'}" data-k="${esc(p.key)}">${both?'Merge the two teams…':'Join into one game'}</button><button class="no" style="height:32px" data-a="gapno" data-k="${esc(p.key)}">Not the same game</button></span></div>`};
 // rows: only the pairs with one of these games
 const ntB=ids=>{if(!canEditS())return '';const l=nameTwins().filter(p=>!ids||ids.has(p.k.id)||ids.has(p.f.id));return l.length?`<section class="cd" style="gap:6px;margin-bottom:8px;border-color:#ff8a8a" aria-label="Same game saved twice"><h2 style="font-size:15px;font-weight:600">Same game saved twice? (${l.length})</h2><p class="mu" style="font-size:12.5px">Same map, score and day against the same team, but the other team is written two ways. Joining keeps one game and remembers both names as one team.</p><div style="max-height:320px;overflow-y:auto">${l.map(ntRow).join('')}</div></section>`:''};
+// THE SAME GAME SAVED TWICE: both teams are the same (our own team under any of its names, like C9R6 and Cloud 9), with the same map,
+// day and score. For our own games the other team's name may also just look alike (No Pressuree, No Pressure).
+// Gives {k: kept, f: goes, swap, sure}; the copy with more in it is kept.
+const sameFill=g=>(g.r6esports_id||g.siegegg_id?40:0)+(g.replay_match_id?30:0)+(gameRounds(g).length?30:0)+['our_atk_ban','our_def_ban','opp_atk_ban','opp_def_ban','picked_by','start_side','split_score','vod_link','round_score','source_link','league'].filter(c=>String(g[c]||'').trim()).length;
+function sameTwins(isNew){
+ const s=sco;if(!Array.isArray(s?.m))return[];
+ const by=new Map(),out=[],used=new Set(),nj=noJoins(),rt=new Set(replayTwins().flatMap(p=>[p.r.id,p.l.id])),ok=p=>p&&p.a+p.b>0;
+ s.m.forEach(g=>{if(noMap(g)||rt.has(g.id))return;const k=mapCanon(g.map);(by.get(k)||by.set(k,[]).get(k)).push(g)});
+ by.forEach(l=>{l.sort((a,b)=>String(a.match_date).localeCompare(String(b.match_date)));for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){
+  const x=l[i],y=l[j];if(y.match_date>dayShift(x.match_date,1))break;if(used.has(x.id)||used.has(y.id))continue;
+  if(isNew&&isNew(x)===isNew(y))continue;
+  // two different replays, or two different games of one source, are two games
+  if(x.replay_match_id&&y.replay_match_id&&x.replay_match_id!==y.replay_match_id)continue;
+  if(x.source_link&&y.source_link&&x.source_link!==y.source_link&&norm(x.source_name)===norm(y.source_name))continue;
+  const px=parseScore(x.round_score),py=parseScore(y.round_score);if(!ok(px)&&!ok(py))continue;if(!(ok(px)&&ok(py))&&x.match_date!==y.match_date)continue;
+  let hit=null;for(const swap of [false,true]){const t=swap?y.opponent:y.team,o=swap?y.team:y.opponent;
+   if(ok(px)&&ok(py)&&!(px.a===(swap?py.b:py.a)&&px.b===(swap?py.a:py.b)))continue;
+   const a=twinSame(x.team,t),b=twinSame(x.opponent,o),near=(p,q)=>ok(px)&&ok(py)&&!(twinOf(p)&&twinOf(q)&&twinOf(p)!==twinOf(q)&&!sameName(p,q)&&!shfTeam(ntLoose(p),ntLoose(q)))&&shfTeam(ntLoose(p),ntLoose(q));
+   if(a&&b){hit={swap,sure:true};break}
+   if(a&&cmOwn(x.team)&&near(x.opponent,o)||b&&cmOwn(x.opponent)&&near(x.team,t)){hit={swap,sure:false};break}}
+  if(!hit)continue;const key=noJoinKey({rows:[x]},{rows:[y]});if(nj.has(key))continue;
+  const fx=sameFill(x),fy=sameFill(y),keepX=isNew?!isNew(x):fx!==fy?fx>fy:String(x.created_at||'')<=String(y.created_at||'');
+  used.add(x.id);used.add(y.id);out.push({k:keepX?x:y,f:keepX?y:x,...hit,key})}});
+ return out;
+}
+// what the copy knows and the kept game does not (f seen from the kept game's side)
+function sameUp(k,f,swap){
+ const up={},has=v=>v!=null&&String(v).trim()!=='',put=(c,v)=>{if(c in k&&!has(k[c])&&has(v))up[c]=v},fl=v=>{const x=startNorm(v);return !swap?v:x==='attack'?'Defense':x==='defense'?'Attack':''};
+ for(const c of ['league','phase','source_name','source_link','vod_link','r6esports_id','siegegg_id','map_number'])put(c,f[c]);
+ put('start_side',fl(f.start_side));put('ot_start',fl(f.ot_start));put('split_score',swap?flipPair(f.split_score):f.split_score);
+ put('picked_by',twinSame(f.picked_by||'',f.team)&&has(f.picked_by)?(swap?k.opponent:k.team):twinSame(f.picked_by||'',f.opponent)&&has(f.picked_by)?(swap?k.team:k.opponent):f.picked_by);
+ for(const z of ['atk_ban','def_ban']){put('our_'+z,f[(swap?'opp_':'our_')+z]);put('opp_'+z,f[(swap?'our_':'opp_')+z])}
+ const S=['atk','def','ot_atk','ot_def'];if('t1_atk'in k&&S.every(z=>k['t1_'+z]==null&&k['t2_'+z]==null))S.forEach(z=>{put('t1_'+z,f[(swap?'t2_':'t1_')+z]);put('t2_'+z,f[(swap?'t1_':'t2_')+z])});
+ if(Array.isArray(k.more_links)){const all=[k.source_link||up.source_link,...k.more_links],add=[f.source_link,...(f.more_links||[])].filter(x=>has(x)&&!all.includes(x));if(add.length)up.more_links=[...k.more_links,...new Set(add)]}
+ return up;
+}
+// our team's other spellings are remembered, so the whole site knows them
+async function ownAlias(names){
+ const add=[...new Set(names.filter(n=>n&&!isOwnName(n)))];if(!add.length)return true;const al=[...new Set([...(cur.aliases||[]),...add])],r=await sb.from('teams').update({aliases:al}).eq('id',cur.id).select();
+ if(r.error||!r.data?.length)return false;cur.aliases=al;const o=teams.find(y=>y.id===cur.id);if(o)o.aliases=al;return true;
+}
+async function sameJoin(list,quiet){
+ const s=sco;if(!s||s.sameBusy||!list.length||!canEditS())return 0;s.sameBusy=true;const errs=[];let ok=0;
+ const job=actStart('Joining games saved twice');
+ try{
+  if(!await ownAlias(list.flatMap(p=>[p.k.team,p.k.opponent,p.f.team,p.f.opponent]).filter(cmOwn)))errs.push('A coach needs to add the other names of '+cur.name+' as aliases in Team Settings');
+  for(const [i,p] of list.entries()){if(sco!==s)break;actSet(job,{detail:(i+1)+' of '+list.length,pct:Math.round(i/list.length*100)});
+   const {k,f,swap}=p,nm=mapCanon(k.map)+' vs '+(cmOwn(k.team)?k.opponent:k.team),sc=parseScore(k.round_score)?k.round_score:swap?flipPair(f.round_score):f.round_score,q=parseScore(sc),jt=joinTally(k,f);
+   if(jt&&scoreRev(sc,jt.score)){errs.push(nm+': its rounds say the other team won');continue}
+   // the kept game gets everything first; the copy only goes after that worked
+   const up=sameUp(k,f,swap);if(Object.keys(up).length){const u=await sb.from('scout_matches').update(up).eq('id',k.id).select().single();if(u.error){errs.push(nm+': '+scErr(u.error));continue}Object.assign(k,u.data)}
+   const r=await sJoinGames(k.id,f.id,{quiet:true,main:k.id,swap,...(jt?{}:{score:q.a+'-'+q.b,result:q.a>q.b?'W':q.a<q.b?'L':'D'})});
+   if(r!==true){errs.push(nm+': '+(r||'not joined'));continue}
+   ok++;if(s.matchId===f.id){s.matchId=k.id;if(s.meditId)s.meditId=k.id}
+   // the same veto under both names: the copy that says nothing more goes
+   const on=(s.v||[]).filter(v=>(v.veto_date===k.match_date||v.veto_date===f.match_date)&&(twinSame(v.team,k.team)&&twinSame(v.opponent,k.opponent)||twinSame(v.team,k.opponent)&&twinSame(v.opponent,k.team)));
+   const maps=v=>[1,2,3,4].flatMap(n=>[v['t1_ban_'+n],v['t2_ban_'+n]]).concat(v.t1_pick,v.t2_pick,v.t1_pick_2,v.t2_pick_2,v.decider).filter(Boolean).map(mapCanon),mine=v=>[v.t1_pick,v.t2_pick,v.t1_pick_2,v.t2_pick_2,v.decider].filter(Boolean).map(mapCanon).sort().join('|');
+   on.sort((a,b)=>maps(b).length-maps(a).length||String(a.created_at||'').localeCompare(String(b.created_at||'')));const kept=[];
+   for(const v of on){if(kept.some(w=>mine(w)===mine(v)&&maps(v).every(m=>maps(w).includes(m)))){const d=await sb.from('scout_vetoes').delete().eq('id',v.id).select('id');if(!d.error&&d.data?.length)s.v=s.v.filter(w=>w.id!==v.id)}else kept.push(v)}
+  }
+  const [m,r]=await Promise.all([allRows(()=>sb.from('scout_matches').select('*').eq('owner_team_id',s.tid).order('id')),allRows(()=>sb.from('scout_rounds').select('*').eq('owner_team_id',s.tid).order('id'))]);
+  if(!m.error)s.m=m.data;if(!r.error)s.r=r.data;
+ }catch(e){errs.push(scErr(e))}finally{s.sameBusy=false}
+ s._tm=s._tw=s._nt=null;s._srv=(s._srv||0)+1;actEnd(job,errs.length?'warn':'ok','Joined '+plural(ok,'game')+(errs.length?'. Not joined: '+errs.slice(0,4).join('; '):''));
+ if(sco===s&&view==='sc'&&!sdirty)render();if(ok&&!quiet)toast('Joined '+plural(ok,'game')+' that '+(ok>1?'were':'was')+' saved twice.');return ok;
+}
+async function sameAsk(){
+ const l=sameTwins();if(!l.length)return;
+ if(!await joinAsk('Join games saved twice?',plural(l.length,'game')+' '+(l.length>1?'are':'is')+' saved twice. One copy of each is kept: the one with more filled in. Anything only the other copy has (league, round, link, bans, starting side, rounds, scoreboard) moves onto it first, then the other copy is removed.',[]))return;
+ return sameJoin(l);
+}
+const sameB=()=>{if(!canEditS()||!sco.loaded)return '';const l=sameTwins();if(!l.length)return '';const g=x=>`<b style="font-weight:600">${esc(x.team)} vs ${esc(x.opponent)}</b> <span class="mu">${esc([x.league,x.phase].filter(Boolean).join(', ')||x.source_name||'')}</span>`;
+ return `<section class="cd" style="gap:8px;margin-bottom:12px;border-color:#ff8a8a" aria-label="Games saved twice"><div class="row wrap" style="gap:8px 12px"><span style="flex:1 1 260px"><b style="font-weight:600">${plural(l.length,'game')} ${l.length>1?'are':'is'} saved twice.</b> <span class="mu">Same teams, map, day and score. Joining keeps one of each, with everything both copies have.</span></span><button class="go" data-a="samejoin">Join ${l.length>1?'all '+l.length:'it'}</button></div><details><summary style="cursor:pointer;font-size:13px">See which ones</summary><div style="max-height:320px;overflow-y:auto">${l.map(p=>`<div class="row wrap" style="gap:6px 12px;padding:8px 0;border-top:1px solid var(--bd)"><span style="flex:1 1 280px;min-width:0;overflow-wrap:anywhere;font-size:13.5px">${esc(fmtD(p.k.match_date))}, ${esc(mapCanon(p.k.map))} ${esc(wsc(p.k.round_score||p.f.round_score))}<br>Keep: ${g(p.k)}<br>Goes: ${g(p.f)}</span><button class="no" style="height:30px" data-a="gapno" data-k="${esc(p.key)}">Not the same game</button></div>`).join('')}</div></details></section>`};
 async function ntJoin(key){
  const s=sco,p=nameTwins().find(x=>x.key===key);if(!p)return;
  const t=p.kt||p.ft,add=p.kt?p.fn:p.kn,g=p.f,old={team:g.team,opponent:g.opponent};
@@ -9333,7 +9406,7 @@ function gapB(){
  const cell=(x,c)=>c==='bad'?(x.has.bad?'<span style="color:#34c46a" aria-label="Nothing wrong">✓</span>':`<button class="no" style="height:20px;padding:0 7px;border-radius:999px;color:#ff8a8a;border-color:rgba(255,138,138,.6);font-size:11.5px;font-weight:700" data-a="smatch" data-id="${x.bad[0].id}" aria-label="${x.bad.length} problems, open the series">⚠ ${x.bad.length}</button>`):c==='vod'&&x.has.novod?`<button class="no" style="height:20px;padding:0 7px;border-radius:999px;font-size:11px;opacity:.7" data-a="gapnovod" data-id="${x.r.id}" data-v="0" title="Marked as having no VOD. Click to ask for one again." aria-label="No VOD for ${esc(x.who)}, click to undo">No VOD</button>`:x.has[c]?'<span style="color:#34c46a" aria-label="Have it">✓</span>':`<span class="row" style="gap:4px;flex-wrap:nowrap"><button class="no" style="height:20px;width:26px;padding:0;border-radius:999px;color:#ff8a8a;font-size:12px" data-a="gapfix" data-k="${c}" data-id="${x.r.id}" aria-label="Add ${c} for ${esc(x.who)}">+</button>${c==='vod'?`<button class="no" style="height:20px;padding:0 6px;border-radius:999px;font-size:10.5px;white-space:nowrap" data-a="gapnovod" data-id="${x.r.id}" data-v="1" title="There is no VOD for this game. Stop asking." aria-label="No VOD exists for ${esc(x.who)}">No VOD</button>`:''}</span>`;
  const src=x=>{const r=x.r,tag=(t,u,bad)=>u?`<a class="${bad?'over':''}" style="font-size:11px;font-weight:700;text-decoration:none;${bad?'':'color:var(--pk)'}" href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="${esc(t)}">${t[0]}</a>`:'';return `<span class="row" style="gap:6px">${tag('Official page',/^\d+$/.test(r.r6esports_id||'')?'https://www.ubisoft.com/en-us/esports/rainbow-six/siege/match/'+r.r6esports_id:'')}${tag('Siege.gg',/^\d+$/.test(r.siegegg_id||'')?'https://siege.gg/matches/'+r.siegegg_id:'',x.rows.some(y=>y.gg_missing))}${tag(srcName(r.source_link)||'Liquipedia',/^https:/.test(r.source_link||'')?r.source_link:'')}${x.rows.some(y=>y.gg_missing)?`<button class="no" style="height:22px;padding:0 8px;font-size:11.5px" data-a="lpggclear" data-g="${esc(r.siegegg_id)}">Remove dead siege.gg link</button>`:''}</span>`};
  return `<div class="row wrap" style="margin-bottom:8px"><div style="flex:1 1 200px;min-width:0"><h1 class="serif" style="font-size:24px;overflow-wrap:anywhere">${gapIco}Missing or incorrect data</h1><p class="mu">${team?esc(team.name):'All teams'}. Click + to fill a gap, or a series to fix what is wrong.</p></div><button class="no" data-a="gapback">Back</button></div>
- ${twinsB()}${ntB(team?new Set(oppRows(team).map(x=>x.r.id)):null)}${(()=>{const n=banList(all).length,tl=sco.gapTool||'',btn=(k,l)=>`<button class="ch" data-a="gaptool" data-k="${k}" aria-pressed="${tl===k}">${l}</button>`;
+ ${team?'':sameB()}${twinsB()}${ntB(team?new Set(oppRows(team).map(x=>x.r.id)):null)}${(()=>{const n=banList(all).length,tl=sco.gapTool||'',btn=(k,l)=>`<button class="ch" data-a="gaptool" data-k="${k}" aria-pressed="${tl===k}">${l}</button>`;
  const panel=h=>{h=h.replace(/^\s*<details([^>]*)>/,(m,a)=>'<div'+a.replace(/\bopen\b/,'')+'>').replace(/<summary[\s\S]*?<\/summary>/,'');const i=h.lastIndexOf('</details>');return i<0?h:h.slice(0,i)+'</div>'+h.slice(i+10)};
  return `<div class="row wrap" style="gap:6px;margin-bottom:8px" role="group" aria-label="Fill in tools">${btn('yt','Find VODs on YouTube or Bilibili')}${canEditS()?btn('shf','Fill in from a sheet'):''}${n&&canEditS()?`<button class="ch" data-a="banpullall" ${sco.banBusy?'disabled':''} title="${n} series can be looked up on official or siege.gg pages for details they are missing. This also runs on its own when the library opens.">${sco.banBusy?'Reading… '+sco.banBusy.i+' of '+sco.banBusy.n:`Fill in from official pages <b style="font-weight:700;margin-left:3px;color:#ff8a8a">${n}</b>`}</button>`:''}</div>${sco.banSay?`<p class="mu" style="font-size:12.5px;margin:-2px 0 8px">${esc(sco.banSay)}</p>`:''}${tl==='yt'?panel(ytB()):tl==='shf'?panel(shfB()):''}`})()}${lgs.length>1||evs.length?`<div class="row wrap" style="gap:8px 16px;margin-bottom:8px;align-items:center">${lgs.length>1||sco.gapLg?`<span class="row" style="gap:8px"><label for="gaplg" style="margin:0">League</label><select id="gaplg" class="fi" style="height:34px;width:auto;max-width:100%;padding:0 10px" data-c="gaplg"><option value="">All leagues (${lgs.reduce((a,o)=>a+o.n,0)})</option>${lgs.map(o=>`<option value="${esc(o.l)}"${o.l===sco.gapLg?' selected':''}>${esc(o.l)} (${o.n})</option>`).join('')}</select></span>`:''}${evs.length?`<span class="row" style="gap:8px"><label for="gapev" style="margin:0">Event</label><select id="gapev" class="fi" style="height:34px;width:auto;max-width:100%;padding:0 10px" data-c="gapev"><option value="">All events</option>${evs.map(o=>`<option value="${esc(o.e.id)}"${o.e.id===sco.gapEv?' selected':''}>${esc(o.e.name)} (${o.n})</option>`).join('')}</select></span>`:''}</div>`:''}<div class="row wrap" style="gap:6px;margin-bottom:8px" role="group" aria-label="Filter gaps">${chip('','Everything',open.length)}${GAP_COLS.map(c=>chip(c[0],c[1],miss(c[0]))).join('')}${done.length?`<button class="ch" data-a="gapf" data-k="resolved" aria-pressed="${F==='resolved'}">Resolved <b style="font-weight:700;margin-left:3px">${done.length}</b></button>`:''}</div>${(()=>{const nb=F==='resolved'||!canEditS()?[]:l.filter(x=>!x.has.board);sco._gapNb=nb;return nb.length?`<div class="row wrap" style="gap:6px 10px;margin-bottom:8px"><span class="mu" style="font-size:12.5px">${nb.length+' series'} showing ${nb.length>1?'have':'has'} no scoreboard.</span><button class="no" style="height:28px;padding:0 10px;font-size:12px" data-a="gapnoboard">Mark all ${nb.length} as No data for scoreboard</button></div>`:''})()}
  ${show.length?`<section class="cd" style="padding:8px 10px"><div style="overflow-x:auto"><table class="tbl"><thead><tr><th scope="col">Date</th><th scope="col">${team?'Opponent':'Match'}</th><th scope="col">Event</th>${GAP_COLS.filter(c=>c[0]!=='src').map(c=>`<th scope="col" style="text-align:center">${c[1]}</th>`).join('')}<th scope="col">Source</th><th scope="col"><span class="sr">Resolve</span></th></tr></thead><tbody>${show.map(x=>`<tr><td>${esc(x.date)}</td><td><button class="no" style="border:0;height:auto;padding:0;font-weight:600;background:none;text-align:left;white-space:normal" data-a="smatch" data-id="${x.r.id}">${esc(x.who)}</button>${(()=>{const y=gapMate(x,all);return y?`<button class="no" style="display:block;margin-top:3px;height:22px;padding:0 8px;font-size:11.5px" data-a="gapjoin" data-f="${esc(x.rows.map(g=>g.id).join(','))}" data-t="${esc(y.rows.map(g=>g.id).join(','))}" title="Same teams within a day as ${esc(y.date+' '+(y.event||y.who))}">Join with ${esc(y.event||y.date)}</button><button class="no" style="display:block;margin-top:3px;height:22px;padding:0 8px;font-size:11.5px;opacity:.8" data-a="gapno" data-k="${esc(noJoinKey(x,y))}" title="These are different matches. Stop suggesting this join.">Not the same</button>`:''})()}${dupBtn(x.rows,'display:block;margin-top:3px;height:22px;padding:0 8px;font-size:11.5px')}</td><td class="mu" style="max-width:150px;overflow:hidden;text-overflow:ellipsis" title="${esc(x.event)}">${esc(x.event)}</td>${GAP_COLS.filter(c=>c[0]!=='src').map(c=>`<td style="text-align:center">${cell(x,c[0])}</td>`).join('')}<td>${x.has.src?src(x):x.r.r6esports_id||x.r.siegegg_id?src(x):cell(x,'src')}</td><td><button class="no" style="height:22px;padding:0 8px;font-size:11.5px;white-space:nowrap" data-a="gapres" data-ids="${esc(x.rows.map(g=>g.id).join(','))}" data-v="${x.resolved?'':'1'}" title="${x.resolved?'Show this game in Missing data again':'The missing information is not available: stop showing this game here'}">${x.resolved?'Undo':'Mark resolved'}</button></td></tr>${x.bad.length?`<tr><td></td><td colspan="${GAP_COLS.length+3}" style="padding-top:0"><div class="over" style="font-size:12px;display:flex;flex-direction:column;gap:2px;white-space:normal;overflow-wrap:anywhere">${x.bad.slice(0,6).map(b=>`<button class="u" style="padding:0;color:inherit;font-size:12px;text-align:left;justify-content:flex-start" data-a="smatch" data-id="${b.id}">⚠ ${esc(b.w)}</button>`).join('')}${x.bad.length>6?`<span>And ${x.bad.length-6} more.</span>`:''}</div></td></tr>`:''}`).join('')}</tbody></table></div>${l.length>200?'<p class="mu">Showing the first 200.</p>':''}</section>`:`<div class="cd"><p>Nothing missing${F?' here':''}.</p></div>`}${F==='resolved'?'':done.length?`<p class="mu" style="margin-top:8px;font-size:12px">${plural(done.length,'game')} marked resolved ${done.length>1?'are':'is'} hidden. See them under Resolved.</p>`:''}`;
@@ -9943,11 +10016,12 @@ async function lpChecks(l,every){
  const dead=l.fails.filter(f=>LP_DEAD.test(f)).map(f=>/\d+/.exec(f)[0]);await mark(dead,true);await mark(items.map(x=>x.gg).filter(g=>g&&!dead.includes(g)),false);
 }
 async function lpReload(l){
+ const had=new Set((sco.m||[]).map(g=>g.id));
  const q=t=>sb.from(t).select('*').eq('owner_team_id',sco.tid),[a,b,c]=await Promise.all([q('scout_teams'),allRows(()=>q('scout_matches').order('id')),allRows(()=>q('scout_vetoes').order('id'))]);
  if(!a.error)sco.teams=a.data.sort((x,y)=>x.name.localeCompare(y.name));if(!b.error)sco.m=b.data;if(!c.error)sco.v=c.data;
  await refreshTeams();
  l.running=false;l.step='done';if(l.act)actEnd(l.act,l.fails.some(f=>!LP_DEAD.test(f))?'warn':'ok',l.stop?'Stopped. Anything already saved stays. '+lpSummary(l):lpSummary(l));l.act=null;lpDraw();
- if(!l.stop&&!l.only)Promise.resolve(twinJoinAll(true)).then(()=>seriesIdFill(sco,true)).then(()=>banAuto(sco));
+ if(!l.stop&&!l.only)Promise.resolve(l.sum.matches?sameJoin(sameTwins(g=>!had.has(g.id)).filter(p=>p.sure&&!gameRounds(p.f).length),true):0).then(()=>twinJoinAll(true)).then(()=>seriesIdFill(sco,true)).then(()=>banAuto(sco));
  if(!l.stop&&l.sum.checked&&view==='sc')ccOpen(l.team||null);
 }
 // one opponent: every event they played in the last 12 months
@@ -10534,7 +10608,7 @@ const A={
  sx:async()=>{await openSc('home');if(sco?.loaded&&!sco.err)A.xopen()},
  sopp:d=>{sco.page='opp';sco.oppId=d.id;sco.tab='over';sco.form=null;sco.oppMap='';sco.oppF='';render()},
  somap:d=>{sco.oppMap=d.k;render()},
- sjoin:d=>sJoinGames(d.id,d.b),twinjoin:()=>twinJoinAll(false),smatch:d=>{sco.deckBack=false;sco.fromPrep=null;sco.mBack={page:sco.page,kind:sco.kind,tab:sco.tab,oppId:sco.oppId};sco.page='match';sco.matchId=d.id;sco.mvRd=null;render();window.scrollTo?.(0,0)},
+ sjoin:d=>sJoinGames(d.id,d.b),twinjoin:()=>twinJoinAll(false),samejoin:()=>sameAsk(),smatch:d=>{sco.deckBack=false;sco.fromPrep=null;sco.mBack={page:sco.page,kind:sco.kind,tab:sco.tab,oppId:sco.oppId};sco.page='match';sco.matchId=d.id;sco.mvRd=null;render();window.scrollTo?.(0,0)},
  prepgame:d=>{const r=prep.round;if(!sco||sco.tid!==prep.tid)sco=scoNew({tid:prep.tid,league:'',q:'',f:{}});Object.assign(sco,{matchId:d.id,mBack:null,deckBack:false,fromPrep:r});openSc('match');window.scrollTo?.(0,0)},
  mvrd:d=>{const n=+d.n,on=sco.mvRd!==n;sco.mvRd=on?n:null;document.querySelectorAll('.mvr button').forEach(x=>x.setAttribute('aria-pressed',String(on&&+x.dataset.n===n)));document.querySelectorAll('.mvrt tr.mvsel').forEach(x=>x.classList.remove('mvsel'));const row=on&&document.getElementById('mvr-'+n);if(row){row.classList.add('mvsel');row.scrollIntoView({block:'nearest',behavior:'smooth'})}},
  mvgo:async d=>{if(d.id===sco.matchId)return;if(sco.meditId){await autoFlush();sco.meditId=d.id}sco.matchId=d.id;sco.mvRd=null;const y=window.scrollY;render();window.scrollTo?.(0,y)},jqgo:d=>joinAskGo(String(d.v)),gapno:d=>{if($('#dlg').open)$('#dlg').close();return gapNo(String(d.k))},ntjoin:d=>ntJoin(String(d.k)),ntmerge:d=>{const p=nameTwins().find(x=>x.key===String(d.k));if(p)mgOpen(p.ft.id,p.kt.id)},scpk:d=>{const r=scorePick.res;scorePick.res=null;const i=+d.i;$('#dlg').close();if(r)r(i<0?null:scorePick.opts[i])},sermg:()=>serMergeOpen(),ndmark:(d,b)=>noDataSet(String(d.ids).split(','),[d.k],true,b),ndunmark:(d,b)=>noDataSet(String(d.ids).split(','),[d.k],false,b),ndall:async(d,b)=>{let o;try{o=JSON.parse(d.m)}catch{return}if(!confirm('Mark everything still missing in this series as no data?'))return;const per=new Map();o.m.forEach(([id,k])=>{(per.get(id)||per.set(id,[]).get(id)).push(k)});const extra=[...(o.v?['veto']:[]),...(o.s?['src']:[])];o.ids.forEach(id=>{if(extra.length)(per.get(id)||per.set(id,[]).get(id)).push(...extra)});for(const [id,ks] of per)await noDataSet([id],ks,true,b);toast('Marked as no data.')},seradd:()=>serAddOpen(),seraddgo:(d,b)=>serAddDo(d.k,b),seraddx:()=>$('#dlg').close(),sbnone:d=>sbNone(d.v),sbrep:(d,b)=>sbReplay(b),sermgdo:d=>serMergeDo(String(d.f).split(','),String(d.t).split(',')),
