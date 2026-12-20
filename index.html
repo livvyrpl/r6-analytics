@@ -8464,10 +8464,16 @@ async function cmRead(url){
  [...T.values()].forEach((e,i)=>{const raw=String(N[i]?.Name||'').trim().slice(0,120);if(raw&&!by.has(squash(raw)||raw))by.set(squash(raw)||raw,{...e,raw})});
  return{title:t.Name||'Challengermode tournament',rows:[...by.values()].sort((a,b)=>b.inn-a.inn||b.at-a.at||a.raw.localeCompare(b.raw))};
 }
+// our own team under a short form: C9R6, C9 and Cloud9 Esports are Cloud 9 (C9 ACAD is not)
+function cmOwn(n){
+ if(isOwnName(n))return true;const core=v=>squash(String(v||'').trim().replace(/[\s._-]*(rainbow ?six( siege)?|r6s?|siege|e-?sports?|gaming)$/i,'').replace(/[\s._-]*(rainbow ?six( siege)?|r6s?|siege|e-?sports?|gaming)$/i,'')),
+  ini=v=>{const w=String(v||'').replace(/([a-z])(\d)/gi,'$1 $2').split(/[^A-Za-z0-9]+/).filter(Boolean).map(x=>/^\d/.test(x)?x:x[0]).join('').toLowerCase();return w.length>2||/\d/.test(w)&&w.length>1?w:''};
+ const k=core(n),all=[cur.name,cur.short_name,cur.liquipedia,...(cur.aliases||[])].filter(Boolean);return !!k&&(all.some(v=>core(v)===k)||ini(cur.name)===k);
+}
 async function cmOpen(u){
  const l=sco.lp;Object.assign(l,{url:u,err:'',busy:true});lpDraw();
  try{const r=await cmRead(u);if(sco?.lp!==l)return;if(!r.rows.length)throw new Error('This tournament has no teams in its bracket yet. Try again when the bracket is out.');
-  r.rows.forEach(x=>{x.own=isOwnName(x.raw);x.site=x.own?null:sco.teams.find(t=>scSame(t,x.raw))||null;if(!x.own&&!x.site)x.near=scShown().find(t=>shfTeam(ntLoose(t.name),ntLoose(x.raw)))||null});
+  r.rows.forEach(x=>{x.own=cmOwn(x.raw);x.site=x.own?null:sco.teams.find(t=>scSame(t,x.raw))||null;if(!x.own&&!x.site)x.near=scShown().find(t=>shfTeam(ntLoose(t.name),ntLoose(x.raw)))||null});
   Object.assign(l,{step:'cmteams',cm:true,title:r.title,cmT:r.rows,cmAs:{},teams:r.rows.map(x=>x.raw),tOn:new Set(r.rows.filter(x=>x.own||x.site||x.inn).map(x=>x.raw)),fails:[]})}catch(e){l.err=e.message}
  l.busy=false;lpDraw();
 }
@@ -8487,7 +8493,8 @@ async function cmGo(){
  await lpStep(l,'Adding teams',async()=>{
   for(const x of pick){if(l.stop)return;const as=l.cmAs[x.raw]||'';let t=x.site||(as&&as!=='own'?sco.teams.find(y=>y.id===as):null);
    if(x.own||as==='own'){names[x.raw]=cur.name;want.add(cur.name);
-    if(!x.own){const al=[...new Set([...(cur.aliases||[]),x.raw])],r=await sb.from('teams').update({aliases:al}).eq('id',tid).select();if(!r.error&&r.data?.length)cur.aliases=al;else l.fails.push(`A coach needs to add "${x.raw}" as an alias in Team Settings.`)}continue}
+    // the spelling is kept as an alias, so the whole site knows it and games saved under it join ours
+    if(!isOwnName(x.raw)){const al=[...new Set([...(cur.aliases||[]),x.raw])],r=await sb.from('teams').update({aliases:al}).eq('id',tid).select();if(!r.error&&r.data?.length){cur.aliases=al;const o=teams.find(y=>y.id===tid);if(o)o.aliases=al}else l.fails.push(`A coach needs to add "${x.raw}" as an alias in Team Settings.`)}continue}
    if(!t){const r=await sb.from('scout_teams').insert({owner_team_id:tid,name:x.raw,region:reg}).select().single();
     if(r.error){if(r.error.code==='23505'){const q=await sb.from('scout_teams').select('*').eq('owner_team_id',tid);t=(q.data||[]).find(y=>scSame(y,x.raw))}if(!t){l.fails.push(x.raw+': '+scErr(r.error));continue}}else{t=r.data;l.sum.teams++}
     if(!sco.teams.some(y=>y.id===t.id))sco.teams.push(t);x.site=t}
