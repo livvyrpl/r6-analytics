@@ -2773,13 +2773,30 @@ function recJoin(list){
   const sig=i.dir+'|'+i.map+'|'+[...i.names].sort().join('|'),to=last.get(sig);
   if(to&&i.r.roundNumber>1){
    // the teams can come out the other way round after a restart
-   if(i.names[0]!==i.names[1]&&i.names[0]===to.names[1]&&i.names[1]===to.names[0])x.files.forEach(y=>{if(y.res?.ok&&!y.res._sw){y.res._sw=1;y.res.teams.reverse();(y.res.players||[]).forEach(p=>{p.teamIndex^=1});if(y.res.winningTeam===0||y.res.winningTeam===1)y.res.winningTeam^=1}});
+   if(i.names[0]!==i.names[1]&&i.names[0]===to.names[1]&&i.names[1]===to.names[0])recSwap(x);
    to.g.files.push(...x.files);to.g.keys.push(x.key);to.g.merged=true;gone.add(x);return}
   // the map was started again from round 1: the unfinished try before it is not a game
   if(to&&i.r.roundNumber===1&&!to.g.files.some(y=>!y.res)){const e=endOf(to.g);if(!gameDone(e[0],e[1])){x.drop=[...new Set([...(to.g.drop||[]),...to.g.files.map(y=>y.res?.matchId).filter(Boolean)])];gone.add(to.g)}}
   last.set(sig,{g:x,names:i.names});
  });
- return list.filter(x=>!gone.has(x));
+ return recJoinPl(list.filter(x=>!gone.has(x)));
+}
+const recSwap=x=>x.files.forEach(y=>{if(y.res?.ok&&!y.res._sw){y.res._sw=1;y.res.teams.reverse();(y.res.players||[]).forEach(p=>{p.teamIndex^=1});if(y.res.winningTeam===0||y.res.winningTeam===1)y.res.winningTeam^=1}});
+// A rehosted match whose pieces the rule above can't put together: the team typed its name differently (AVENGER, AVENGERS), or
+// the folders came from different places (two zips). The same map within 6 hours, 3 or more of the same players on both teams,
+// the game before it not finished, and the score carrying on from it.
+function recJoinPl(list){
+ const rs=g=>g.files.map(y=>y.res).filter(r=>r?.ok&&r.teams?.length===2&&r.players?.length).sort((a,b)=>a.roundNumber-b.roundNumber),at=r=>Date.parse(r.timestamp||'')||0,mp=r=>mapCanon(r.map||'')||norm(r.map||''),
+  side=(r,i)=>new Set(r.players.filter(p=>p.teamIndex===i).map(p=>norm(p.username))),both=(a,b)=>[...a].filter(n=>b.has(n)).length,gone=new Set(),
+  P=list.map(g=>({g,r:rs(g)})).filter(x=>x.r.length&&at(x.r[0])).sort((a,b)=>at(a.r[0])-at(b.r[0]));
+ P.forEach((x,i)=>{const f=x.r[0];if(f.roundNumber<2)return;
+  for(let j=i-1;j>=0;j--){const o=P[j];if(gone.has(o.g)||mp(o.r[0])!==mp(f)||at(f)-at(o.r[0])>216e5)continue;
+   const l=o.r[o.r.length-1],b=o.r.filter(r=>r.roundNumber<f.roundNumber).pop();if(!b)continue;
+   const A=[side(b,0),side(b,1)],B=[side(f,0),side(f,1)],sw=both(A[0],B[1])>=3&&both(A[1],B[0])>=3;if(!sw&&!(both(A[0],B[0])>=3&&both(A[1],B[1])>=3))continue;
+   if(gameDone(l.teams[0].score||0,l.teams[1].score||0))break;
+   const st=[0,1].map(q=>f.teams[sw?q^1:q].startingScore||0);if([0,1].some(q=>st[q]<(b.teams[q].score||0)))break;
+   if(sw)recSwap(x.g);o.g.files.push(...x.g.files);o.g.keys.push(...x.g.keys);o.g.merged=true;if(x.g.drop)o.g.drop=[...new Set([...(o.g.drop||[]),...x.g.drop])];gone.add(x.g);o.r=rs(o.g);break}});
+ return list.filter(g=>!gone.has(g));
 }
 function recGroups(){
  const g=new Map();
