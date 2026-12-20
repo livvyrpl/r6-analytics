@@ -689,7 +689,7 @@ body.lvon main,body.lvon main.mwide,body.lvon main.mfit,body.lvon footer{padding
 .rgst{height:30px;width:100%;min-width:0;font-size:12.5px;padding:0 6px}
 .stchip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border:1px solid rgba(255,255,255,.14);border-radius:999px;font-size:13px;background:rgba(255,255,255,.03)}.stchip button{border:0;background:none;color:var(--mu);cursor:pointer;font-size:14px;line-height:1;padding:0 0 0 2px}.stchip button:hover{color:#ff6b6b}
 .stlk{background:none;border:0;color:inherit;font:inherit;font-weight:600;cursor:pointer;padding:0;text-align:left;text-decoration:underline dotted rgba(255,255,255,.35);text-underline-offset:3px}.stlk:hover,.stlk.on{color:var(--pk-lt)}
-.stmg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:16px}.stmc{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:var(--tx);cursor:pointer;text-align:left;font:inherit}.stmc:hover{border-color:rgba(var(--pk-rgb),.6)}.stmc[aria-pressed=true]{border-color:rgb(var(--pk-rgb));background:rgba(var(--pk-rgb),.12)}.stmb{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}.stmn{font-weight:600;font-size:14.5px}.stmc>b{font-size:17px}
+.stmc[hidden]{display:none!important}.stmg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:16px}.stmc{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:var(--tx);cursor:pointer;text-align:left;font:inherit}.stmc:hover{border-color:rgba(var(--pk-rgb),.6)}.stmc[aria-pressed=true]{border-color:rgb(var(--pk-rgb));background:rgba(var(--pk-rgb),.12)}.stmb{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}.stmn{font-weight:600;font-size:14.5px}.stmc>b{font-size:17px}
 .stnt{display:flex;flex-direction:column;gap:2px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:13px}.stnx{background:none;border:0;color:var(--mu);cursor:pointer;font:inherit;font-size:12px;padding:0;text-decoration:underline}.stnx:hover{color:var(--tx)}.stnf{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .tierb{display:inline-flex;gap:3px;align-items:center;flex-wrap:wrap}.tierb button{height:24px;min-width:30px;border-radius:6px;border:1px solid rgba(255,255,255,.15);background:transparent;color:var(--mu);font-size:11.5px;font-weight:600;cursor:pointer}.tierb button:hover{color:var(--tx)}.tierb button[aria-pressed=true]{background:rgb(var(--pk-rgb));color:#fff;border-color:transparent}
 .stdl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.stdl li{display:flex;gap:10px;align-items:baseline;font-size:13.5px}.stdl li i{flex:none;width:8px;height:8px;border-radius:50%;transform:translateY(-1px)}
@@ -1774,7 +1774,7 @@ const scrimRes=s=>{const sc=parseScore(s.score);if(sc)return resOf(sc.a,sc.b);co
 const tally=l=>{const t={W:0,L:0,D:0};l.forEach(r=>{if(r)t[r]++});t.n=t.W+t.L+t.D;t.rate=t.n?Math.round(t.W/t.n*100)+'%':'—';t.rec=t.W+'-'+t.L+(t.D?'-'+t.D:'');return t};
 const anPlayed=()=>an.list.filter(s=>s.scrim_date<=today()).sort((a,b)=>b.scrim_date.localeCompare(a.scrim_date)||String(b.created_at).localeCompare(String(a.created_at)));
 // Overview and Stats: official games (Game Deck) and scrims, or one of them
-const anAll=()=>[...(an.src==='all'?an.list:[]),...(an.games||[])].filter(s=>s.scrim_date<=today()).sort((a,b)=>b.scrim_date.localeCompare(a.scrim_date)||String(b.created_at).localeCompare(String(a.created_at)));
+const anAll=()=>{const E=evIds();return[...(an.src==='all'&&!E?an.list:[]),...(an.games||[]).filter(s=>!E||E.has(s.gid))].filter(s=>s.scrim_date<=today()).sort((a,b)=>b.scrim_date.localeCompare(a.scrim_date)||String(b.created_at).localeCompare(String(a.created_at)))};
 const betterName=(a,b)=>a===a.toLowerCase()&&b!==b.toLowerCase()?b.trim():a;
 const topCount=names=>{const m=new Map();names.forEach(n=>{const k=norm(n);if(!k)return;const o=m.get(k)||{name:String(n).trim(),n:0};o.name=betterName(o.name,String(n));o.n++;m.set(k,o)});return[...m.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name))};
 const anTile=(l,v)=>`<div class="stat"><span class="mu">${l}</span><b>${esc(v)}</b></div>`;
@@ -1959,7 +1959,7 @@ function analystV(){
  const plOnly=!canAnView(),T=capOnly()||plOnly?{over:'Team Overview',stats:'Team Stats'}[an.page]:{over:'Overview',stats:'Stats',import:'Import',parse:'Parse',scout:'Scouting',events:'Events'}[an.page];
  const tabs=`<div class="row wrap" style="gap:8px;margin-bottom:20px" role="group" aria-label="Analyst pages">${[['aover','Overview','over'],['astats','Stats','stats'],...(canAn()?[['aimport','Import','import'],['aparse','Parse','parse'],['aevents','Events','events']]:[])].map(x=>`<button class="ch" data-a="${x[0]}" aria-pressed="${x[2]===an.page}">${x[1]}</button>`).join('')}</div>`;
  const head=`<div class="row wrap" style="margin-bottom:16px">${tile(cur,48)}<div style="flex:1 1 200px;min-width:0"><h1 class="serif" style="font-size:24px">${T}</h1><p class="mu">${esc(cur.name)}</p></div><div class="row wrap">${an.page==='scout'?'<button class="no" data-a="sct">All scouting</button>':''}${backDash}</div></div>${an.page==='scout'||capOnly()||plOnly?'':tabs}`;
- const srcSw=['over','stats'].includes(an.page)?`<div class="row wrap" style="gap:8px;margin-bottom:16px" role="group" aria-label="What to count"><button class="ch" role="switch" aria-checked="${an.src==='all'}" data-a="asrc" data-k="${an.src==='all'?'':'all'}"><span class="dsw" aria-hidden="true"><i></i></span>Include scrims</button><span class="mu" style="font-size:12.5px;align-self:center">${an.src==='all'?'Official games and scrims':'Official games only (Game Deck)'}</span></div>`:'';
+ const srcSw=an.page==='over'||an.page==='stats'&&an.tab!=='ev'&&!evIds()?`<div class="row wrap" style="gap:8px;margin-bottom:16px" role="group" aria-label="What to count"><button class="ch" role="switch" aria-checked="${an.src==='all'}" data-a="asrc" data-k="${an.src==='all'?'':'all'}"><span class="dsw" aria-hidden="true"><i></i></span>Include scrims</button><span class="mu" style="font-size:12.5px;align-self:center">${an.src==='all'?'Official games and scrims':'Official games only (Game Deck)'}</span></div>`:'';
  if(an.page==='import')return head+importB();
  if(an.page==="parse")return head+replayBox()+rpRefBox();
  if(an.page==='events')return head+eventsB();
@@ -1991,11 +1991,11 @@ function aOverB(){
 }
 // openings and trades by player, from scrim rounds, with the page's dates and map
 function aSpH(){
- if(an.mode!=='our')return '';const mf2=norm(an.map),inR=(d,m)=>(!an.from||d>=an.from)&&(!an.to||d<=an.to)&&(!mf2||norm(m)===mf2),scr2=an.src==='all';
+ if(an.mode!=='our')return '';const mf2=norm(an.map),inR=(d,m)=>(!an.from||d>=an.from)&&(!an.to||d<=an.to)&&(!mf2||norm(m)===mf2),E=evIds(),scr2=an.src==='all'&&!E;
  const cn=an.canon||(n=>n),M=new Map(),key=n=>norm(plBare(cn(n)));
  const exK=an.exK||new Set();
  if(scr2)for(const x of scrPlCalc((an.sp||[]).filter(r=>inR(r._d,r.map)),an.canon).values())if((x.rounds||x.sk||x.sd)&&!exK.has(key(x.name)))M.set(key(x.name),{...x});
- const gb=new Map();for(const x of [...(an.gp||[]),...rdPx()].filter(r=>inR(r.match_date,r.map))){const k=key(x.player_username);(gb.get(k)||gb.set(k,{n:plBare(cn(x.player_username)),l:[]}).get(k)).l.push(x)}
+ const gb=new Map();for(const x of [...(an.gp||[]),...rdPx()].filter(r=>(!E||E.has(r.scout_match_id))&&inR(r.match_date,r.map))){const k=key(x.player_username);(gb.get(k)||gb.set(k,{n:plBare(cn(x.player_username)),l:[]}).get(k)).l.push(x)}
  for(const [k,g] of gb){if(exK.has(k))continue;const v=spGames(g.l);if(!v)continue;const o=M.get(k);M.set(k,o?{...spSum(o,v),name:o.name}:{...v,name:g.n})}
  const P=[...M.values()].filter(x=>x.rounds||x.gr||x.sk||x.sd).filter(x=>plAllOk()||rosIs(rosMine(an.ros),x.name)).sort((a,b)=>b.rounds-a.rounds||a.name.localeCompare(b.name));
  const wait=!an.gp||!an.ros||(scr2&&an.sp===undefined);
@@ -2074,10 +2074,10 @@ const fdTile=q=>{const a=fdAvg(q);return `<div class="stat"><span class="mu">Our
 const FD_NOTE='First death: the round clock when the first player on our team died, on average, and how far into the round that is. It needs a replay or a live log. Rounds where nobody on our team died are left out.';
 function rdAll(){
  const s=an;if(!s.rdG)return null;
- const key=[s.src,s.gp,s.sp,s.ros,s.rdG,s.list];if(s.rdMemo&&s.rdMemo.key.every((v,i)=>v===key[i]))return s.rdMemo.v;
+ const E=evIds(),key=[s.src,s.gp,s.sp,s.ros,s.rdG,s.list,E];if(s.rdMemo&&s.rdMemo.key.every((v,i)=>v===key[i]))return s.rdMemo.v;
  const cn=s.canon||(n=>n),nm=n=>plBare(cn(n)),out=[],gp=new Map(),L=s.sTeams||[],od=sd=>sd==='attack'?'defense':sd==='defense'?'attack':'';
  (s.gp||[]).forEach(x=>{const k=x.scout_match_id+'|'+x.round_number;(gp.get(k)||gp.set(k,[]).get(k)).push(x)});
- for(const {r,g,id,raw} of s.rdG){
+ for(const {r,g,id,raw} of s.rdG){if(E&&!E.has(g.id))continue;
   const us=g._us,opp=us?g.opponent:g.team,f=r.facts||null,sd=startNorm(r.side),res=normRes(r.result),ps=(gp.get(g.id+'|'+r.round_number)||[]).map(x=>({n:nm(x.player_username),op:opCanon(x.operator||''),k:x.kills||0,d:x.deaths>0?1:0,hs:x.headshots,ko:!!x.kost_point,rok:!!x.rok,rod:!!x.rod,tok:!!x.tok,tod:!!x.tod,tr:x.traded==null?null:!!x.traded,tm:x.trade_kills==null?null:+x.trade_kills||0,pt:x.plants==null?null:+x.plants>0}));
   let open='',ow='',at=null,tr=null;
   if(f&&f.os&&sd){open=f.os===sd?'k':'d';ow=nm(open==='k'?f.ok:f.od);at=f.at??null;tr=!!f.tr}
@@ -2085,7 +2085,7 @@ function rdAll(){
   const t=rdTeam(L,opp);
   out.push({src:'game',id,gid:g.id,key:'g'+g.id,date:g.match_date||'',map:mapCanon(r.map||g.map),site:r.site||'',sd,res:res==='D'?'':res,num:r.round_number,ours:[1,2,3,4,5].flatMap(i=>opNames(r['operator_'+i])),theirs:opNames(r.opponent_operators),opp,tier:tierOf(t)||tierAuto(g.league),league:g.league||'',bans:[g.our_atk_ban,g.our_def_ban,g.opp_atk_ban,g.opp_def_ban].flatMap(opNames),ps,open,ow,tr,at,gap:f&&f.len!=null&&f.oe!=null?Math.max(0,f.len-f.oe):null,st:String(r.strat||'').trim(),pl:f&&f.pl!=null?!!f.pl:null,two:f?.two&&sd?(f.two===sd?'us':'them'):'',fx:!!f,up:f?.up&&sd?f.up[sd]:null,down:f?.up&&sd?f.up[od(sd)]:null,dn:Array.isArray(f?.pd)?f.pd.length:null,fdt:fdGame(r,raw,sd)});
  }
- if(s.src==='all'&&s.sp){const sc=new Map((s.list||[]).map(x=>[x.id,x])),rb=new Map((s.res||[]).map(x=>[x.scrim_id+'|'+norm(x.map),x]));
+ if(s.src==='all'&&s.sp&&!E){const sc=new Map((s.list||[]).map(x=>[x.id,x])),rb=new Map((s.res||[]).map(x=>[x.scrim_id+'|'+norm(x.map),x]));
   for(const r of s.sp){if(r._sb||!r.round_number)continue;const c=sc.get(r.scrim_id);if(!c||c.scrim_date>today())continue;
    const cols=(r._c||[]).map(x=>String(x||'').trim()),has=v=>!!String(v||'').trim()&&!isNA(v),mine=n=>has(n)&&cols.some(x=>x&&norm(cn(x))===norm(cn(n)));let open='',ow='',tr=null;
    if(mine(r.opening_kill)){open='k';ow=nm(r.opening_kill)}else if(mine(r.opening_death)){open='d';ow=nm(r.opening_death);const j=cols.findIndex(x=>x&&norm(cn(x))===norm(cn(r.opening_death))),x=r.deaths?.[j];tr=x?!!x.t:null}else if(has(r.opening_kill))open='d';else if(has(r.opening_death))open='k';
@@ -2101,6 +2101,47 @@ const rdW=l=>{const w=l.filter(x=>x.res==='W').length,n=l.filter(x=>x.res).lengt
 const rdColr=p=>p==null?'var(--mu)':p>=55?'#4ade80':p<=45?'#ff6b6b':'var(--tx)';
 const rdBar=p=>p>=55?'#4ade80':p<=45?'#ff6b6b':'rgb(var(--pk-rgb))';
 const rdCell=l=>{const x=Array.isArray(l)?rdW(l):l;return x.n?`<span class="rdc${x.n<5?' few':''}" title="${x.w} won, ${x.l} lost${x.n<5?' (few rounds)':''}"><b style="color:${rdColr(x.p)}">${x.p}%</b><i aria-hidden="true"><i style="width:${x.p}%;background:${rdBar(x.p)}"></i></i></span>`:'<span class="mu">—</span>'};
+// STATS BY EVENT: Stats > Events lists every event we have games in; opening one makes every Stats page count only its games.
+// An event is the league name on the games. The same name again after more than 100 quiet days is a new edition, unless the name has its year.
+// an.evk: the events picked (more than one when an event is saved under two names), an.evp: one phase of them.
+function evAll(){
+ const s=an,G=s.gmAll||[];if(s._evl&&s._evl.g===s.gmAll)return s._evl;
+ const by=new Map(),l=[],of=new Map();[...G].sort((a,b)=>String(a.match_date||'').localeCompare(String(b.match_date||''))).forEach(g=>{const k=evSq(g.league);(by.get(k)||by.set(k,[]).get(k)).push(g)});
+ by.forEach((q,k)=>{const fix=!k||q.some(g=>/20\d\d/.test(g.league));let cur=null,last='';const own=[];
+  q.forEach(g=>{const d=g.match_date||'';if(!cur||!fix&&last&&d&&Date.parse(d)-Date.parse(last)>100*864e5){cur={k:k+'#'+own.length,n:'',none:!k,g:[]};own.push(cur)}if(d)last=d;cur.g.push(g);of.set(g.id,cur.k)});
+  own.forEach(e=>{e.our=e.g.filter(g=>g._us!=null);if(!e.our.length)return;const D=e.our.map(g=>g.match_date).filter(Boolean).sort();e.from=D[0]||'';e.to=D[D.length-1]||'';e.n=k?topCount(e.g.map(g=>g.league))[0].name+(own.length>1&&e.from?' ('+e.from.slice(0,4)+')':''):'No event name';l.push(e)})});
+ l.sort((a,b)=>a.none-b.none||b.to.localeCompare(a.to)||a.n.localeCompare(b.n));return s._evl={g:s.gmAll,l,of};
+}
+// the game ids being counted, or null for everything
+function evIds(){
+ const s=an;if(!s?.evk?.length||s.page!=='stats'||!s.gmAll)return null;const A=evAll(),c=s._evi,key=s.evk.join('|')+'~'+(s.evp||'');if(c&&c.a===A&&c.key===key)return c.v;
+ const P=A.l.filter(e=>s.evk.includes(e.k)),v=P.length?new Set(P.flatMap(e=>e.g).filter(g=>!s.evp||norm(g.phase)===norm(s.evp)).map(g=>g.id)):null;s._evi={a:A,key,v};return v;
+}
+// the same, as match ids, for the pages shared with Anti-Strat (only while they show inside Stats)
+function evPrep(){
+ const c0=rdCx();if(!prep?.m||!c0||!TI_ST[c0.tab]||!(c0.opp||view==='analyst'&&c0.page==='stats'))return null;return rdWith(()=>{const E=evIds();if(!E)return null;const c=prep._evm;if(c&&c.e===E&&c.m===prep.m)return c.v;const v=new Set(prep.m.filter(m=>E.has(m.id)).map(m=>norm(matchId(m))));prep._evm={e:E,m:prep.m,v};return v});
+}
+const evDates=e=>!e.from?'':e.from===e.to?fmtD(e.from):fmtD(e.from)+' to '+fmtD(e.to);
+// maps and rounds from this team's side
+function evRec(G){const o={w:0,l:0,d:0,rw:0,rl:0};G.forEach(g=>{const p=parseScore(g.round_score),a=p&&(g._us?p.a:p.b),b=p&&(g._us?p.b:p.a),r0=normRes(g.result),r=p?resOf(a,b):r0&&(g._us?r0:r0==='W'?'L':r0==='L'?'W':r0);if(r==='W')o.w++;else if(r==='L')o.l++;else if(r==='D')o.d++;if(p){o.rw+=a;o.rl+=b}});return o}
+function evTabB(){
+ if(!an.gmAll)return '<p class="mu" role="status">Loading…</p>';const A=evAll(),q=norm(an.evq||'');
+ if(!A.l.length)return '<div class="cd"><p>No games yet. Events come from the league name on each game.</p></div>';
+ const card=e=>{const r=evRec(e.our),n=r.w+r.l+r.d,foes=new Set(e.our.map(g=>norm(g._us?g.opponent:g.team))).size,m=rdP(r.w,n),rp=rdP(r.rw,r.rw+r.rl);
+  return `<button type="button" class="stmc" data-a="stevo" data-k="${esc(e.k)}" data-evn="${esc(norm(e.n))}" aria-pressed="${!!an.evk?.includes(e.k)}"${q&&!norm(e.n).includes(q)?' hidden':''}><span class="stmb"><span class="stmn" style="white-space:normal;overflow-wrap:anywhere">${esc(e.n)}</span><span class="mu" style="font-size:12px">${esc(evDates(e))}</span><span class="mu" style="font-size:12px">${plural(e.our.length,'map')} · ${plural(foes,'opponent')}${rp!=null?' · '+rp+'% of rounds won':''}</span></span><span style="text-align:right;flex:none"><b style="color:${rdColr(m)}">${m==null?'—':m+'%'}</b><span class="mu" style="display:block;font-size:12px">${n?r.w+'-'+r.l+(r.d?'-'+r.d:''):'No scores'}</span></span></button>`};
+ return `<div class="row wrap" style="gap:10px 16px;margin-bottom:14px;align-items:center"><p class="mu" style="flex:1 1 280px;margin:0">Pick an event to see every stat for its games only. The big number is maps won.</p>${A.l.length>6?`<input class="fi" type="search" style="height:38px;flex:0 1 260px" data-c="stevq" value="${esc(an.evq||'')}" placeholder="Search events" aria-label="Search events">`:''}</div><div class="stmg" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))">${A.l.map(card).join('')}</div>`;
+}
+// above every Stats page while an event is open: what is counted, one phase of it, and the same event under another name
+function evBar(){
+ if(!evIds())return '';const A=evAll(),P=A.l.filter(e=>an.evk.includes(e.k)),our=P.flatMap(e=>e.our).filter(g=>!an.evp||norm(g.phase)===norm(an.evp)),r=evRec(our),lo=P.map(e=>e.from).sort()[0],hi=P.map(e=>e.to).sort().at(-1),ph=topCount(P.flatMap(e=>e.our).map(g=>g.phase||'')).map(x=>x.name);
+ const far=e=>e.from>hi?Date.parse(e.from)-Date.parse(hi):e.to<lo?Date.parse(lo)-Date.parse(e.to):0,rest=A.l.filter(e=>!e.none&&!an.evk.includes(e.k)).sort((a,b)=>(far(a)||0)-(far(b)||0)||b.to.localeCompare(a.to));
+ return `<section class="cd" id="evbar" style="gap:10px;margin-bottom:16px;border-color:rgba(var(--pk-rgb),.55)"><div class="row wrap" style="gap:10px 14px;align-items:center"><button class="no" style="height:34px" data-a="stevall">← All events</button><div style="flex:1 1 240px;min-width:0"><h2 class="oph" style="margin:0;overflow-wrap:anywhere">${P.map(e=>esc(e.n)).join(' + ')}</h2><p class="mu" style="margin:0;font-size:12.5px">${[esc(evDates({from:lo,to:hi})),plural(our.length,'map'),r.w+r.l+r.d?'maps '+r.w+'-'+r.l+(r.d?'-'+r.d:''):'',r.rw+r.rl?'rounds '+r.rw+'-'+r.rl:''].filter(Boolean).join(' · ')}</p></div>
+ ${ph.length>1?`<select class="fi" style="height:34px;width:auto;max-width:220px" data-c="stevph" aria-label="Phase"><option value="">All phases</option>${ph.map(x=>`<option value="${esc(x)}"${norm(x)===norm(an.evp||'')?' selected':''}>${esc(x)}</option>`).join('')}</select>`:''}
+ ${rest.length?`<select class="fi" style="height:34px;width:auto;max-width:260px" data-c="stevadd" aria-label="Count another event too"><option value="">+ Count another event too</option>${rest.map(e=>`<option value="${esc(e.k)}">${esc(e.n)}</option>`).join('')}</select>`:''}</div>
+ ${P.length>1?`<div class="row wrap" style="gap:6px">${P.map(e=>`<button class="ch" style="height:30px" data-a="stevrm" data-k="${esc(e.k)}" aria-label="Stop counting ${esc(e.n)}">${esc(e.n)} ×</button>`).join('')}</div>`:''}</section>`;
+}
+// opens an event (or goes back to the list), starting from clean filters
+function evOpen(l,tab){Object.assign(an,{evk:l,evp:'',from:'',to:'',map:'',rf:{},rp2:0,rdBack:null,stDet:null,stMap:'',stNote:null,tab});render();scrollTo(0,0)}
 // what stands out, in plain words: [colour, sentence]
 const RD_G='#4ade80',RD_B='#ff6b6b',RD_I='rgb(var(--pk-rgb))';
 const rdTake=T=>{T=T.filter(Boolean);return T.length?`<section class="cd rdtk"><h2 style="font-size:15px;font-weight:600">What stands out</h2><ul>${T.map(([c,t])=>`<li><i style="background:${c}"></i><span>${t}</span></li>`).join('')}</ul></section>`:''};
@@ -2108,12 +2149,13 @@ const rdTake=T=>{T=T.filter(Boolean);return T.length?`<section class="cd rdtk"><
 const rdBest=(m,min=5)=>{const l=[...m].map(([k,q])=>({k,w:rdW(q)})).filter(x=>x.k&&x.w.n>=min).sort((a,b)=>b.w.p-a.w.p||b.w.n-a.w.n);return l.length?{hi:l[0],lo:l.length>1&&l[0].w.p-l[l.length-1].w.p>=8?l[l.length-1]:null,all:l}:null};
 // a section that folds open; stays open or shut across redraws
 const rdFold=(k,t,sub,body,op=false)=>{const o=an.fold&&k in an.fold?an.fold[k]:op;return `<details class="cd rdfd" data-fold="${esc(k)}"${o?' open':''}><summary><span class="rdfh">${t}${sub?` <span class="mu">${sub}</span>`:''}</span><span class="rdfc" aria-hidden="true"></span></summary><div class="rdfb">${body}</div></details>`};
+document.addEventListener('input',e=>{if(e.target.dataset?.c!=='stevq')return;const v=e.target.value,q=norm(v);rdWith(()=>{an.evq=v});document.querySelectorAll('[data-evn]').forEach(b=>{b.hidden=!!q&&!b.dataset.evn.includes(q)})});
 document.addEventListener('toggle',e=>{const d=e.target;if(d?.dataset?.dpf&&prep)(prep.dpOpen||(prep.dpOpen={}))[d.dataset.dpf]=d.open},true);
 document.addEventListener('toggle',e=>{const d=e.target,c=rdCx();if(d&&d.dataset&&d.dataset.fold&&c)(c.fold||(c.fold={}))[d.dataset.fold]=d.open},true);
 // SCOUTING STATS: the same Stats pages for any team in the library, from that team's side.
 // They run on a stats state of their own (sco.ot), swapped in for the page's state while drawing and while a Stats button or filter is used.
 const rdCx=()=>view==='sc'&&sco?.page==='opp'&&sco.tab==='st'&&sco.ot?sco.ot:an;
-const RD_ACTS=new Set(['rdos','rdop','rdback','rdlost','antab','rdclr','rdpull','rdpl','rdps','rdpg','rdmore','rdpx']);
+const RD_ACTS=new Set(['rdos','rdop','rdback','rdlost','antab','rdclr','rdpull','rdpl','rdps','rdpg','rdmore','rdpx','stevo','stevall','stevrm']);
 const rdWith=f=>{const k=an,o=rdCx();if(o===k)return f();an=o;try{return f()}finally{an=k}};
 function oStCtx(t){
  const old=sco.ot;if(old&&old.t===t.id&&old.m0===sco.m&&old.r0===sco.r&&old.t0===t)return old;
@@ -2121,7 +2163,7 @@ function oStCtx(t){
  (sco.m||[]).forEach(g=>{const a=hit(g.team),b=hit(g.opponent);if(a!==b)games.set(norm(matchId(g)),{...g,_us:a})});
  (sco.r||[]).forEach(r=>{const g=games.get(norm(r.match_id));if(!g)return;const a=hit(r.team),b=hit(r.opponent);if(a===b)return;rdG.push({r:a?r:flipRound(r),g,id:r.id,raw:r})});
  const ros=plRows(t).map((x,i)=>({id:'o'+i,name:x.name,aliases:x.aka||[],kind:'player'})),same=old&&old.t===t.id;
- const o={opp:true,t:t.id,t0:t,m0:sco.m,r0:sco.r,hit,tid:sco.tid,page:'stats',tab:same?old.tab:'pl',rf:same?old.rf:{},fold:same?old.fold:{},from:same?old.from:'',to:same?old.to:'',rfMore:same?old.rfMore:false,src:'games',sp:[],list:[],res:[],rdG,ros,canon:rosCanonOf(ros),exK:new Set(),sTeams:sco.teams||[],ourK:new Set(),gmAll:[...games.values()],gp:same&&old.gpIds===rdG.map(x=>x.g.id).join()?old.gp:null};
+ const o={opp:true,t:t.id,t0:t,m0:sco.m,r0:sco.r,hit,tid:sco.tid,page:'stats',tab:same?old.tab:'pl',evk:same?old.evk:null,evp:same?old.evp:'',rf:same?old.rf:{},fold:same?old.fold:{},from:same?old.from:'',to:same?old.to:'',rfMore:same?old.rfMore:false,src:'games',sp:[],list:[],res:[],rdG,ros,canon:rosCanonOf(ros),exK:new Set(),sTeams:sco.teams||[],ourK:new Set(),gmAll:[...games.values()],gp:same&&old.gpIds===rdG.map(x=>x.g.id).join()?old.gp:null};
  o.gpIds=rdG.map(x=>x.g.id).join();sco.ot=o;if(o.gp===null)oStGp(o);return o;
 }
 // the team's players from the replays of those games
@@ -2148,8 +2190,8 @@ const RD_SIDES=[['','All sides'],['defense','Defense'],['attack','Attack']];
 const RD_WIN=[['Early 3',165,180],['Early 2',135,164],['Early 1',110,134],['Mid 2',80,109],['Mid 1',50,79],['Late 2',15,49],['Late 1',0,14]],RD_BIG=[['Early',135,180],['Mid',60,134],['Late',0,59]];
 const rdClk=s=>s==null?'—':Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0');
 const rdAvg=l=>l.length?l.reduce((a,b)=>a+b,0)/l.length:null;
-const RD_TABS=[['over','Overview'],['pl','Players'],['sites','Maps and sites'],['open','Openings and plants'],['ops','Operators'],['strat','Strats'],['vs','Opponents'],['tiwhere','Player spots'],['titarg','Who dies first'],['tibans','Operator bans'],['tipool','Map pool'],['weak','Weak spots'],['find','Find rounds'],['tilist','Playlists'],['drones','Drones'],['reg','Regions']];
-const rdTabs=()=>`<div class="row" style="gap:8px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px" role="group" aria-label="Stats pages">${(an.opp?RD_TABS.filter(x=>x[0]!=='over'&&x[0]!=='reg'&&x[0]!=='strat'&&x[0]!=='vs'):RD_TABS).map(x=>`<button class="ch" style="flex:none" data-a="antab" data-k="${x[0]}" aria-pressed="${(an.tab||'over')===x[0]}">${x[0]==='pl'&&!plAllOk()?'My rounds':x[1]}</button>`).join('')}</div>`;
+const RD_TABS=[['over','Overview'],['ev','Events'],['pl','Players'],['sites','Maps and sites'],['open','Openings and plants'],['ops','Operators'],['strat','Strats'],['vs','Opponents'],['tiwhere','Player spots'],['titarg','Who dies first'],['tibans','Operator bans'],['tipool','Map pool'],['weak','Weak spots'],['find','Find rounds'],['tilist','Playlists'],['drones','Drones'],['reg','Regions']];
+const rdTabs=()=>`<div class="row" style="gap:8px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px" role="group" aria-label="Stats pages">${(an.opp?RD_TABS.filter(x=>x[0]!=='over'&&x[0]!=='reg'&&x[0]!=='strat'&&x[0]!=='vs'):RD_TABS).map(x=>`<button class="ch" style="flex:none" data-a="antab" data-k="${x[0]}" aria-pressed="${(an.tab||'over')===x[0]}">${x[0]==='pl'&&!plAllOk()?'My rounds':x[1]}</button>`).join('')}</div>`+(an.tab==='ev'?'':evBar());
 // the players with rounds who can be picked: everyone for coaches and captains, only themselves for a player
 function rdNames(all){
  const exK=an.exK||new Set(),m=new Map();all.forEach(x=>x.ps.forEach(p=>{const k=norm(p.n);if(k&&k!=='n/a'&&!exK.has(k))m.set(k,p.n)}));{const cn=an.canon||(n=>n);rdPx().forEach(x=>{const n=plBare(cn(x.player_username)),k=norm(n);if(k&&!exK.has(k)&&!m.has(k))m.set(k,n)})}
@@ -2302,13 +2344,13 @@ function rdOpsT(all){
  ${rdFold('ops:vs','Against their operators','how we do against each enemy operator',rdOv(t(rdSub,'Against defenders','when we attack',A,th,0,'defense')+t(rdSub,'Against attackers','when we defend',B,th,0,'attack')))}<p class="mu" style="font-size:12.5px">Click a heading to sort by it (click again to flip). Click an operator to see every round with them, won and lost. Hover a number to see the rounds won and lost. Faded numbers are from fewer than 5 rounds. The best and weakest need at least 5 rounds.</p>`;
 }
 function rdWeakT(all){
- const lim=+(an.rf?.lim||40),L=rdUse(all,{noDate:true,noPl:true}),D=[7,14,30],cols=D.map(d=>L.filter(x=>x.date>=dayShift(today(),-d)));
+ const lim=+(an.rf?.lim||40),L=rdUse(all,{noDate:true,noPl:true}),E=evIds(),D=E?[0]:[7,14,30],cols=D.map(d=>d?L.filter(x=>x.date>=dayShift(today(),-d)):L),Z=D.length-1,wh=E?'this event':'the last 30 days';
  const bad=q=>{const w=rdW(q);return w.n>=3&&w.p<=lim},cell=q=>`<span${bad(q)?' style="background:rgba(229,72,77,.28);border-radius:6px;padding:2px 6px"':''}>${rdCell(q)}</span>`;
- const tbl=(f,h)=>{const rows=[...new Set(cols[2].map(f))].filter(Boolean).map(k=>({k,q:cols.map(c=>c.filter(x=>f(x)===k))})).sort((a,b)=>b.q.filter(bad).length-a.q.filter(bad).length||(rdW(a.q[2]).p??101)-(rdW(b.q[2]).p??101));return rows.length?scTbl([h,...D.map(d=>'Last '+d+' days')],rows.map(r=>[esc(r.k),...r.q.map(cell)]),[1,2,3]):'<p class="mu">No rounds in the last 30 days.</p>'};
+ const tbl=(f,h)=>{const rows=[...new Set(cols[Z].map(f))].filter(Boolean).map(k=>({k,q:cols.map(c=>c.filter(x=>f(x)===k))})).sort((a,b)=>b.q.filter(bad).length-a.q.filter(bad).length||(rdW(a.q[Z]).p??101)-(rdW(b.q[Z]).p??101));return rows.length?scTbl([h,...D.map(d=>d?'Last '+d+' days':'Rounds won')],rows.map(r=>[esc(r.k),...r.q.map(cell)]),D.map((_,i)=>i+1)):`<p class="mu">No rounds in ${wh}.</p>`};
  const s1=x=>x.site?x.map+' · '+x.site:'',K=sd=>x=>x.sd===sd?s1(x):'';
- const alerts=[...rdGrp(cols[2],x=>s1(x)&&x.sd?x.sd+'|'+s1(x):'')].map(([k,q])=>({sd:k.slice(0,k.indexOf('|')),n:k.slice(k.indexOf('|')+1),q})).filter(x=>bad(x.q)).sort((a,b)=>rdW(a.q).p-rdW(b.q).p);
- return `<div class="row wrap" style="gap:12px;align-items:flex-end;margin-bottom:16px"><div style="flex:0 1 170px"><label for="rdlim">Flag at or under (win %)</label><input id="rdlim" class="fi" style="height:38px" type="number" min="1" max="99" data-c="rdf" data-k="lim" value="${lim}"></div><span class="mu" style="font-size:12.5px">Needs at least 3 rounds. Counts the last 7, 14 and 30 days.${an.src==='all'?'':' Switch on Include scrims to count scrims too.'}</span></div>
- ${rdCard('Alerts','last 30 days',alerts.length?alerts.map(x=>`<div class="row wrap" style="gap:8px;padding:6px 0;border-top:1px solid var(--bd)"><span class="over" aria-hidden="true">⚠</span><span style="flex:1 1 200px">${esc(x.n)} <span class="mu">${x.sd==='attack'?'attack':'defense'}</span></span>${rdCell(x.q)}</div>`).join(''):'<p class="mu">No weak sites in the last 30 days.</p>')}${rdCard('Maps','rounds won',tbl(x=>x.map,'Map'))}${rdOv(rdCard('Defense sites','',tbl(K('defense'),'Site'))+rdCard('Attack sites','',tbl(K('attack'),'Site')))}`;
+ const alerts=[...rdGrp(cols[Z],x=>s1(x)&&x.sd?x.sd+'|'+s1(x):'')].map(([k,q])=>({sd:k.slice(0,k.indexOf('|')),n:k.slice(k.indexOf('|')+1),q})).filter(x=>bad(x.q)).sort((a,b)=>rdW(a.q).p-rdW(b.q).p);
+ return `<div class="row wrap" style="gap:12px;align-items:flex-end;margin-bottom:16px"><div style="flex:0 1 170px"><label for="rdlim">Flag at or under (win %)</label><input id="rdlim" class="fi" style="height:38px" type="number" min="1" max="99" data-c="rdf" data-k="lim" value="${lim}"></div><span class="mu" style="font-size:12.5px">Needs at least 3 rounds. ${E?'Counts every game of the event.':'Counts the last 7, 14 and 30 days.'}${E||an.src==='all'?'':' Switch on Include scrims to count scrims too.'}</span></div>
+ ${rdCard('Alerts',E?'this event':'last 30 days',alerts.length?alerts.map(x=>`<div class="row wrap" style="gap:8px;padding:6px 0;border-top:1px solid var(--bd)"><span class="over" aria-hidden="true">⚠</span><span style="flex:1 1 200px">${esc(x.n)} <span class="mu">${x.sd==='attack'?'attack':'defense'}</span></span>${rdCell(x.q)}</div>`).join(''):`<p class="mu">No weak sites in ${wh}.</p>`)}${rdCard('Maps','rounds won',tbl(x=>x.map,'Map'))}${rdOv(rdCard('Defense sites','',tbl(K('defense'),'Site'))+rdCard('Attack sites','',tbl(K('attack'),'Site')))}`;
 }
 function rdFindT(all){
  const f=an.rf||(an.rf={}),base=rdUse(all),u=g=>[...new Set(base.flatMap(g).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
@@ -2509,7 +2551,7 @@ function rdDronesT(all){
 // every game in this team's library, by the regions of the two teams
 function rdRegT(){
  const s=an,f=s.rf||(s.rf={}),T=s.sTeams||[],lo=f.days?dayShift(today(),-+f.days):'',rg=n=>(s.ourK.has(norm(n))?cur.region:rdTeam(T,n)?.region)||OTHER_REGION;
- const all=s.gmAll||[],lgs=[...new Set(all.map(g=>g.league).filter(Boolean))].sort(),seen=new Set();
+ const E=evIds(),all=(s.gmAll||[]).filter(g=>!E||E.has(g.id)),lgs=[...new Set(all.map(g=>g.league).filter(Boolean))].sort(),seen=new Set();
  const G=all.filter(g=>(!s.from||g.match_date>=s.from)&&(!s.to||g.match_date<=s.to)&&(!lo||g.match_date>=lo)&&(!f.lg||g.league===f.lg)&&['W','L'].includes(normRes(g.result||''))).map(g=>({m:mapCanon(g.map),a:rg(g.team),b:rg(g.opponent),w:normRes(g.result)==='W',k:matchId(g)})).filter(g=>!seen.has(g.k)&&seen.add(g.k));
  const regs=[...new Set(G.flatMap(g=>[g.a,g.b]))].sort((a,b)=>(REG.indexOf(a)<0?99:REG.indexOf(a))-(REG.indexOf(b)<0?99:REG.indexOf(b))),x=G.filter(g=>g.a!==g.b),maps=[...new Set(x.map(g=>g.m))].sort((a,b)=>a.localeCompare(b));
  const rec=(l,r,o)=>{let w=0,n=0;l.forEach(g=>{if(g.a===r&&(!o||g.b===o)){n++;if(g.w)w++}else if(g.b===r&&(!o||g.a===o)){n++;if(!g.w)w++}});return{w,l:n-w,n,p:rdP(w,n)}};
@@ -2519,9 +2561,10 @@ function rdRegT(){
  return bar+rdCard('Map win rate against other regions','every team in this library',scTbl(['Map',...regs.map(esc)],maps.map(m=>[esc(m),...regs.map(r=>rdCell(rec(x.filter(g=>g.m===m),r)))]),regs.map((_,i)=>i+1)))+rdCard(esc(pick)+' against each region','games won',scTbl(['Map',...ot.map(r=>'vs '+esc(r))],maps.map(m=>[esc(m),...ot.map(r=>rdCell(rec(x.filter(g=>g.m===m),pick,r)))]),ot.map((_,i)=>i+1)));
 }
 function rdTabB(){
- const t=an.tab||'over';if(TI_ST[t])return tiStB(TI_ST[t]);if(t==='reg')return an.gmAll?rdRegT():'<p class="mu" role="status">Loading…</p>';
+ const t=an.tab||'over';if(t==='ev')return evTabB();if(TI_ST[t])return tiStB(TI_ST[t]);if(t==='reg')return an.gmAll?rdRegT():'<p class="mu" role="status">Loading…</p>';
  if(!an.rdG){if(!an.rdErr&&!an.rdBusy&&an.gmAll)rdLoad();return an.rdErr?`<div class="cd"><p>${esc(an.rdErr)}</p></div>`:'<p class="mu" role="status">Loading rounds…</p>'}
  const all=rdAll();
+ if(!all.length&&evIds())return '<div class="cd"><p>No rounds saved for these games yet. They come from replays and the rounds on each game.</p></div>';
  if(!all.length&&an.opp)return '<div class="cd"><p>No rounds for this team yet. They come from the replays and round lists in your match library.</p></div>';
  if(!all.length)return '<div class="cd"><p>No rounds yet. They come from imported replays'+(an.src==='all'?' and scrim rounds.':'. Switch on Include scrims to count scrim rounds too.')+'</p></div>';
  if(t==='pl')return rdPlayersT(all);
@@ -2684,8 +2727,8 @@ function aStatsB0(){
  const banRows=list.flatMap(anRows).filter(r=>!mf||norm(r.map)===mf),banA=topCount(banRows.flatMap(r=>[...(r.our_atk_bans||[]),...(r.their_atk_bans||[])])),banD=topCount(banRows.flatMap(r=>[...(r.our_def_bans||[]),...(r.their_def_bans||[])]));
  const card=(title,id,h,table,none,note='')=>`<section class="cd" style="gap:10px"><h2 style="font-size:15px;font-weight:600">${title}</h2>${table?`${note?`<p class="mu">${note}</p>`:''}${an.chartFail?'<p class="mu">Charts could not load, so here is the table instead.</p>':`<div style="position:relative;height:${h}px"><canvas id="${id}" role="img" aria-label="${title}"></canvas></div>`}<details${an.chartFail?' open':''}><summary class="mu" style="cursor:pointer">View as table</summary><div style="overflow-x:auto;margin-top:8px">${table}</div></details>`:`<p class="mu">${none}</p>`}</section>`;
  const tb=(heads,rows)=>`<table class="tbl"><thead><tr>${heads.map((h,i)=>`<th scope="col"${i?' class="num"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="num"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
- return filters+`<div class="tiles" style="margin-bottom:16px">${anTile('Record',t.n?t.rec:'—')}${anTile('Win rate',t.rate)}${anTile('Scrims',list.length)}</div>
- ${t.n?'':'<div class="cd" style="margin-bottom:16px"><p class="mu">None of these scrims has a score yet. Add a score to each map to see results.</p></div>'}
+ return filters+`<div class="tiles" style="margin-bottom:16px">${anTile('Record',t.n?t.rec:'—')}${anTile('Win rate',t.rate)}${anTile(list.every(s=>s.kind==='game')?'Maps played':'Games and scrims',list.length)}</div>
+ ${t.n?'':'<div class="cd" style="margin-bottom:16px"><p class="mu">None of these has a score yet. Add a score to each map to see results.</p></div>'}
  ${maps.length?`<section class="cd" style="gap:12px;margin-bottom:16px"><h2 style="font-size:15px;font-weight:600">Maps played</h2><div class="mg">${maps.map(e=>`<div style="min-width:0;display:flex;flex-direction:column;gap:6px">${mapPhoto(e.name,'w')}<b style="font-weight:600;overflow-wrap:anywhere">${esc(e.name)}</b><span class="mu">${plural(e.g,'game')} · ${e.W}-${e.L}${e.D?'-'+e.D:''} · ${Math.round(e.W/e.g*100)}% win rate</span></div>`).join('')}</div></section>`:''}
  ${banA.length||banD.length?`<section class="cd" style="gap:12px;margin-bottom:16px"><h2 style="font-size:15px;font-weight:600">Most banned operators</h2><div class="ov" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">${banCol('Attackers',banA.slice(0,8),ATK)}${banCol('Defenders',banD.slice(0,8),DEF)}</div></section>`:''}
  <div style="display:flex;flex-direction:column;gap:16px">
@@ -2698,7 +2741,7 @@ function oppB(list,outcome){
  list.forEach(s=>{const k=norm(s.opponent);if(k==='tbd')return;const e=g.get(k)||{name:s.opponent.trim(),rows:[]};e.name=betterName(e.name,s.opponent);e.rows.push(s);g.set(k,e)});
  const groups=[...g.values()].map(e=>({...e,t:tally(e.rows.map(outcome))})).sort((a,b)=>b.rows.length-a.rows.length||a.name.localeCompare(b.name));
  if(!groups.length)return '<div class="cd"><p>No named opponents in these scrims yet.</p></div>';
- return `<div style="display:flex;flex-direction:column;gap:10px">${groups.map(e=>`<details class="tr"><summary style="cursor:pointer;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><b style="flex:1 1 160px;min-width:0;font-size:15px;overflow-wrap:anywhere">${esc(e.name)}</b><span class="badge">${esc(e.t.n?e.t.rec:'No scores')}</span><span class="mu">${e.t.rate} win rate</span><span class="mu">${plural(e.rows.length,'scrim')}</span></summary><div style="margin-top:8px">${e.rows.map(s=>{const r=outcome(s);return `<button class="u" data-a="asopen" data-id="${s.id}" style="padding:8px;justify-content:space-between"><span class="mu" style="min-width:0">${esc(fmtD(s.scrim_date))}${s.maps.length?' · '+esc(s.maps.join(', ')):''}</span><span style="flex:none">${esc(wsc(s.score)||'—')}${r?' · '+resWord[r]:''}</span></button>`}).join('')}</div></details>`).join('')}</div>`;
+ return `<div style="display:flex;flex-direction:column;gap:10px">${groups.map(e=>`<details class="tr"><summary style="cursor:pointer;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><b style="flex:1 1 160px;min-width:0;font-size:15px;overflow-wrap:anywhere">${esc(e.name)}</b><span class="badge">${esc(e.t.n?e.t.rec:'No scores')}</span><span class="mu">${e.t.rate} win rate</span><span class="mu">${plural(e.rows.length,e.rows.every(s=>s.kind==='game')?'map':'result')}</span></summary><div style="margin-top:8px">${e.rows.map(s=>{const r=outcome(s);return `<button class="u" data-a="${s.kind==='game'?'agopen':'asopen'}" data-id="${s.kind==='game'?s.gid:s.id}" style="padding:8px;justify-content:space-between"><span class="mu" style="min-width:0">${esc(fmtD(s.scrim_date))}${s.maps.length?' · '+esc(s.maps.join(', ')):''}</span><span style="flex:none">${esc(wsc(s.score)||'—')}${r?' · '+resWord[r]:''}</span></button>`}).join('')}</div></details>`).join('')}</div>`;
 }
 function drawCharts(){
  if(an?.page!=='stats'||an.mode!=='our'||!an.d||an.chartFail||!$('main canvas'))return;
@@ -3832,10 +3875,10 @@ function prepRounds(all){
  const t=prepTeam();if(!t)return[];const k=scKeys(t),{from,to}=prep.dr||{},seen=new Map();
  // The same round can be saved twice, e.g. from a replay as "FIVE FEARS" and from a library import as "Five Fears".
  // Same date, map, round number and opponent is the same round: the copy that was logged, came from a replay or has more filled in is kept.
- const logged=new Set(prep.logs.map(l=>l.scout_round_id)),games=new Set(prep.m.map(m=>norm(matchId(m)))),rep=new Set(prep.m.filter(m=>m.replay_match_id).map(m=>norm(matchId(m))));
+ const EV=all?null:evPrep(),logged=new Set(prep.logs.map(l=>l.scout_round_id)),games=new Set(prep.m.map(m=>norm(matchId(m)))),rep=new Set(prep.m.filter(m=>m.replay_match_id).map(m=>norm(matchId(m))));
  // a copy whose game is still in the library beats one left behind under an old game id
  const rich=o=>(logged.has(o.r.id)?100:0)+(games.has(norm(o.r.match_id))?50:0)+(rep.has(norm(o.r.match_id))?10:0)+(o.site?2:0)+(o.res?1:0)+o.ops.filter(Boolean).length/10+(o.i===0?.05:0);
- for(const r of prep.r){
+ for(const r of prep.r){if(EV&&!EV.has(norm(r.match_id)))continue;
   const tm=roundTeams(r),i=tm.findIndex(x=>k.has(norm(x.who)));if(i<0)continue;
   const d=r.round_date||'';if(!all&&((from&&(!d||d<from))||(to&&(!d||d>to))))continue;
   const w=normRes(r.result),res=i===0?w:w==='W'?'L':w==='L'?'W':w;
@@ -4128,7 +4171,7 @@ function tiOpenV(rows,nm){
 // ---- Operator bans: the win rate behind each ban, by map, full ban sets, and every game with its exact bans
 function tiGames(t,useMap=true){
  const k=scKeys(t),{from,to}=prep.dr||{},s=tiS();
- return prep.m.filter(m=>(k.has(norm(m.team))||k.has(norm(m.opponent)))&&(!from||(m.match_date||'')>=from)&&(!to||(m.match_date||'')<=to)).map(m=>{const mine=k.has(norm(m.team)),r=normRes(m.result),res=mine?r:r==='W'?'L':r==='L'?'W':r;
+ const EV=evPrep();return prep.m.filter(m=>(!EV||EV.has(norm(matchId(m))))&&(k.has(norm(m.team))||k.has(norm(m.opponent)))&&(!from||(m.match_date||'')>=from)&&(!to||(m.match_date||'')<=to)).map(m=>{const mine=k.has(norm(m.team)),r=normRes(m.result),res=mine?r:r==='W'?'L':r==='L'?'W':r;
   return{m,map:mapCanon(m.map),date:m.match_date||'',foe:mine?m.opponent:m.team,res:res==='W'||res==='L'?res:'',score:m.round_score||'',vod:m.vod_link||'',their:[...new Set((mine?[m.our_atk_ban,m.our_def_ban]:[m.opp_atk_ban,m.opp_def_ban]).flatMap(opNames).map(opCanon))],opp:[...new Set((mine?[m.opp_atk_ban,m.opp_def_ban]:[m.our_atk_ban,m.our_def_ban]).flatMap(opNames).map(opCanon))]}}).filter(g=>!useMap||!s.map||g.map===s.map).sort((a,b)=>b.date.localeCompare(a.date));
 }
 function tiBans(t,tool){
@@ -4156,7 +4199,7 @@ function tiPool(t,rows){
  const G=tiGames(t,false);
  const by=new Map();MAP_POOL.forEach(([m])=>by.set(m,{m,g:[],r:[]}));
  G.forEach(g=>{(by.get(g.map)||by.set(g.map,{m:g.map,g:[],r:[]}).get(g.map)).g.push(g)});rows.forEach(x=>{const m=mapCanon(x.map);(by.get(m)||by.set(m,{m,g:[],r:[]}).get(m)).r.push(x)});
- const k=scKeys(t),V=(prep.tiV||[]).filter(v=>{const{from,to}=prep.dr||{};return(!from||(v.veto_date||'')>=from)&&(!to||(v.veto_date||'')<=to)}),vb=new Map(),vp=new Map();let vn=0;
+ const k=scKeys(t),EV=evPrep(),EG=EV?prep.m.filter(m=>EV.has(norm(matchId(m)))):null,V=(prep.tiV||[]).filter(v=>{const{from,to}=prep.dr||{};if(EG&&!EG.some(m=>Math.abs(Date.parse(m.match_date)-Date.parse(v.veto_date))<=864e5&&(sameName(m.team,v.team)&&sameName(m.opponent,v.opponent)||sameName(m.team,v.opponent)&&sameName(m.opponent,v.team))))return false;return(!from||(v.veto_date||'')>=from)&&(!to||(v.veto_date||'')<=to)}),vb=new Map(),vp=new Map();let vn=0;
  V.forEach(v=>{const a=k.has(norm(v.team)),b=k.has(norm(v.opponent));if(!a&&!b)return;vn++;const q=a?'t1':'t2';[1,2,3,4].forEach(i=>{const m=v[q+'_ban_'+i];if(m)vb.set(mapCanon(m),(vb.get(mapCanon(m))||0)+1)});['_pick','_pick_2'].forEach(x=>{const m=v[q+x];if(m)vp.set(mapCanon(m),(vp.get(mapCanon(m))||0)+1)})});
  const totR=rows.length,allW=tiW(rows),L=[...by.values()].map(e=>{const w=tiW(e.r),gw=tiW(e.g),a=tiW(e.r.filter(x=>x.side==='attack')),d=tiW(e.r.filter(x=>x.side==='defense'));return{...e,w,gw,a,d,share:totR?e.r.length/totR*100:0,b:vb.get(e.m)||0,p:vp.get(e.m)||0}}).filter(e=>e.r.length||e.g.length||MAP_POOL.some(x=>x[0]===e.m));
  const avgS=L.filter(e=>e.r.length).length?100/L.filter(e=>e.r.length).length:0,avgW=allW.p??50;
@@ -7442,9 +7485,9 @@ async function rsPastRes(s){
  X.forEach(x=>{const g=gid.get(x.scout_match_id),r=g&&res.get(g.owner_team_id+'|'+norm(matchId(g))+'|'+x.round_number);if(!r)return;const w=normRes(r.result);if(w!=='W'&&w!=='L')return;x.res=sameName(r.team,x.team_name)?w:w==='W'?'L':'W';n++});
  if(n){s.rdMemo=null;aSpPaint()}
 }
-const rdPx=()=>an&&an.px!==false?an.gpX||[]:[];
+const rdPx=()=>an&&an.px!==false&&!evIds()?an.gpX||[]:[];
 const rdPxT=l=>{const t=[...new Set(l.map(x=>String(x.team_name||'').trim()).filter(Boolean))];return t.length>3?t.slice(0,3).join(', ')+' and others':t.join(', ')||'other teams'};
-const rdPxB=()=>(an?.gpX||[]).length?`<button class="ch" style="height:30px" data-a="rdpx" aria-pressed="${an.px!==false}" title="Rounds our players played for other teams before (${esc(rdPxT(an.gpX))}). They count in each player's own numbers, never in the team's.">Include their games for earlier teams</button>`:'';
+const rdPxB=()=>(an?.gpX||[]).length&&!evIds()?`<button class="ch" style="height:30px" data-a="rdpx" aria-pressed="${an.px!==false}" title="Rounds our players played for other teams before (${esc(rdPxT(an.gpX))}). They count in each player's own numbers, never in the team's.">Include their games for earlier teams</button>`:'';
 // the analyst page's game replay rows (our team)
 function rsLoadAn(){const s=an,tid=s?.tid;if(!tid)return;const rload=()=>sb.from('team_roster').select('*').eq('team_id',tid).then(q=>{if(an!==s)return;s.ros=q.data||[];s.canon=rosCanonOf(s.ros);s.exK=new Set(s.ros.filter(r=>r.kind==='ex').flatMap(r=>rosNames(r).flatMap(n=>[norm(n),norm(plBare(n))])));aSpPaint();rsPast(s)});rload();{const get=c=>allRows(()=>sb.from('player_round_stats').select('player_username,match_date,map,scout_match_id,round_number,operator,side,kills,deaths,headshots,kost_point,tok,tod,rok,rod,traded,trade_kills'+c).eq('owner_team_id',tid).eq('is_our_team',true).order('id'));get(',plants,defuses').then(q=>q.error&&rsNoDf(q.error)?get(',plants'):q).then(q=>q.error&&rsNoPl(q.error)?get(''):q).then(q=>{if(an!==s)return;s.gp=q.error?[]:tdrRows(tid,q.data||[],'match_date');s.gpMsg=q.error?(q.error.message||'refused'):'';s.gpAll=q.error?0:(q.data||[]).length;s.gpErr=q.error&&rsNoCols(q.error);aSpPaint();
   // a name in our replays must be on the roster: any that isn't is added as a player
@@ -10718,7 +10761,7 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},stscan:()=>stSca
  scrpgdet:d=>{const s=scr.list?.find(x=>x.id===scr.id)||null;scr.pgDet=scr.pgDet?.k===d.k?null:{k:d.k,sid:scr.id};render()},
  scrpgrd:d=>{const b=document.querySelector(`[data-a=srrd][data-k="${d.k}"][data-n="${d.n}"]`);if(b&&b.getAttribute('aria-pressed')!=='true')A.srrd({k:d.k,n:d.n});else document.getElementById('srr-'+d.k+'-'+d.n)?.scrollIntoView({block:'center',behavior:'smooth'})},
  stround:async d=>{if(d.src==='scrim'){await A.scrims();await A.sopen({id:d.id});setTimeout(()=>{const s=(scr?.list||[]).find(x=>x.id===d.id),m=s?.maps.find(x=>norm(mapCanon(x)||x)===norm(d.m));if(!m||!d.n)return;const G=scrRg(s,m);A.scrpgrd({k:G.key,n:String(d.n)})},700)}else await A[an?.opp?'smatch':'agopen']({id:d.id})},rdop:d=>{const f=an.rf||{};an.rdBack={tab:an.tab,rf:{...f}};an.rf={...f,site:'',ban:'',res:'',lg:'',open:'',op:d.k==='op'?d.o:'',top:d.k==='top'?d.o:'',sd:d.s||''};an.tab='find';an.rp2=0;render();scrollTo(0,0)},rdback:()=>{const b=an.rdBack;an.rdBack=null;if(b){an.rf=b.rf;an.tab=b.tab}an.rp2=0;render()},rdos:d=>{const o=an.ops2||{k:'n',d:-1};an.ops2=o.k===d.k?{k:d.k,d:-o.d}:{k:d.k,d:d.k==='o'?1:-1};render()},rdlost:()=>{const f=an.rf||(an.rf={});f.res=f.res==='L'?'':'L';an.rp2=0;render()},rdpx:()=>{an.px=an.px===false;an.rdMemo=null;aSpPaint.h=null;render()},rdmore:()=>{an.rfMore=!an.rfMore;render()},rdclr:()=>{an.rf={};an.from=an.to='';an.rp2=0;render()},rdpull:(d,b)=>rdPull(b),rdpl:d=>{const f=an.rf||(an.rf={});f.pl=f.pl===d.n?'':d.n;render()},rdps:d=>{const o=an.ps||{k:'R',d:-1};an.ps=o.k===d.k?{k:d.k,d:-o.d}:{k:d.k,d:d.k==='name'?1:-1};render()},rdpg:d=>{an.rp2=Math.max(0,+d.k);render()},vtab:d=>{sco.vtab=d.k;render()},mvprep:d=>{if(!prep||prep.tid!==cur.id)prep={tid:cur.id,team:'',map:'',side:'',dr:{from:'',to:''}};Object.assign(prep,{team:d.t,map:mapCanon(d.m),side:'',site:'',round:null,rd:null,merge:false,...(d.k==='strat'?{mode:'team',strat:null}:{})});openPrep(d.k);scrollTo(0,0)},mvpick:d=>{const v=sco.mv,B=scShown().find(x=>x.id===v?.b);if(!B)return;const P=vsPlan(vsUs(),B,v,true);if(P.wait&&P.wait.left.includes(d.k)){v.set[P.wait.i]=d.k;render()}},mvundo:()=>{const v=sco.mv,k=Object.keys(v?.set||{}).map(Number);if(k.length){delete v.set[Math.max(...k)];render()}},vsfmt:d=>{const v=sco[d.s||'vs'];v.fmt=d.k;v.set={};render()},vsfirst:d=>{const v=sco[d.s||'vs'];v.first=d.k;v.set={};render()},vsreset:d=>{sco[d.s||'vs'].set={};render()},
- aclear:()=>{Object.assign(an,{from:'',to:'',map:''});render()},
+ aclear:()=>{Object.assign(an,{from:'',to:'',map:''});render()},stevo:d=>evOpen([d.k],an.opp?'sites':'over'),stevall:()=>evOpen(null,'ev'),stevrm:d=>{an.evk=an.evk.filter(k=>k!==d.k);an.evp='';render()},
  recpick:d=>$('#'+d.t).click(),
  recclear:()=>{const p=rx.rp;rx.rp=null;p?.abort?.();p?.w?.terminate();if(rx.zipJob){rx.zipStop=true;actEnd(rx.zipJob,'warn','Stopped');}Object.assign(rx,{joinN:0,replOk:null,bad:null,asGood:null,fixedN:0,trim:null,fillN:0,sfix:null,sfixTried:null,scoreN:0,zipJob:null,zipTotal:0,zipDone:0,zipSkip:0,recs:[],skipped:0,skipNames:[],zipNested:0,driveSkip:0,preSaved:0,rc:{},rex:{},rpick:{},rerr:'',rlib:null,rsum:null});recPaint()},
  actclear:()=>{act.items=act.items.filter(x=>x.state==='run');actDraw()},
@@ -11669,6 +11712,7 @@ if(c==='sodr'){const r=sco.dr={...(sco.dr||{}),[e.target.dataset.k]:e.target.val
  if(c==='stf'){stra[e.target.dataset.k]=e.target.value;const l=$('#stl');if(l)l.innerHTML=stratCards()}
  if(c==='scleaguesel'&&sco){sco.league=e.target.value;render();document.getElementById('scfl')?.focus()}
  if(c==='sceventsel'&&sco){sco.event=e.target.value;render();document.getElementById('scfe')?.focus()}
+ if((c==='stevph'||c==='stevadd')&&an){const v=e.target.value;rdWith(()=>{if(c==='stevph')an.evp=v;else if(v){an.evk=[...(an.evk||[]),v];an.evp=''}an.rp2=0;an.stDet=null});render();return}
  if(c==='rdf'&&an)rdWith(()=>{(an.rf||(an.rf={}))[e.target.dataset.k]=e.target.value;an.rp2=0});if(c==='rdf'&&an){const id=e.target.id;render();document.getElementById(id)?.focus()}
  if(c==='tiset'&&prep){const t=e.target,s=tiS();s[t.dataset.k]=t.type==='checkbox'?t.checked:t.value;if(t.dataset.k==='map')s.site='';const id=t.id;render();document.getElementById(id)?.focus();return}
  if(c==='timv'&&prep){tiS().mv[e.target.dataset.k]=e.target.checked;const id=e.target.id;render();document.getElementById(id)?.focus();return}
