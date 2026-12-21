@@ -161,3 +161,6 @@ begin
 end $$;
 revoke all on function public.team_move_undo(uuid) from public, anon;
 grant execute on function public.team_move_undo(uuid) to authenticated;
+
+-- 3. Scouting settings: show only Tier 1 teams on the Scouting page (the others stay saved and keep counting everywhere else)
+alter table public.scout_settings add column if not exists t1_only boolean not null default false;
