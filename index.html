@@ -10573,10 +10573,79 @@ function shareV(){
 const srch=ph=>`<input class="fi" type="search" data-c="filter" aria-label="${ph}" placeholder="${ph}">`;
 function teamsV(){return `<div class="row wrap" style="margin-bottom:20px"><div><h1 class="serif" style="font-size:24px">Teams</h1><p class="mu">Every team on the site, including all scouted teams. Open one to see its dashboard.</p></div><span class="sp"></span><button class="go" data-a="go" data-v="create">New team</button></div>${srch('Search teams')}
  <div class="g" style="margin-top:16px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${teams.length?teams.map(t=>`<div data-s="${esc((t.name+' '+(t.region||'')+' '+(t.league||'')).toLowerCase())}" style="position:relative"><button class="c" data-a="open" data-id="${t.id}" style="flex-direction:column;align-items:flex-start;height:100%"><span class="row" style="width:100%">${tile(t)}<b style="flex:1">${esc(t.name)}</b><span style="color:var(--pk);font-size:12px">Open dashboard</span></span><small>${esc(t.region||'No region')} · ${esc(t.league||'No league')} · ${plural(allMem.filter(m=>m.team_id===t.id).length,'member')}</small></button><button class="actx" style="position:absolute;right:10px;bottom:8px;color:#ff8a8a" data-a="tdel" data-id="${t.id}" aria-label="Delete ${esc(t.name)}">Delete</button></div>`).join(''):'<p class="mu">No teams yet. Create the first one.</p>'}</div>`}
+// MOVE A PERSON TO ANOTHER TEAM (stage87.sql): what they entered goes with them. Their games move to the new team, their scrims
+// become games of the old team in the new team's library, and they leave the old team. Only rows saved since stage87 know who
+// entered them. Every move can be undone from the list under Team access.
+const TM_SQL='Moving people needs a database update: paste stage87.sql into the Supabase SQL Editor and run it.',tmErr=e=>/entered_by|team_move|_tm_put|schema cache|does not exist/i.test(e?.message||'')?TM_SQL:e?.message||String(e);
+function tmLoad(uid){if(adm.tm?.uid===uid)return;adm.tm={uid,rows:null};sb.from('team_moves').select('id,from_team,to_team,at,undone_at,summary').eq('user_id',uid).order('at',{ascending:false}).limit(20).then(q=>{if(adm.tm?.uid!==uid)return;adm.tm.rows=q.error?[]:q.data||[];if(view==='users'&&sel===uid)render()})}
+const tmName=id=>teams.find(t=>t.id===id)?.name||'a removed team';
+const tmSay=s=>[s.games?plural(s.games,'game'):'',s.scrims?plural(s.scrims,'scrim')+' (now '+plural(s.scrim_maps||0,'game')+')':'',s.vetoes?(s.vetoes===1?'1 veto':s.vetoes+' vetoes'):''].filter(Boolean).join(', ')||'nothing they entered';
+const tmList=()=>{const L=adm.tm?.rows;if(!L?.length)return '';return `<div style="border-top:1px solid var(--bd);padding-top:12px;margin-top:4px"><h3 style="font-size:15px;margin-bottom:6px">Team moves</h3>${L.map(m=>`<div class="row wrap" style="gap:8px;padding:6px 0;font-size:13px"><span style="flex:1 1 240px;min-width:0">${esc(fmtD(String(m.at).slice(0,10)))}: <b style="font-weight:600">${esc(tmName(m.from_team))}</b> to <b style="font-weight:600">${esc(tmName(m.to_team))}</b> <span class="mu">· ${esc(tmSay(m.summary||{}))}</span></span>${m.undone_at?'<span class="mu">Undone</span>':`<button class="no" style="height:30px" data-a="tmundo" data-id="${m.id}">Undo</button>`}</div>`).join('')}</div>`};
+const tmKey=x=>[String(x.match_date).slice(0,10),...['team','opponent','map','phase'].map(k=>String(x[k]||'').trim().toLowerCase())].join('|');
+// their scrims as games of the old team: one game per map, its rounds (strat names too), and player numbers for rounds logged live.
+// Openings and plants of every round go in the round's facts, the same way a replay saves them.
+function tmScrimRows(scrims,mr,rr,ros,oldName,to,uid){
+ const cn=rosCanonOf(ros||[]),nm=n=>plBare(cn(n)),M=[],R=[],P=[],id=()=>crypto.randomUUID(),side=v=>v==='attack'?'Attack':v==='defense'?'Defense':'',has=v=>!!String(v||'').trim()&&!isNA(v);
+ for(const s of scrims){const maps=[...new Map([...(s.maps||[]),...mr.filter(x=>x.scrim_id===s.id).map(x=>x.map)].filter(Boolean).map(m=>[norm(mapCanon(m)||m),m])).values()];
+  for(const map of maps){const x=mr.find(y=>y.scrim_id===s.id&&norm(mapCanon(y.map)||y.map)===norm(mapCanon(map)||map))||{},q=rr.filter(r=>r.scrim_id===s.id&&norm(mapCanon(r.map)||r.map)===norm(mapCanon(map)||map)).sort((a,b)=>a.round_number-b.round_number);
+   let sc=String(x.score||'').trim();if(!parseScore(sc)&&maps.length===1&&parseScore(s.score))sc=s.score;const p=parseScore(sc),b=k=>(x[k]||[]).map(opCanon).filter(Boolean)[0]||'';
+   const g={id:id(),owner_team_id:to,match_date:s.scrim_date,team:oldName,opponent:s.opponent,map:mapCanon(map)||map,league:'Scrim',phase:'',source_name:'Scrim',round_score:p?p.a+'-'+p.b:'',result:p?(p.a>p.b?'W':p.a<p.b?'L':'D'):'',start_side:side(x.started_on),split_score:parseScore(x.split)?String(x.split):'',our_atk_ban:b('our_atk_bans'),our_def_ban:b('our_def_bans'),opp_atk_ban:b('their_atk_bans'),opp_def_ban:b('their_def_bans'),entered_by:uid};
+   M.push(g);const mid=matchId(g),cols=(x.our_players||[]).map(v=>String(v||'').trim());
+   for(const r of q){const same=(a,n)=>has(a)&&norm(cn(a))===norm(cn(n)),mine=a=>has(a)&&cols.some(n=>n&&same(a,n)),sd=r.side||'',f={v:1};
+    if(sd&&mine(r.opening_kill))Object.assign(f,{os:sd,ok:nm(r.opening_kill),od:''});else if(sd&&mine(r.opening_death)){const j=cols.findIndex(n=>n&&same(r.opening_death,n));Object.assign(f,{os:otherSide(sd),ok:'',od:nm(r.opening_death),tr:!!r.deaths?.[j]?.t})}
+    if(r.plant==='yes'||r.plant==='no')f.pl=r.plant==='yes';
+    R.push({id:id(),owner_team_id:to,match_id:mid,round_date:s.scrim_date,league:'Scrim',map:g.map,round_number:r.round_number,team:oldName,opponent:s.opponent,side:side(sd),site:r.site||'',result:r.result||'',operator_1:opCanon(r.our_ops?.[0]||'')||'',operator_2:opCanon(r.our_ops?.[1]||'')||'',operator_3:opCanon(r.our_ops?.[2]||'')||'',operator_4:opCanon(r.our_ops?.[3]||'')||'',operator_5:opCanon(r.our_ops?.[4]||'')||'',opponent_operators:(r.their_ops||[]).filter(has).map(opCanon).join(', '),strat:r.strat||'',facts:f.os||'pl' in f?f:null,entered_by:uid,_g:g.id});
+    if(!lvK(r))continue;
+    cols.forEach((n,j)=>{if(!has(n))return;const dd=r.deaths?.[j];P.push({id:id(),owner_team_id:to,scout_match_id:g.id,match_id:mid,round_number:r.round_number,match_date:s.scrim_date,map:g.map,player_username:nm(n).slice(0,60),team_name:oldName,is_our_team:false,operator:opCanon(r.our_ops?.[j]||'')||'',side:sd,kills:lvK(r,j),deaths:lvD(r,j),rok:same(r.opening_kill,n),rod:same(r.opening_death,n),tok:same(r.team_opening_kill,n),tod:same(r.team_opening_death,n),traded:dd?!!dd.t:null,trade_kills:Object.values(r.deaths||{}).filter(y=>y&&y.t&&same(y.by,n)).length,plants:r.plant==='yes'&&same(r.planted_by,n)?1:0,defuses:r.defused&&same(r.defused_by,n)?1:0,entered_by:uid,_g:g.id})})}}}
+ return{matches:M,rounds:R,prs:P};
+}
+// everything the person entered on the old team, and what the move would do
+async function tmGather(uid,from,to){
+ const ok=q=>{if(q.error)throw q.error;return q.data||[]},oldName=tmName(from);
+ const games=ok(await allRows(()=>sb.from('scout_matches').select('*').eq('owner_team_id',from).eq('entered_by',uid).order('id'))),dates=[...new Set(games.map(g=>String(g.match_date).slice(0,10)))],have=new Set();
+ for(let i=0;i<dates.length;i+=100)ok(await allRows(()=>sb.from('scout_matches').select('match_date,team,opponent,map,phase').eq('owner_team_id',to).in('match_date',dates.slice(i,i+100)).order('id'))).forEach(x=>have.add(tmKey(x)));
+ const go=games.filter(g=>!have.has(tmKey(g))),byM=new Map(go.map(g=>[norm(matchId(g)),g.id])),mids=[...new Set(go.map(matchId))],pairs={};
+ for(let i=0;i<mids.length;i+=60)ok(await allRows(()=>sb.from('scout_rounds').select('id,match_id').eq('owner_team_id',from).in('match_id',mids.slice(i,i+60)).order('id'))).forEach(r=>{const g=byM.get(norm(r.match_id));if(g)pairs[r.id]=g});
+ const vetoes=ok(await sb.from('scout_vetoes').select('id').eq('owner_team_id',from).eq('entered_by',uid)).length;
+ const scrims=ok(await allRows(()=>sb.from('scrims').select('*').eq('team_id',from).eq('entered_by',uid).order('id'))),sid=scrims.map(s=>s.id);let mr=[],rr=[],ros=[];
+ if(sid.length){for(let i=0;i<sid.length;i+=60){mr.push(...ok(await allRows(()=>sb.from('scrim_map_results').select('*').in('scrim_id',sid.slice(i,i+60)).order('scrim_id'))));rr.push(...ok(await allRows(()=>sb.from('scrim_rounds').select('*').in('scrim_id',sid.slice(i,i+60)).order('id'))))}ros=ok(await sb.from('team_roster').select('*').eq('team_id',from))}
+ const pay=tmScrimRows(scrims,mr,rr,ros,oldName,to,uid);
+ return{games:games.length,go:go.length,left:games.length-go.length,rounds:pairs,vetoes,scrims:sid,maps:pay.matches.length,live:new Set(pay.prs.map(x=>x._g+'|'+x.round_number)).size,pay};
+}
+function tmOpen(from){adm.tmd={from,uid:sel,to:'',busy:false,prev:null,err:''};tmDraw();$('#dlg').showModal()}
+function tmDraw(){
+ const m=adm.tmd,d=$('#dlg');if(!m||!d)return;const u=profs.find(p=>p.id===m.uid),who=esc(u?.display_name||'This person'),fromN=esc(tmName(m.from)),P=m.prev,opts=teams.filter(x=>x.id!==m.from).sort((a,b)=>a.name.localeCompare(b.name));
+ const sum=!P?'':`<div class="cd" style="gap:6px;margin-top:12px"><p style="font-weight:600">What moves to ${esc(tmName(m.to))}</p><ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:13.5px">
+  <li>${plural(P.go,'game')} they entered${Object.keys(P.rounds).length?', with '+plural(Object.keys(P.rounds).length,'round'):''}. Games with ${fromN} as one of the teams become ordinary games there, no longer "our" games.</li>
+  ${P.scrims.length?`<li>${plural(P.scrims.length,'scrim')} they entered ${P.scrims.length===1?'becomes':'become'} ${plural(P.maps,'game')} of ${fromN} against each opponent, with rounds, strat names, openings and plants${P.live?', and kills and deaths for the '+plural(P.live,'round')+' logged live':''}. The scrims leave ${fromN}, with their notes.</li>`:''}
+  ${P.vetoes?`<li>${P.vetoes===1?'1 veto':P.vetoes+' vetoes'}.</li>`:''}
+  <li>${who} leaves ${fromN} (an ex-player on its roster) and joins ${esc(tmName(m.to))} with the same roles.</li>
+  ${P.left?`<li class="mu">${plural(P.left,'game')} ${esc(tmName(m.to))} already has stay with ${fromN}.</li>`:''}</ul>
+  ${!P.games&&!P.scrims.length&&!P.vetoes?'<p class="mu" style="font-size:12.5px">Nothing they entered is saved under their name yet. Only games, scrims and rounds added after this update know who entered them.</p>':''}
+  <p class="mu" style="font-size:12.5px">Data entered before this update, and by other people, stays with ${fromN}. You can undo the move afterwards under Team access.</p></div>`;
+ d.innerHTML=`<h2 class="serif" style="font-size:24px;margin-bottom:6px">Move ${who} to another team</h2><p class="mu">From ${fromN}. What they entered goes with them.</p>
+  <div style="margin-top:12px"><label for="tmto">New team</label><select id="tmto" class="fi" data-c="tmto"${m.busy?' disabled':''}><option value="">Pick a team</option>${opts.map(x=>`<option value="${x.id}"${x.id===m.to?' selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
+  ${m.busy==='look'?'<p class="mu" role="status" style="margin-top:10px">Looking up what they entered…</p>':''}${m.err?`<p style="color:#ff8a8a;margin-top:10px">${esc(m.err)}</p>`:''}${sum}
+  <div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px"><button class="no" data-a="close">Cancel</button><button class="go" data-a="tmgo"${P&&!m.busy?'':' disabled'}>${m.busy==='move'?'Moving…':'Move '+who}</button></div>`;
+}
+async function tmLook(to){const m=adm.tmd;if(!m)return;Object.assign(m,{to,prev:null,err:'',busy:to?'look':false});tmDraw();if(!to)return;
+ try{const P=await tmGather(m.uid,m.from,to);if(adm.tmd!==m||m.to!==to)return;m.prev=P}catch(e){if(adm.tmd===m)m.err=tmErr(e)}if(adm.tmd===m&&m.to===to){m.busy=false;tmDraw()}}
+async function tmGo(){
+ const m=adm.tmd;if(!m?.prev||m.busy)return;m.busy='move';m.err='';tmDraw();
+ // looked up again just before, so nothing added since is left behind
+ let P;try{P=await tmGather(m.uid,m.from,m.to)}catch(e){m.busy=false;m.err=tmErr(e);return tmDraw()}
+ const r=await sb.rpc('team_move',{p_user:m.uid,p_from:m.from,p_to:m.to,p_rounds:P.rounds,p_scrims:P.scrims,p_new:P.pay});
+ if(r.error){m.busy=false;m.err=tmErr(r.error);return tmDraw()}
+ adm.tmd=null;$('#dlg').close();adm.tm=null;adm.ur=null;toast('Moved to '+tmName(m.to)+': '+tmSay(r.data||{})+'.');load();
+}
+async function tmUndo(id){
+ const x=adm.tm?.rows?.find(y=>y.id===id);if(!x||!confirm('Undo this move? '+tmSay(x.summary||{})+' go back to '+tmName(x.from_team)+', the scrims come back, and the person returns to '+tmName(x.from_team)+'.'))return;
+ const r=await sb.rpc('team_move_undo',{p_id:id});if(r.error)return toast(tmErr(r.error));adm.tm=null;adm.ur=null;toast('Move undone.');load();
+}
 // the roster names linked to the picked person, one per team
 function urLoad(uid){if(adm.ur?.uid===uid)return;adm.ur={uid,rows:null};sb.from('team_roster').select('id,team_id,name,kind').eq('linked_user_id',uid).then(q=>{if(adm.ur?.uid!==uid)return;adm.ur.rows=q.error?[]:q.data||[];if(view==='users'&&sel===uid)render()})}
 function usersV(){
- if(sel)urLoad(sel);
+ if(sel){urLoad(sel);tmLoad(sel)}
  const u=profs.find(p=>p.id===sel),ms=allMem.filter(m=>m.user_id===sel),free=teams.filter(t=>!ms.find(m=>m.team_id===t.id));
  const nm=p=>p.display_name||'No name set';
  return `<div class="row wrap" style="margin-bottom:20px"><div><h1 class="serif" style="font-size:24px">Manage users</h1><p class="mu">Give each person one or more teams, and one or more roles on each. New people are added from Create team.</p></div></div><div class="two">
@@ -10586,7 +10655,7 @@ function usersV(){
  <div><label for="unm">Name</label><div class="row" style="gap:8px"><input id="unm" class="fi" maxlength="60" value="${esc(u.display_name||'')}" placeholder="Give them a name so you know who they are"><button class="go" data-a="unmsave" data-id="${u.id}" style="white-space:nowrap">Save name</button></div><p class="mu" style="font-size:12px;margin-top:4px">${u.email?'Only you and their coaches can see the email.':'Their email is only shown to the owner and their coaches.'}</p></div>
  <div><h3 style="font-size:15px;margin-bottom:4px">Site role</h3><p class="mu" style="margin-bottom:10px">Admins see every team and all data and can assign teams and roles. Only the owner changes admins.</p>
  ${u.site_role==='owner'?'<span class="badge">Owner</span>':`<div class="row" style="gap:8px">${['member','admin'].map(r=>`<button class="ch" aria-pressed="${u.site_role===r}" data-a="srole" data-r="${r}"${owner()?'':' disabled'}>${r==='admin'?'Admin':'Member'}</button>`).join('')}</div>`}</div>
- <div><h3 style="font-size:15px;margin-bottom:10px">Team access</h3><div style="display:flex;flex-direction:column;gap:10px">${ms.map(m=>{const t=teams.find(x=>x.id===m.team_id);return t?`<div class="tr"><div class="row">${tile(t,28)}<b style="flex:1">${esc(t.name)}</b><button class="no" style="height:32px" data-a="rmteam" data-t="${t.id}">Remove team</button></div><div class="row wrap" style="gap:8px">${ALL.map(r=>`<button class="ch" aria-pressed="${m.roles.includes(r)}" data-a="role" data-t="${t.id}" data-r="${r}">${R[r]}</button>`).join('')}</div>${urRow(u,t)}</div>`:''}).join('')||'<p class="mu">Not on any team yet.</p>'}</div>
+ <div><h3 style="font-size:15px;margin-bottom:10px">Team access</h3><div style="display:flex;flex-direction:column;gap:10px">${ms.map(m=>{const t=teams.find(x=>x.id===m.team_id);return t?`<div class="tr"><div class="row">${tile(t,28)}<b style="flex:1">${esc(t.name)}</b><button class="no" style="height:32px" data-a="tmopen" data-t="${t.id}" title="Move this person to another team, with what they entered">Move to another team…</button><button class="no" style="height:32px" data-a="rmteam" data-t="${t.id}">Remove team</button></div><div class="row wrap" style="gap:8px">${ALL.map(r=>`<button class="ch" aria-pressed="${m.roles.includes(r)}" data-a="role" data-t="${t.id}" data-r="${r}">${R[r]}</button>`).join('')}</div>${urRow(u,t)}</div>`:''}).join('')||'<p class="mu">Not on any team yet.</p>'}</div>${tmList()}
  ${free.length||scoutOnly().length?`<div class="row" style="margin-top:12px"><select id="addt" class="fi" aria-label="Team to add">${free.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}${scoutOnly().length?`<optgroup label="From scouting, added to the site when picked">${scoutOnly().map(t=>`<option value="scout:${t.id}">${esc(t.name)}</option>`).join('')}</optgroup>`:''}</select><button class="no" data-a="addteam" style="white-space:nowrap">Add team</button></div>`:''}</div>
  ${u.site_role==='owner'?'':`<div class="row" style="border-top:1px solid var(--bd);padding-top:16px"><button class="no" data-a="susp">${u.suspended?'Restore access':'Suspend'}</button></div>`}`:'<p class="mu">Pick a person on the left.</p>'}</div></div>`}
 // on this team's roster as: name and Player / Ex-player / Staff
@@ -10836,7 +10905,7 @@ prepmap:d=>{prep.map=d.k;prep.site='';prep.round=null;render()},stscan:()=>stSca
  srole:async d=>{const r=await sb.rpc('set_site_role',{target:sel,new_role:d.r});r.error?toast(r.error.message):load()},
  susp:async()=>{const u=profs.find(p=>p.id===sel);const r=await sb.rpc('set_suspended',{target:sel,flag:!u.suspended});r.error?toast(r.error.message):load()},
  role:async d=>{const m=allMem.find(x=>x.team_id===d.t&&x.user_id===sel),roles=roleTog(m.roles,d.r);const r=await sb.from('team_members').upsert({team_id:d.t,user_id:sel,roles});r.error?toast(r.error.message):load()},
- rmteam:async d=>{const r=await sb.from('team_members').delete().match({team_id:d.t,user_id:sel});r.error?toast(r.error.message):load()},
+ tmopen:d=>tmOpen(d.t),tmgo:()=>tmGo(),tmundo:d=>tmUndo(d.id),rmteam:async d=>{const r=await sb.from('team_members').delete().match({team_id:d.t,user_id:sel});r.error?toast(r.error.message):load()},
  addteam:async()=>{let id=$('#addt').value;if(id.startsWith('scout:')){const x=allScout.find(t=>t.id===id.slice(6)),n=await sb.from('teams').insert({name:x.name,region:x.region||null,league:x.league||null,color:normHex(x.color)||COL[0],logo_url:x.logo_url||null,aliases:x.aliases||[]}).select().single();if(n.error)return toast(n.error.message);await linkScout(n.data);id=n.data.id}const r=await sb.from('team_members').upsert({team_id:id,user_id:sel,roles:['player']});adm.ur=null;r.error?toast(r.error.message):load()},
  delinv:async d=>{await sb.from('invites').delete().eq('email',d.id);invs=invs.filter(i=>i.email!==d.id);if(adm.inv?.email===d.id)adm.inv=null;load()},
 shpick:d=>shPick(d.id),shall:d=>shAll(d.k),shgo:()=>shGo(),shstop:d=>shStop(d.k),shopen:d=>{adm.sh.open=adm.sh.open===d.k?'':d.k;render()},admgo:d=>{if(d.v==='share')adm.sh=null;if(d.v==='mteams')adm.mt=null;if(d.v==='bprints')adm.bp=null;if(d.v==='pulls')adm.pl=null;if(d.v==='actlog')adm.log=null;A.go(d)},
@@ -11729,6 +11798,7 @@ if(c==='sodr'){const r=sco.dr={...(sco.dr||{}),[e.target.dataset.k]:e.target.val
  if(c==='scleaguesel'&&sco){sco.league=e.target.value;render();document.getElementById('scfl')?.focus()}
  if(c==='sceventsel'&&sco){sco.event=e.target.value;render();document.getElementById('scfe')?.focus()}
  if((c==='stevph'||c==='stevadd')&&an){const v=e.target.value;rdWith(()=>{if(c==='stevph')an.evp=v;else if(v){an.evk=[...(an.evk||[]),v];an.evp=''}an.rp2=0;an.stDet=null});render();return}
+ if(c==='tmto'){tmLook(e.target.value);return}
  if(c==='rdf'&&an)rdWith(()=>{(an.rf||(an.rf={}))[e.target.dataset.k]=e.target.value;an.rp2=0});if(c==='rdf'&&an){const id=e.target.id;render();document.getElementById(id)?.focus()}
  if(c==='tiset'&&prep){const t=e.target,s=tiS();s[t.dataset.k]=t.type==='checkbox'?t.checked:t.value;if(t.dataset.k==='map')s.site='';const id=t.id;render();document.getElementById(id)?.focus();return}
  if(c==='timv'&&prep){tiS().mv[e.target.dataset.k]=e.target.checked;const id=e.target.id;render();document.getElementById(id)?.focus();return}
