@@ -9050,7 +9050,7 @@ function gameWrong(g){
  return out.sort((a,b)=>+/ twice$/.test(b)-+/ twice$/.test(a));
 }
 function wrongB(team){
- const k=team?scKeys(team):null,l=sco.m.filter(r=>!noMap(r)&&(!k||k.has(norm(r.team))||k.has(norm(r.opponent)))).map(g=>({g,why:gameWrong(g)})).filter(x=>x.why.length).sort((a,b)=>b.g.match_date.localeCompare(a.g.match_date));
+ const k=team?scKeys(team):null,l=sco.m.filter(r=>!noMap(r)&&(!k||k.has(norm(r.team))||k.has(norm(r.opponent)))&&!gapCut(r,team)).map(g=>({g,why:gameWrong(g)})).filter(x=>x.why.length).sort((a,b)=>b.g.match_date.localeCompare(a.g.match_date));
  if(!l.length)return '';
  const say=w=>w.length>3?w.slice(0,3).join('. ')+`. And ${w.length-3} more.`:w.join('. ')+'.';
  return `<details class="cd" open style="margin-bottom:8px;border-color:#ff8a8a"><summary style="cursor:pointer;font-weight:600"><span aria-hidden="true">⚠</span> Looks wrong (${l.length}). Click a game to fix it.</summary><div style="max-height:360px;overflow-y:auto;margin-top:6px">${l.slice(0,200).map(x=>`<button class="u" data-a="smatch" data-id="${x.g.id}" style="padding:6px 8px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--bd);border-radius:0"><span style="min-width:0;flex:1 1 200px"><b style="display:block;font-weight:600;overflow-wrap:anywhere">${esc(x.g.team)} vs ${esc(x.g.opponent)}, ${esc(x.g.map)}</b><span class="mu" style="font-size:12px">${esc(fmtD(x.g.match_date))}</span></span><span class="over" style="flex:1 1 260px;overflow-wrap:anywhere;text-align:left">${esc(say(x.why))}</span></button>`).join('')}${l.length>200?'<p class="mu">Showing the first 200.</p>':''}</div></details>`;
@@ -9139,9 +9139,11 @@ async function noDataSet(ids,keys,on,b){
  for(const id of ids){const x=sco.m.find(y=>y.id===id);if(!x)continue;const cur=new Set(x.no_data||[]);keys.forEach(k=>on?cur.add(k):cur.delete(k));const u=await sb.from('scout_matches').update({no_data:[...cur]}).eq('id',id).select().single();if(u.error){fail=/no_data/.test(u.error.message)?'Paste stage56.sql into the Supabase SQL Editor and run it first.':scErr(u.error);break}Object.assign(x,u.data)}
  if(b)b.disabled=false;if(fail)return toast(fail);sco._srv=(sco._srv||0)+1;render();
 }
+// a game before a team's Data from date is not missing anything for that team; with all teams shown it stays only if the other team in it (or we) still count it
+function gapCut(r,team){const d=r.match_date;if(team)return !scKeep(team,d);const ns=[r.team,r.opponent],ts=ns.map(n=>(sco.teams||[]).find(x=>scKeys(x).has(norm(n)))),cut=ts.map(x=>!!x&&!scKeep(x,d));return cut.some(Boolean)&&!ts.some((x,i)=>!cut[i]&&(x||isOwnName(ns[i])))}
 function gapRows(team){
  const k=team?scKeys(team):null,pairOf=r=>[squash(r.team),squash(r.opponent)].sort().join('|'),groups=new Map();
- sco.m.forEach(r=>{if(noMap(r)||k&&!k.has(norm(r.team))&&!k.has(norm(r.opponent)))return;const key=mgKey(r);(groups.get(key)||groups.set(key,[]).get(key)).push(r)});
+ sco.m.forEach(r=>{if(noMap(r)||k&&!k.has(norm(r.team))&&!k.has(norm(r.opponent))||gapCut(r,team))return;const key=mgKey(r);(groups.get(key)||groups.set(key,[]).get(key)).push(r)});
  const vetoed=new Set(sco.v.map(v=>v.veto_date+'|'+pairOf(v))),rnd=new Map();sco.r.forEach(x=>{const m=norm(x.match_id);(rnd.get(m)||rnd.set(m,[]).get(m)).push(x)});
  return[...groups.values()].map(rows=>{
   const r=rows[0],rs=x=>rnd.get(norm(matchId(x)))||[],same=!k||k.has(norm(r.team)),nd=key=>rows.every(x=>(x.no_data||[]).includes(key)),nd1=key=>rows.some(x=>(x.no_data||[]).includes(key)),has={
