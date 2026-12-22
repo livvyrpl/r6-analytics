@@ -1,5 +1,5 @@
--- Liv Analytics, stage 89: "Games from" on scouted teams.
+-- Liv Analytics, stage 89: "Data from" on scouted teams.
 -- Paste this whole file into Supabase > SQL Editor > Run. It is safe to run more than once.
--- Scouting > a team > Settings > Games from. Only games, vetoes, rounds and scrims from that day on count for that team
--- (its page, Stats, Coach Deck, prep and pulls). Nothing is deleted: older games stay saved and still count for the other team in them.
+-- Scouting > a team > Settings > Data from. Only data from that day on counts for that team, everywhere (games, rounds, vetoes,
+-- scrims, player numbers, its page, Stats, Coach Deck, prep, Team Intel and pulls). Nothing is deleted: older data stays saved and still counts for the other team.
 alter table public.scout_teams add column if not exists games_from date;

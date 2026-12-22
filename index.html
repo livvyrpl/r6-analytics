@@ -2608,7 +2608,7 @@ function vetoSim(t){
 }
 // our record against one team on each map: official games from the library, and scrims (loaded once per team)
 function mvH2H(US,B){
- const K=scKeys(B),g={};oppRows(US).filter(x=>K.has(norm(x.foe))||sameName(x.foe,B.name)).forEach(x=>{if(x.res!=='W'&&x.res!=='L')return;const e=g[mapCanon(x.map)]||(g[mapCanon(x.map)]={w:0,l:0});e[x.res==='W'?'w':'l']++});
+ const K=scKeys(B),g={};oppRows(US).filter(x=>(K.has(norm(x.foe))||sameName(x.foe,B.name))&&scKeep(B,x.date)).forEach(x=>{if(x.res!=='W'&&x.res!=='L')return;const e=g[mapCanon(x.map)]||(g[mapCanon(x.map)]={w:0,l:0});e[x.res==='W'?'w':'l']++});
  const c=(sco.mvScr||{})[B.id];if(c===undefined)mvScrLoad(B);
  return{g,s:c&&c!=='busy'?c:null};
 }
@@ -2621,7 +2621,7 @@ async function mvScrLoad(B){
 // what a team does on one map (last 6 months of its rounds): sites it holds and hits, operators, its op bans
 function mvTheirMap(B,m){
  const K=scKeys(B),lo=dayShift(today(),-182),dates=new Map(oppRows(B).map(x=>[norm(matchId(x.r)),x])),rows=[];
- (sco.r||[]).forEach(r=>{if(mapCanon(r.map)!==m)return;const a=K.has(norm(r.team)),b=K.has(norm(r.opponent));if(a===b)return;const g=dates.get(norm(r.match_id));if(g&&g.date<lo)return;const x=a?r:flipRound(r),res=normRes(x.result);rows.push({sd:startNorm(x.side),site:String(x.site||'').trim(),res:res==='W'||res==='L'?res:'',ops:[1,2,3,4,5].flatMap(i=>opNames(x['operator_'+i])).map(opCanon)})});
+ (sco.r||[]).forEach(r=>{if(mapCanon(r.map)!==m||!scKeep(B,r.round_date))return;const a=K.has(norm(r.team)),b=K.has(norm(r.opponent));if(a===b)return;const g=dates.get(norm(r.match_id));if(g&&g.date<lo)return;const x=a?r:flipRound(r),res=normRes(x.result);rows.push({sd:startNorm(x.side),site:String(x.site||'').trim(),res:res==='W'||res==='L'?res:'',ops:[1,2,3,4,5].flatMap(i=>opNames(x['operator_'+i])).map(opCanon)})});
  const W=l=>{const w=l.filter(q=>q.res==='W').length,n=l.filter(q=>q.res).length;return{w,n,p:n?Math.round(w/n*100):null}};
  const sites=sd=>{const mm=new Map();rows.filter(q=>q.sd===sd&&q.site).forEach(q=>{const k=norm(q.site),e=mm.get(k)||{name:q.site,l:[]};e.l.push(q);mm.set(k,e)});return[...mm.values()].map(e=>({name:e.name,n:e.l.length,w:W(e.l)})).sort((a,b)=>b.n-a.n)};
  const ops=sd=>topCount(rows.filter(q=>q.sd===sd).flatMap(q=>q.ops.filter(o=>!opSide(o)||opSide(o)===sd))).slice(0,4).map(o=>o.name);
@@ -2686,7 +2686,7 @@ function mockVetoB(){
 function vsPlan(UT,t,v,wait){
  const K=scKeys(t),O=scKeys(UT),lo=dayShift(today(),-182);
  const rec=tm=>{const m={};oppRows(tm).filter(x=>x.date>=lo&&(x.res==='W'||x.res==='L')).forEach(x=>{const e=m[mapCanon(x.map)]||(m[mapCanon(x.map)]={w:0,n:0,aw:0,al:0,dw:0,dl:0});e.n++;if(x.res==='W')e.w++;const o=oppSide(x);if(o){e.aw+=o.aw;e.al+=o.al;e.dw+=o.dw;e.dl+=o.dl}});return m},them=rec(t),us=rec(UT);
- const wr=(m,x)=>((m[x]?.w||0)+2)/((m[x]?.n||0)+4),hab=k=>{const b={},p={},c={};let n=0;sco.v.filter(r=>r.veto_date>=lo).forEach(r=>{const a=k.has(norm(r.team)),cc=k.has(norm(r.opponent));if(!a&&!cc)return;n++;const q=a?'t1':'t2',add=(o,m,w)=>{if(m)o[mapCanon(m)]=(o[mapCanon(m)]||0)+w},cnt=(m,f)=>{if(!m)return;const e=c[mapCanon(m)]||(c[mapCanon(m)]={b:0,p:0});e[f]++};[1,2,3,4].forEach(i=>{add(b,r[q+'_ban_'+i],i<=2?1.5:1);cnt(r[q+'_ban_'+i],'b')});['_pick','_pick_2'].forEach(s=>{add(p,r[q+s],1);cnt(r[q+s],'p')})});return{b,p,c,n}},ht=hab(K),hu=hab(O);
+ const wr=(m,x)=>((m[x]?.w||0)+2)/((m[x]?.n||0)+4),hab=k=>{const b={},p={},c={};let n=0;sco.v.filter(r=>r.veto_date>=lo).forEach(r=>{const a=k.has(norm(r.team)),cc=k.has(norm(r.opponent));if(!a&&!cc||!scKeep(k===K?t:k===O?UT:null,r.veto_date))return;n++;const q=a?'t1':'t2',add=(o,m,w)=>{if(m)o[mapCanon(m)]=(o[mapCanon(m)]||0)+w},cnt=(m,f)=>{if(!m)return;const e=c[mapCanon(m)]||(c[mapCanon(m)]={b:0,p:0});e[f]++};[1,2,3,4].forEach(i=>{add(b,r[q+'_ban_'+i],i<=2?1.5:1);cnt(r[q+'_ban_'+i],'b')});['_pick','_pick_2'].forEach(s=>{add(p,r[q+s],1);cnt(r[q+s],'p')})});return{b,p,c,n}},ht=hab(K),hu=hab(O);
  const edge=m=>wr(us,m)-wr(them,m),score=(who,kind,m)=>{const h=who==='us'?hu:ht,e=who==='us'?edge(m):-edge(m),q=h.n?((kind==='b'?h.b:h.p)[m]||0)/h.n:0;return (kind==='b'?-e:e)+q*(who==='us'&&!UT.id?.15:.8)};
  let left=MAP_POOL.map(x=>x[0]);const steps=[];
  // with wait on, our own steps are ours to choose: the veto stops at the first one not chosen yet (its best guess is the suggestion)
@@ -3775,7 +3775,8 @@ const BANS=[['our_atk_bans','Our bans: attackers','ops-atk'],['our_def_bans','Ou
 const opsLists=()=>`<datalist id="ops-atk">${OPS_ATK.map(o=>`<option value="${esc(o)}">`).join('')}</datalist><datalist id="ops-def">${OPS_DEF.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`;
 function oppGroups(){
  const g=new Map();
- anPlayed().forEach(s=>{const k=norm(s.opponent);if(k==='tbd')return;const e=g.get(k)||{key:k,name:s.opponent.trim(),rows:[]};e.name=betterName(e.name,s.opponent);e.rows.push(s);g.set(k,e)});
+ const sct=n=>(sco?.tid===cur?.id&&sco.teams||allScout.filter(x=>x.owner_team_id===cur?.id)).find(x=>scKeys(x).has(norm(n)));
+ anPlayed().forEach(s=>{const k=norm(s.opponent);if(k==='tbd'||!scKeep(sct(s.opponent),s.scrim_date))return;const e=g.get(k)||{key:k,name:s.opponent.trim(),rows:[]};e.name=betterName(e.name,s.opponent);e.rows.push(s);g.set(k,e)});
  return[...g.values()].map(e=>{const rs=e.rows.flatMap(anRows);return{...e,t:tally(e.rows.map(scrimRes)),rs,atk:topCount(rs.flatMap(r=>r.their_atk_bans||[])),def:topCount(rs.flatMap(r=>r.their_def_bans||[]))}}).sort((a,b)=>b.rows.length-a.rows.length||a.name.localeCompare(b.name));
 }
 function banCol(title,l,dot){return `<div style="min-width:0"><div class="row" style="gap:6px;margin-bottom:6px"><i style="width:10px;height:10px;border-radius:50%;flex:none;background:${dot}"></i><span class="lb" style="margin:0">${title}</span></div>${l.length?l.map(x=>`<div class="row" style="justify-content:space-between;padding:3px 0"><span class="opr">${opIcon(x.name)}<span style="min-width:0;overflow-wrap:anywhere">${esc(x.name)}</span></span><span class="mu" style="flex:none;font-variant-numeric:tabular-nums">${x.n}</span></div>`).join(''):'<p class="mu">None entered.</p>'}</div>`}
@@ -3897,7 +3898,7 @@ function prepRounds(all){
  const rich=o=>(logged.has(o.r.id)?100:0)+(games.has(norm(o.r.match_id))?50:0)+(rep.has(norm(o.r.match_id))?10:0)+(o.site?2:0)+(o.res?1:0)+o.ops.filter(Boolean).length/10+(o.i===0?.05:0);
  for(const r of prep.r){if(EV&&!EV.has(norm(r.match_id)))continue;
   const tm=roundTeams(r),i=tm.findIndex(x=>k.has(norm(x.who)));if(i<0)continue;
-  const d=r.round_date||'';if(!all&&((from&&(!d||d<from))||(to&&(!d||d>to))))continue;
+  const d=r.round_date||'';if(!scKeep(t,d)||!all&&((from&&(!d||d<from))||(to&&(!d||d>to))))continue;
   const w=normRes(r.result),res=i===0?w:w==='W'?'L':w==='L'?'W':w;
   const o={r,i,side:tm[i].side,ops:tm[i].ops,who:tm[i].who,foe:tm[1-i].who,map:mapCanon(r.map),site:(r.site||'').trim(),res,date:d};
   const id=d&&o.foe?[d,norm(o.map),r.round_number,nameCore(o.foe)].join('|'):norm(r.match_id)+'|'+r.round_number,old=seen.get(id);
@@ -4317,7 +4318,7 @@ function tiImgDraw(){
 }
 // ---------- ANTI-STRAT: team, then map, then side (and site), then their strats, then one strat ----------
 const asWin=(w,l)=>w+l?Math.round(w/(w+l)*100):null;
-const asGames=t=>{const k=scKeys(t);return new Set(prep.m.filter(m=>k.has(norm(m.team))||k.has(norm(m.opponent))||sameName(m.team,t.name)||sameName(m.opponent,t.name)).map(m=>norm(matchId(m)))).size};
+const asGames=t=>{const k=scKeys(t);return new Set(prep.m.filter(m=>scKeep(t,m.match_date)).filter(m=>k.has(norm(m.team))||k.has(norm(m.opponent))||sameName(m.team,t.name)||sameName(m.opponent,t.name)).map(m=>norm(matchId(m)))).size};
 function asCrumb(){
  const t=prepTeam(),g=prep.strat&&prep.groups?.get(prep.strat),l=[['modes','Anti-Strat'],['teams',AS_MODE[prep.mode]||'All teams']];
  if(t)l.push(['team',t.name]);if(t&&prep.mode==='player'&&prep.pv?.who!=null)l.push(['pv',prep.pv.who==='*'?'Full View':prep.pv.who]);else if(t&&prep.map)l.push(['map',prep.map+(prep.side?' · '+SIDE[prep.side]:'')]);if(g)l.push(['strat',g.title]);
@@ -7587,7 +7588,7 @@ async function scRead(had){
 const scKeys=t=>new Set([norm(t.name),norm(t.short_name),norm(t.source_ids?.liquipedia||''),...(t.aliases||[]).map(norm)].filter(Boolean));
 const aliasList=v=>[...new Set(String(v||'').split(',').map(x=>x.trim()).filter(Boolean))];
 const aliasField=(id,l)=>`<div><label for="${id}">Aliases</label><input id="${id}" class="fi" maxlength="300" value="${esc((l||[]).join(', '))}" placeholder="SR, Shopify"><p class="mu" style="font-size:12.5px;margin-top:4px">Other names this team goes by in replay files, separated by commas.</p></div>`;
-const scCount=t=>{const k=scKeys(t);return sco.m.filter(r=>k.has(norm(r.team))||k.has(norm(r.opponent))).length};
+const scCount=t=>{const k=scKeys(t);return sco.m.filter(r=>scKeep(t,r.match_date)&&k.has(norm(r.team))||k.has(norm(r.opponent))).length};
 function scoutV(){
  if(!cur||!sco||sco.tid!==cur.id)return `<div class="cd"><p>Open Scouting from a team's dashboard.</p><div>${backDash}</div></div>`;
  if(!canSc())return `<div class="cd"><p>Scouting is for this team's coaches, assistant coaches and analysts.</p><div>${backDash}</div></div>`;
@@ -7691,7 +7692,7 @@ function soForm(){
  <div><label for="solp">Liquipedia link</label><input id="solp" class="fi" inputmode="url" value="${esc(lpLinkOf(t?.source_ids?.liquipedia||''))}" placeholder="https://liquipedia.net/rainbowsix/Cloud9"><p class="mu" style="font-size:12.5px;margin-top:4px">Used by Pull everything, so this team's name here doesn't have to match Liquipedia. If the team moved to a new org, paste the new link: the old name is kept as an alias and its games stay with this team.</p></div>
  <div><label for="soopl">OPL link</label><input id="soopl" class="fi" inputmode="url" value="${esc(t?.source_ids?.opl||'')}" placeholder="https://www.opleague.pro/team/13697-Oryn"><p class="mu" style="font-size:12.5px;margin-top:4px">Optional. Pull everything also reads this team's events on OPL.</p></div>
  ${aliasField('soa',t?.aliases)}
- ${t?`<div><label for="sogf">Games from</label><div class="row wrap" style="gap:8px"><input id="sogf" type="date" class="fi" style="max-width:200px" value="${esc(gfOf(t))}"${'games_from' in t?'':' disabled'}>${t.games_from?'<button type="button" class="no" data-a="sogfclr">Clear</button>':''}</div><p class="mu" style="font-size:12.5px;margin-top:4px">${'games_from' in t?'Optional. Only games, vetoes, rounds and scrims from this day on count for this team: its page, Stats, Coach Deck, prep and pulls. Use it after a roster change. Older games stay saved, and still count for the teams they played.':'Needs a database update: paste stage89.sql into the Supabase SQL Editor and run it.'}</p></div>`:''}
+ ${t?`<div><label for="sogf">Data from</label><div class="row wrap" style="gap:8px"><input id="sogf" type="date" class="fi" style="max-width:200px" value="${esc(gfOf(t))}"${'games_from' in t?'':' disabled'}>${t.games_from?'<button type="button" class="no" data-a="sogfclr">Clear</button>':''}</div><p class="mu" style="font-size:12.5px;margin-top:4px">${'games_from' in t?'Optional. Only data from this day on counts for this team, everywhere: games, rounds, vetoes, scrims, player and operator numbers, map ranks, Stats, Coach Deck, prep, Team Intel and pulls. Use it after a roster change. Older data stays saved, and still counts for the teams they played.':'Needs a database update: paste stage89.sql into the Supabase SQL Editor and run it.'}</p></div>`:''}
  ${t?`<div><span class="lb">Roster</span><p class="mu" style="font-size:12.5px;margin-bottom:4px">Starters, subs and ex-players all count as this team's players in replays and rounds, so older games still match. Coaches and analysts are only listed.</p><div id="soros">${soRosH(t)}</div></div>`:''}
  <div class="row wrap" style="justify-content:space-between"><span>${t?'<button type="button" class="no" data-a="sodel">Stop tracking</button>':''}</span><span class="row"><button type="button" class="no" data-a="socancel">Cancel</button><button class="go${t?' svb':''}">${t?'Save changes':'Add opponent'}</button></span></div></form>`;
 }
@@ -7760,7 +7761,7 @@ function oppB2(t){
  if(sco.form)return head+soForm();
  const fn={over:oTabOver,st:oTabSt,games:oTabGames,maps:oTabMaps,ranks:oTabRanks,lib:oTabLib,vet:oTabVet,ops:oTabOps,pl:oTabPl,notes:oTabNotes}[sco.tab]||oTabOver;
  const dr=DR_TABS.has(sco.tab||'over'),use=dr?rows.filter(x=>inDR(x.date)):rows;
- return head+(sco.lp?.team===t.id?lpB():'')+(sco.oadd===t.id?oAddH(t):'')+bar+(t.games_from?`<p class="mu" role="note" style="font-size:12.5px;margin:-6px 0 12px">Only games from ${esc(fmtD(gfOf(t)))} on count for ${esc(t.name)}. Change it in Settings.</p>`:'')+(dr?drBar(use.length,rows.length):'')+fn(t,use);
+ return head+(sco.lp?.team===t.id?lpB():'')+(sco.oadd===t.id?oAddH(t):'')+bar+(t.games_from?`<p class="mu" role="note" style="font-size:12.5px;margin:-6px 0 12px">Only data from ${esc(fmtD(gfOf(t)))} on counts for ${esc(t.name)}. Change it in Settings.</p>`:'')+(dr?drBar(use.length,rows.length):'')+fn(t,use);
 }
 // DATE RANGE: Overview, Maps, Map ranks and Operators only count games inside it. Scrims, vetoes and replay rounds use their own dates.
 const DR_TABS=new Set(['over','maps','ranks','ops']),DR_PRE=[['','All time'],['30','Last 30 days'],['90','Last 3 months'],['182','Last 6 months'],['365','Last 12 months']];
@@ -7903,7 +7904,7 @@ function oTabOps(t,rows){
  rows.forEach(x=>ban(x.map,opNames(x.atk),opNames(x.def)));
  scr.forEach(r=>ban(r.map,r.their_atk_bans||[],r.their_def_bans||[]));
  // a replay can list this team on either side of a round
- const own=new Map();sco.r.forEach(r=>{if(!inDR(r.round_date))return;const mine=k.has(norm(r.team));if(!mine&&!k.has(norm(r.opponent)))return;const id=norm(r.match_id)+'|'+r.round_number;if(mine||!own.has(id))own.set(id,mine?r:flipRound(r))});
+ const own=new Map();sco.r.forEach(r=>{if(!inDR(r.round_date)||!scKeep(t,r.round_date))return;const mine=k.has(norm(r.team));if(!mine&&!k.has(norm(r.opponent)))return;const id=norm(r.match_id)+'|'+r.round_number;if(mine||!own.has(id))own.set(id,mine?r:flipRound(r))});
  own.forEach(r=>{const seen=new Set(),ops=[1,2,3,4,5].flatMap(i=>opNames(r['operator_'+i])).filter(o=>{const k=norm(opCanon(o));return !seen.has(k)&&seen.add(k)});if(!ops.length)return;let sd=startNorm(r.side);if(!sd){const kn=ops.map(o=>OPS.find(x=>x[0]===opCanon(o))).find(Boolean);if(kn)sd=kn[1]?'attack':'defense'}if(!sd)return;
   [tot,at(r.map)].forEach(e=>{if(!e)return;if(sd==='attack'){e.ra++;e.pa.push(...ops)}else{e.rd++;e.pd.push(...ops)}})});
  if(!tot.ba.length&&!tot.bd.length&&!tot.pa.length&&!tot.pd.length)return none2(drOn()?'No operator data in this date range.':'No operator data yet. Bans come from the Match Library and your scrims. Operators played come from imported replays and the Round Library.');
