@@ -2190,7 +2190,7 @@ const RD_SIDES=[['','All sides'],['defense','Defense'],['attack','Attack']];
 const RD_WIN=[['Early 3',165,180],['Early 2',135,164],['Early 1',110,134],['Mid 2',80,109],['Mid 1',50,79],['Late 2',15,49],['Late 1',0,14]],RD_BIG=[['Early',135,180],['Mid',60,134],['Late',0,59]];
 const rdClk=s=>s==null?'—':Math.floor(Math.round(s)/60)+':'+String(Math.round(s)%60).padStart(2,'0');
 const rdAvg=l=>l.length?l.reduce((a,b)=>a+b,0)/l.length:null;
-const RD_TABS=[['over','Overview'],['ev','Events'],['pl','Players'],['sites','Maps and sites'],['open','Openings and plants'],['ops','Operators'],['strat','Strats'],['vs','Opponents'],['tiwhere','Player spots'],['titarg','Who dies first'],['tibans','Operator bans'],['tipool','Map pool'],['weak','Weak spots'],['find','Find rounds'],['tilist','Playlists'],['drones','Drones'],['reg','Regions']];
+const RD_TABS=[['over','Overview'],['ev','Events'],['pl','Players'],['sites','Maps and sites'],['open','Openings and plants'],['ops','Operators'],['strat','Strats'],['vs','Opponents'],['tiwhere','Player spots'],['titarg','Who dies first'],['tibans','Operator bans'],['tipool','Map pool'],['tiveto','Map vetoes'],['weak','Weak spots'],['find','Find rounds'],['tilist','Playlists'],['drones','Drones'],['reg','Regions']];
 const rdTabs=()=>`<div class="row" style="gap:8px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px" role="group" aria-label="Stats pages">${(an.opp?RD_TABS.filter(x=>x[0]!=='over'&&x[0]!=='reg'&&x[0]!=='strat'&&x[0]!=='vs'):RD_TABS).map(x=>`<button class="ch" style="flex:none" data-a="antab" data-k="${x[0]}" aria-pressed="${(an.tab||'over')===x[0]}">${x[0]==='pl'&&!plAllOk()?'My rounds':x[1]}</button>`).join('')}</div>`+(an.tab==='ev'?'':evBar());
 // the players with rounds who can be picked: everyone for coaches and captains, only themselves for a player
 function rdNames(all){
@@ -4079,7 +4079,7 @@ const TI_PC=()=>'ti-pos-'+RP_V,tiPosUrl=k=>location.origin+'/ti-pos/'+encodeURIC
 async function tiPosFromDisk(k,c){if(tiPosDisk.has(k))return;tiPosDisk.add(k);try{const r=await (await caches.open(TI_PC())).match(tiPosUrl(k));if(r){const o=await r.json();for(const id in o)if(!c.has(id))c.set(id,o[id])}}catch{}}
 async function tiPosToDisk(k,c){try{await (await caches.open(TI_PC())).put(tiPosUrl(k),new Response(JSON.stringify(Object.fromEntries(c)),{headers:{'content-type':'application/json'}}))}catch{}}
 // the Team Intel pages inside Stats (our team) and Scouting > a team > Stats (that team)
-const TI_ST={tiwhere:'where',titarg:'targets',tibans:'bans',tipool:'pool',tilist:'find'};
+const TI_ST={tiwhere:'where',titarg:'targets',tibans:'bans',tipool:'pool',tiveto:'veto',tilist:'find'};
 const tiLive=()=>{if(!prep)return false;const c=rdCx();return !!c&&!!TI_ST[c.tab]&&(c!==an?true:view==='analyst'&&an.page==='stats')};
 async function prepFetch(tid){
  const p=prep;if(p.busy)return;p.busy=true;const q=t=>sb.from(t).select('*').eq('owner_team_id',tid);
@@ -4097,12 +4097,48 @@ function tiStB(k){
  const t=prepTeam();if(!t)return '<div class="cd"><p>This team is not in your scouting library yet.</p></div>';
  tiS().tab=k;return `<div class="tipage">${tiBody(t)}</div>`;
 }
+const vetoW=n=>n===1?'1 veto':n+' vetoes';
+function tiDrH(){const r=prep.dr||{},pick=!r.from&&!r.to?'':(DR_PRE.find(p=>p[0]&&!r.to&&r.from===dayShift(today(),-p[0]))||[null])[0];
+ return `<div class="tigrp"><span class="tilab">When</span><select id="ti_dr" class="fi tisel2" data-c="tidr" aria-label="Date range">${DR_PRE.map(p=>`<option value="${p[0]}"${pick===p[0]?' selected':''}>${p[1]}</option>`).join('')}${pick===null?'<option value="x" selected>Custom dates</option>':''}</select><input id="tidrf" type="date" class="fi tidate" data-c="prepdr" data-k="from" value="${esc(r.from||'')}" aria-label="From"><span class="mu" style="font-size:12.5px">to</span><input id="tidrt" type="date" class="fi tidate" data-c="prepdr" data-k="to" value="${esc(r.to||'')}" aria-label="To"></div>`}
+// MAP VETOES: every imported veto of this team (all events), inside the date range and the open event: bans by order, picks and how those maps went
+function tiVeto(t){
+ const k=scKeys(t),{from,to}=prepDR(),EV=evPrep(),EG=EV?prep.m.filter(m=>EV.has(norm(matchId(m)))):null,near=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))<=864e5,mc=v=>v?mapCanon(v):'';
+ const same=(a,b)=>sameName(a,b)||(!!nameCore(a)&&nameCore(a)===nameCore(b)),seen=new Set(),all=[];
+ (prep.tiV||[]).forEach(v=>{const a=k.has(norm(v.team)),b=k.has(norm(v.opponent));if(a===b||!scKeep(t,v.veto_date))return;const id=[v.veto_date,...[norm(v.team),norm(v.opponent)].sort(),norm(v.phase)].join('|');if(seen.has(id))return;seen.add(id);
+  const me=a?'t1':'t2',op=a?'t2':'t1';all.push({v,date:String(v.veto_date||'').slice(0,10),foe:a?v.opponent:v.team,ev:[v.league,v.phase].filter(Boolean).join(' · '),bans:[1,2,3,4].map(i=>mc(v[me+'_ban_'+i])),obans:[1,2,3,4].map(i=>mc(v[op+'_ban_'+i])),picks:[v[me+'_pick'],v[me+'_pick_2']].map(mc).filter(Boolean),opicks:[v[op+'_pick'],v[op+'_pick_2']].map(mc).filter(Boolean),dec:mc(v.decider)})});
+ const V=all.filter(x=>(!from||x.date>=from)&&(!to||x.date<=to)&&(!EG||EG.some(m=>near(m.match_date,x.date)&&(same(m.team,x.foe)||same(m.opponent,x.foe))))).sort((a,b)=>b.date.localeCompare(a.date));
+ const who=t.id==='__us'?(cur?.name||'Our team'):t.name,W=esc(who),out={n:V.length,all:all.length};
+ if(!V.length){out.h=none2(all.length?'No vetoes in this date range'+(EV?' and event':'')+'.':`No vetoes saved for ${W} yet. They come in with Liquipedia, OPL and Challengermode pulls, imports and vetoes typed in on a game.`);return out}
+ // how a map that came out of the veto went: the game that day (or the next) against that opponent on that map
+ const G=tiGames(t,false),res=(m,x)=>G.find(g=>g.map===m&&near(g.date,x.date)&&same(g.foe,x.foe))?.res||'';
+ const by=new Map(),get=m=>by.get(m)||by.set(m,{m,b:[0,0,0,0],tot:0,ob:0,p:{n:0,w:0,l:0},op:{n:0,w:0,l:0},d:{n:0,w:0,l:0}}).get(m);MAP_POOL.forEach(([m])=>get(m));
+ const add=(o,r)=>{o.n++;if(r==='W')o.w++;else if(r==='L')o.l++};
+ V.forEach(x=>{const one=new Set();x.bans.forEach((m,i)=>{if(!m)return;get(m).b[i]++;one.add(m)});one.forEach(m=>get(m).tot++);new Set(x.obans.filter(Boolean)).forEach(m=>get(m).ob++);
+  x.picks.forEach(m=>add(get(m).p,res(m,x)));x.opicks.forEach(m=>add(get(m).op,res(m,x)));if(x.dec)add(get(x.dec).d,res(x.dec,x))});
+ const L=[...by.values()],n=V.length,pc=v=>Math.round(v/n*100)+'%',wl=o=>o.w+o.l?o.w+'-'+o.l:'',rate=o=>o.w+o.l?Math.round(o.w/(o.w+o.l)*100):null;
+ const top=(f,min=1)=>L.filter(e=>f(e)>=min).sort((a,b)=>f(b)-f(a)||a.m.localeCompare(b.m))[0],nm=m=>esc(dkMapName(m));
+ const sum=(f)=>L.reduce((s,e)=>{const o=f(e);s.w+=o.w;s.l+=o.l;return s},{w:0,l:0});
+ const fb=top(e=>e.b[0]),mb=top(e=>e.tot),pk=top(e=>e.p.n),ob=top(e=>e.ob),ours=sum(e=>e.p),theirs=sum(e=>e.op),dec=sum(e=>e.d);
+ const best=L.filter(e=>e.p.w+e.p.l>=2).sort((a,b)=>rate(b.p)-rate(a.p)||b.p.n-a.p.n)[0],never=L.filter(e=>MAP_POOL.some(x=>x[0]===e.m)&&!e.tot);
+ const tile=(l,v,s)=>`<div class="stat"><span class="mu">${l}</span><b>${v}</b>${s?`<small class="mu">${s}</small>`:''}</div>`;
+ const tiles=`<div class="row wrap" style="gap:8px">${tile('Vetoes',n,'')}${fb?tile('First ban',nm(fb.m),fb.b[0]+' of '+n+' ('+pc(fb.b[0])+')'):''}${pk?tile('Most picked',nm(pk.m),plural(pk.p.n,'time')+(wl(pk.p)?' · '+wl(pk.p):'')):''}${ours.w+ours.l?tile('Own picks',rate(ours)+'%',ours.w+'-'+ours.l+' in maps'):''}${theirs.w+theirs.l?tile('Their picks',rate(theirs)+'%',theirs.w+'-'+theirs.l+' in maps'):''}${dec.w+dec.l?tile('Deciders',rate(dec)+'%',dec.w+'-'+dec.l):''}</div>`;
+ const say=[fb&&`${W} first-ban <b>${nm(fb.m)}</b> in ${pc(fb.b[0])} of vetoes${mb&&mb.m!==fb.m?`, and ban <b>${nm(mb.m)}</b> the most overall (${pc(mb.tot)})`:''}.`,
+  ob&&`Opponents ban <b>${nm(ob.m)}</b> against ${W} the most (${pc(ob.ob)} of vetoes).`,
+  best&&`Best own pick: <b>${nm(best.m)}</b>, ${wl(best.p)} (${rate(best.p)}%).`,
+  never.length&&`Never banned in this range: ${never.map(e=>nm(e.m)).join(', ')}.`].filter(Boolean);
+ const cell=(v,hot)=>`<td class="num"${hot?' style="font-weight:700;color:var(--pk-lt)"':''}>${v||'–'}</td>`,mx=i=>Math.max(...L.map(e=>e.b[i])),mt=Math.max(...L.map(e=>e.tot));
+ const res3=o=>o.n?`${o.n}${wl(o)?` <span class="mu" style="font-size:11.5px">(${wl(o)})</span>`:''}`:'';
+ const rows=L.filter(e=>e.tot||e.ob||e.p.n||e.op.n||e.d.n).sort((a,b)=>b.tot-a.tot||b.b[0]-a.b[0]||a.m.localeCompare(b.m));
+ const tbl=`<section class="cd" style="gap:6px"><h3 class="oph">Every map</h3><p class="mu" style="font-size:12.5px">${W}'s 1st to 4th bans, how often each map was banned at all, who picked it and how those maps went (wins-losses), and how often opponents banned it.</p><div style="overflow-x:auto"><table class="tbl"><thead><tr><th scope="col">Map</th><th scope="col" class="num">1st ban</th><th scope="col" class="num">2nd ban</th><th scope="col" class="num">3rd ban</th><th scope="col" class="num">4th ban</th><th scope="col" class="num">Banned</th><th scope="col" class="num">Picked</th><th scope="col" class="num">Opp picked</th><th scope="col" class="num">Decider</th><th scope="col" class="num">Opp banned</th></tr></thead><tbody>${rows.map(e=>`<tr><th scope="row">${nm(e.m)}</th>${e.b.map((v,i)=>cell(v,v&&v===mx(i))).join('')}${cell(e.tot?e.tot+` <span class="mu" style="font-size:11.5px">${pc(e.tot)}</span>`:'',e.tot&&e.tot===mt)}${cell(res3(e.p))}${cell(res3(e.op))}${cell(res3(e.d))}${cell(e.ob)}</tr>`).join('')}</tbody></table></div></section>`;
+ const list=`<details class="cd"><summary style="cursor:pointer;font-weight:600">Every veto (${n})</summary><div style="overflow-x:auto;margin-top:8px"><table class="tbl"><thead><tr><th scope="col">Date</th><th scope="col">Opponent</th><th scope="col">Event</th><th scope="col">${W} banned</th><th scope="col">They banned</th><th scope="col">Picks</th><th scope="col">Decider</th></tr></thead><tbody>${V.slice(0,300).map(x=>`<tr><td>${esc(fmtD(x.date))}</td><td>${esc(x.foe)}</td><td class="mu">${esc(x.ev)}</td><td>${x.bans.filter(Boolean).map(nm).join(', ')||'–'}</td><td>${x.obans.filter(Boolean).map(nm).join(', ')||'–'}</td><td>${[...x.picks.map(m=>nm(m)+' <span class="mu">(us)</span>'),...x.opicks.map(m=>nm(m)+' <span class="mu">(them)</span>')].join(', ')||'–'}</td><td>${x.dec?nm(x.dec):'–'}</td></tr>`).join('')}</tbody></table></div></details>`;
+ out.h=`<div class="cd" style="gap:10px">${tiles}${say.length?`<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:13.5px">${say.map(x=>'<li>'+x+'</li>').join('')}</ul>`:''}</div>${tbl}${list}`;return out;
+}
 function tiBody(t){
  tiEnsure();const s=tiS();
  const every=prepRounds(true),rows=prepRounds();
+ if(s.tab==='veto'){if(!prep.tiV)return '<p class="mu" role="status">Loading vetoes…</p>';const o=tiVeto(t);return `<section class="titool">${tiDrH()}<span class="ticount">${o.n===o.all?'All '+vetoW(o.all):o.n+' of '+vetoW(o.all)}</span></section>`+o.h}
  if(!every.length&&s.tab!=='bans'&&s.tab!=='pool')return none2(`No rounds for ${esc(t.name)} yet. Rounds come from imported replays and the Round Library.`);
- const r=prep.dr||{},pick=!r.from&&!r.to?'':(DR_PRE.find(p=>p[0]&&!r.to&&r.from===dayShift(today(),-p[0]))||[null])[0];
- const dr=`<div class="tigrp"><span class="tilab">When</span><select id="ti_dr" class="fi tisel2" data-c="tidr" aria-label="Date range">${DR_PRE.map(p=>`<option value="${p[0]}"${pick===p[0]?' selected':''}>${p[1]}</option>`).join('')}${pick===null?'<option value="x" selected>Custom dates</option>':''}</select><input id="tidrf" type="date" class="fi tidate" data-c="prepdr" data-k="from" value="${esc(r.from||'')}" aria-label="From"><span class="mu" style="font-size:12.5px">to</span><input id="tidrt" type="date" class="fi tidate" data-c="prepdr" data-k="to" value="${esc(r.to||'')}" aria-label="To"></div>`;
+ const dr=tiDrH();
  const tool=(...parts)=>`<section class="titool">${dr}${parts.join('')}<span class="ticount">${rows.length===every.length?'All '+plural(every.length,'round'):rows.length+' of '+plural(every.length,'round')}</span></section>`;
  const maps=[...new Set(rows.map(x=>x.map))].filter(Boolean).sort();if(s.map&&!maps.includes(s.map)&&s.tab!=='bans')s.map='';
  const mapSeg=()=>tiSeg('map','Map',[['','All'],...maps.map(m=>[m,esc(dkMapName(m))])],s.map);
@@ -8647,21 +8683,25 @@ async function lpScan(){
 function gdImpH(){
  const g=sco.gdi||{},busy=sco.lp?.running;
  if(!g.open)return '<div class="row wrap" style="gap:8px;margin-bottom:12px"><button class="go" data-a="gdiopen" data-k="link">Import our games</button><button class="no" data-a="gdiopen" data-k="hand">Create a series</button></div>';
- if(g.open==='link')return `<section class="cd" style="gap:8px;margin-bottom:12px"><h2 style="font-size:15px;font-weight:600">Import our games</h2><p class="mu" style="font-size:12.5px">Paste our team's Liquipedia or OPL page to get every game from the last 12 months, or a Liquipedia, OPL or Challengermode event page to get only that event. Only ${esc(cur.name)}'s games are saved. Games already saved are not added twice.</p>
+ if(g.open==='link')return `<section class="cd" style="gap:8px;margin-bottom:12px"><h2 style="font-size:15px;font-weight:600">Import our games</h2><p class="mu" style="font-size:12.5px">Paste our team's Liquipedia or OPL page to get every game from the last 12 months, or a Liquipedia, OPL or Challengermode event page to get only that event. It brings the games with their scores, map vetoes and links, then checks each match and looks up operator bans, the veto and the map order on official and siege.gg pages. Only ${esc(cur.name)}'s games are saved. Games already saved are not added twice, but get anything they were missing.</p>
   <div class="row wrap" style="gap:8px"><input id="gdiu" class="fi" style="flex:1 1 280px;min-width:0" inputmode="url" value="${esc(g.url||lpLinkOf(cur.liquipedia||''))}" placeholder="Liquipedia, OPL or Challengermode link"><button class="go" data-a="gdigo"${busy?' disabled':''}>${busy?'Importing…':'Import'}</button><button class="no" data-a="gdix">Close</button></div></section>`;
  // by hand: only the date and opponent. Create opens the series page for the veto, maps and the rest
  return `<form class="cd" data-s="gdhand" style="gap:12px;margin-bottom:12px;max-width:860px"><h2 style="font-size:17px;font-weight:600">Create a series</h2>
   <div class="row wrap" style="gap:12px;align-items:flex-start"><div style="flex:1;min-width:200px"><label for="sfd">Date</label><input id="sfd" class="fi" type="date" required value="${today()}"></div><div style="flex:2;min-width:200px">${scrOppSelect('',sco.teams)}</div></div>
   <div class="row wrap" style="gap:8px;justify-content:flex-end"><span class="mu" style="font-size:12.5px;flex:1 1 260px">Create opens the series, where you add the map veto and the maps. Then open a map for its rounds, bans and score.</span><button type="button" class="no" data-a="gdix">Cancel</button><button class="go">Create series</button></div></form>`;
 }
+const gdSay=(l,src)=>{const s=l.sum,bits=[s.matches?plural(s.matches,'game'):'',s.vetoes?(s.vetoes===1?'1 map veto':s.vetoes+' map vetoes'):'',s.filled?plural(s.filled,'detail')+' filled in on saved games':''].filter(Boolean);
+ return bits.length?'Imported '+bits.join(', ')+src+(s.skipped?' ('+s.skipped+' already saved)':'')+'. Op bans, vetoes and map order are now being looked up on official and siege.gg pages.':l.fails.length?'Nothing imported: '+l.fails[0]:'No new games found for '+cur.name+' there. Op bans, vetoes and map order are still being looked up for the games already saved.'};
 async function gdImport(){
  const raw=($('#gdiu')?.value||'').trim();(sco.gdi=sco.gdi||{}).url=raw;
  if(CM_RE.test(raw)){const l=sco.lp={step:'run',running:true,stop:false,fails:[],pages:[],on:new Set(),teams:[],tOn:new Set(),sum:lpNewSum(),prog:{i:0,n:1,label:'Starting…'},gd:true};lpDraw();
   try{await cmWork(l,raw,[cur.name,...(cur.aliases||[]),...(cur.liquipedia?[cur.liquipedia]:[])],cur.name,'')}catch(e){l.fails.push(e.message)}
-  await lpReload(l);return toast(l.sum.matches?`Imported ${plural(l.sum.matches,'game')} from Challengermode${l.sum.skipped?', '+l.sum.skipped+' already saved':''}.`:l.fails.length?'Nothing imported: '+l.fails[0]:'No new games found for '+cur.name+' there.')}
+  if(!l.stop)await lpChecks(l,false,r=>isOwnName(r.team)||isOwnName(r.opponent));
+  await lpReload(l);return toast(gdSay(l,' from Challengermode'))}
  if(OPL_RE.test(raw)){const d0=new Date();d0.setMonth(d0.getMonth()-12);const f0=new Date(d0-d0.getTimezoneOffset()*6e4).toISOString().slice(0,10);const l=sco.lp={step:'run',running:true,stop:false,fails:[],pages:[],on:new Set(),teams:[],tOn:new Set(),sum:lpNewSum(),prog:{i:0,n:1,label:'Starting…'},gd:true};lpDraw();
   try{await oplWork(l,raw,[cur.name,...(cur.aliases||[]),...(cur.liquipedia?[cur.liquipedia]:[])],cur.name,/\/team\//i.test(raw)?f0:'')}catch(e){l.fails.push(e.message)}
-  await lpReload(l);return toast(l.sum.matches?`Imported ${plural(l.sum.matches,'game')} from OPL${l.sum.skipped?', '+l.sum.skipped+' already saved':''}.`:l.fails.length?'Nothing imported: '+l.fails[0]:'No new games found for '+cur.name+' there.')}
+  if(!l.stop)await lpChecks(l,false,r=>isOwnName(r.team)||isOwnName(r.opponent));
+  await lpReload(l);return toast(gdSay(l,' from OPL'))}
  if(!/^https?:\/\/(www\.)?liquipedia\.net\/rainbowsix\/[^?#]+/i.test(raw))return toast('Paste a Liquipedia, OPL or Challengermode link: our team page or an event page');
  const own=[cur.name,...(cur.aliases||[]),...(cur.liquipedia?[cur.liquipedia]:[])],teamName=lpTeamOf(raw);
  const d=new Date();d.setMonth(d.getMonth()-12);const from=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
@@ -8673,7 +8713,8 @@ async function gdImport(){
   else{let pages=[];await lpStep(l,'Finding the event pages',async()=>{const r=await lpCall({action:'resolve',url:raw});pages=r.pages.map(x=>x.title)},'Event');l.sum.events+=pages.length;l.prog.n+=pages.length;lpDraw();
    for(const pg of pages)await lpStep(l,'Reading '+pg,async()=>{const r=await lpCall({action:'pull',page:pg,teams:own,canon:cur.name});l.sum.matches+=r.matches;l.sum.vetoes+=r.vetoes;l.sum.skipped+=r.skipped},pg)}
  }catch(e){l.fails.push(e.message)}
- await lpReload(l);toast(l.sum.matches?`Imported ${plural(l.sum.matches,'game')}${l.sum.skipped?', '+l.sum.skipped+' already saved':''}.`:l.fails.length?'Nothing imported: '+l.fails[0]:'No new games found for '+cur.name+' there.');
+ if(!l.stop)await lpChecks(l,false,r=>isOwnName(r.team)||isOwnName(r.opponent));
+ await lpReload(l);toast(gdSay(l,''));
 }
 // a game typed in on a scouted team's page: this team against anyone (another scouted team, us, or a new name)
 function oAddH(t){
@@ -9988,14 +10029,14 @@ async function banPullAll(){
 // Missing data still reads everything). Stops if the reader is not set up.
 const banTried=new Set();let banOff=false;
 const banMem=(()=>{let m={};try{m=JSON.parse(localStorage.getItem('liv.ban1')||'{}')}catch{}const now=Date.now();for(const k in m)if(now-m[k]>7*864e5)delete m[k];return{has:k=>!!m[k],add:k=>{m[k]=Date.now();try{localStorage.setItem('liv.ban1',JSON.stringify(m))}catch{}}}})();
-async function banAuto(s){
+async function banAuto(s,o){
  if(!s||banOff||s.banBusy||!canEditS()||!Array.isArray(s.m))return;
  s.banBusy=true;let job=null,n=0;
  try{
   if(s.sbP)await s.sbP;if(sco!==s)return;
-  const g=new Map(),lo=dayShift(today(),-30);s.m.forEach(r=>{const k=mgKey(r);(g.get(k)||g.set(k,[]).get(k)).push(r)});
+  const ours=!!o?.ours,g=new Map(),lo=dayShift(today(),ours?-372:-30);s.m.forEach(r=>{if(ours&&!isOwnName(r.team)&&!isOwnName(r.opponent))return;const k=mgKey(r);(g.get(k)||g.set(k,[]).get(k)).push(r)});
   const fk=rows=>'f'+mgKey(rows[0]),recent=rows=>rows.some(r=>String(r.match_date||'')>=lo);
-  const l=[...g.values()].filter(rows=>recent(rows)&&(srcKey(rows)?banNeed(rows)&&!banTried.has(srcKey(rows))&&!banMem.has(srcKey(rows)):findable(rows)&&!banTried.has(fk(rows))&&!findMem.has(fk(rows))));if(!l.length)return;
+  const l=[...g.values()].filter(rows=>recent(rows)&&(srcKey(rows)?banNeed(rows)&&!banTried.has(srcKey(rows))&&(ours||!banMem.has(srcKey(rows))):findable(rows)&&!banTried.has(fk(rows))&&(ours||!findMem.has(fk(rows)))));if(!l.length){if(ours)toast('Op bans, vetoes and map order: nothing left to look up for our games.');return}
   job=actStart('Reading series from official and siege.gg pages');
   for(const [i,rows] of l.entries()){if(sco!==s)break;const has=!!srcKey(rows);banTried.add(has?srcKey(rows):fk(rows));actSet(job,{detail:(i+1)+' of '+l.length,pct:Math.round(i/l.length*100)});
    let r=has?await banPull(rows):await srcFind(rows);if(r&&typeof r==='object')r=r.n;if(has&&!r)banMem.add(srcKey(rows));if(typeof r==='number')n+=r;else if(/not set up|could not be reached/.test(r)){banOff=true;actEnd(job,'warn',r);return}}}
@@ -10079,8 +10120,9 @@ async function recheck(r){
 const lpWait=(l,ms)=>new Promise(res=>{const e=Date.now()+ms,k=setInterval(()=>{if(l.stop||Date.now()>=e){clearInterval(k);res()}},250)});
 const lpStep=async(l,label,fn,what)=>{if(l.stop)return;l.prog.label=label;lpDraw();for(let a=0;;a++){try{await fn();break}catch(e){if(e.retry&&a<2&&!l.stop){l.prog.label=label+' (no answer, trying again)';lpDraw();await lpWait(l,a?45000:15000);if(!l.stop)continue}l.fails.push(what+': '+e.message);break}}l.prog.i++;lpDraw()};
 // After a pull only unresolved games are checked. The Check matches button checks every game that has a link.
-async function lpChecks(l,every){
- const q=await allRows(()=>{const b=sb.from('scout_matches').select('r6esports_id,siegegg_id').eq('owner_team_id',sco.tid);return(every?b:b.in('check_status',['','unavailable','mismatch'])).order('id')});
+async function lpChecks(l,every,keep){
+ let q=await allRows(()=>{const b=sb.from('scout_matches').select('r6esports_id,siegegg_id,team,opponent').eq('owner_team_id',sco.tid);return(every?b:b.in('check_status',['','unavailable','mismatch'])).order('id')});
+ if(keep&&!q.error)q={...q,data:(q.data||[]).filter(keep)};
  if(q.error){l.fails.push('Match check: '+scErr(q.error));return}
  const seen=new Map();(q.data||[]).forEach(r=>{const k=r.r6esports_id||r.siegegg_id;if(!k){l.sum.nolink=(l.sum.nolink||0)+1;return}if(!seen.has(k))seen.set(k,{r6:r.r6esports_id,gg:r.siegegg_id})});
  const items=[...seen.values()],mark=async(ids,v)=>{if(ids.length)await sb.from('scout_matches').update({gg_missing:v}).eq('owner_team_id',sco.tid).in('siegegg_id',ids)};l.prog.n+=Math.ceil(items.length/3);lpDraw();
@@ -10093,7 +10135,7 @@ async function lpReload(l){
  if(!a.error)sco.teams=a.data.sort((x,y)=>x.name.localeCompare(y.name));if(!b.error)sco.m=b.data;if(!c.error)sco.v=c.data;
  await refreshTeams();
  l.running=false;l.step='done';if(l.act)actEnd(l.act,l.fails.some(f=>!LP_DEAD.test(f))?'warn':'ok',l.stop?'Stopped. Anything already saved stays. '+lpSummary(l):lpSummary(l));l.act=null;lpDraw();
- if(!l.stop&&!l.only)Promise.resolve(l.sum.matches?sameJoin(sameTwins(g=>!had.has(g.id)).filter(p=>p.sure&&!gameRounds(p.f).length),true):0).then(()=>twinJoinAll(true)).then(()=>seriesIdFill(sco,true)).then(()=>banAuto(sco));
+ if(!l.stop&&!l.only)Promise.resolve(l.sum.matches?sameJoin(sameTwins(g=>!had.has(g.id)).filter(p=>p.sure&&!gameRounds(p.f).length),true):0).then(()=>twinJoinAll(true)).then(()=>seriesIdFill(sco,true)).then(()=>banAuto(sco,l.gd?{ours:true}:null));
  if(!l.stop&&l.sum.checked&&view==='sc')ccOpen(l.team||null);
 }
 // one opponent: every event they played in the last 12 months
