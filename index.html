@@ -2572,7 +2572,24 @@ function rdRegT(){
  if(!x.length)return bar+'<div class="cd"><p>No games between two regions here. Each team\'s region is set on Scouting.</p></div>';
  return bar+rdCard('Map win rate against other regions','every team in this library',scTbl(['Map',...regs.map(esc)],maps.map(m=>[esc(m),...regs.map(r=>rdCell(rec(x.filter(g=>g.m===m),r)))]),regs.map((_,i)=>i+1)))+rdCard(esc(pick)+' against each region','games won',scTbl(['Map',...ot.map(r=>'vs '+esc(r))],maps.map(m=>[esc(m),...ot.map(r=>rdCell(rec(x.filter(g=>g.m===m),pick,r)))]),ot.map((_,i)=>i+1)));
 }
-function rdTabB(){
+// STATS > MAPS AND SITES, on top: our wins and losses on each map (games, and scrims when they are counted), each map opening its games
+function anMapItems(){
+ const fr=an.from||'',to=an.to||'',inR=d=>(!fr||d>=fr)&&(!to||d<=to),out=[];
+ if(an.opp){const E=evIds();(an.gmAll||[]).forEach(g=>{if(g._us==null||(E&&!E.has(g.id))||!inR(g.match_date||''))return;const p=parseScore(g.round_score);if(!p)return;const a=g._us?p.a:p.b,b=g._us?p.b:p.a;out.push({map:mapCanon(g.map),date:g.match_date,opp:g._us?g.opponent:g.team,a,b,ev:[g.league,g.phase].filter(Boolean).join(' · '),kind:'game'})});return out}
+ anAll().filter(s=>inR(s.scrim_date)).forEach(s=>mapOuts(s).forEach(o=>out.push({map:mapCanon(o.map),date:s.scrim_date,opp:s.opponent,a:o.a,b:o.b,ev:s.league||'',kind:s.kind==='game'?'game':'scrim'})));return out;
+}
+function anMapsH(){
+ const L=anMapItems(),by=new Map();MAP_POOL.forEach(([m])=>by.set(m,{m,w:0,l:0,d:0,g:[]}));
+ L.forEach(x=>{const e=by.get(x.map)||by.set(x.map,{m:x.map,w:0,l:0,d:0,g:[]}).get(x.map);e.g.push(x);e[x.a>x.b?'w':x.a<x.b?'l':'d']++});
+ const M=[...by.values()].sort((a,b)=>b.g.length-a.g.length||a.m.localeCompare(b.m)),on=M.find(e=>e.m===an.smap&&e.g.length);if(!on)an.smap='';
+ if(!L.length)return '';
+ const card=e=>{const n=e.w+e.l,p=n?Math.round(e.w/n*100):null,c=p==null?'var(--mu)':p>=60?'#4ade80':p>=45?'#fbbf24':'#ff6b6b',sel=on===e;return `<button class="gdmc${sel?' on':''}" data-a="smapc" data-k="${esc(e.m)}" aria-pressed="${sel}" ${e.g.length?'':'disabled'} title="${e.g.length?'Show the games on '+esc(e.m):'No games on '+esc(e.m)}">${mapPhoto(e.m)}<span class="gdmt"><b>${esc(dkMapName(e.m))}</b><span>${e.g.length?`<b style="color:${c}">${e.w}-${e.l}${e.d?'-'+e.d:''}</b>${p!=null?' · '+p+'%':''}`:'Not played'}</span></span></button>`};
+ const W=L.filter(x=>x.a>x.b).length,Lo=L.filter(x=>x.a<x.b).length,scr=L.some(x=>x.kind==='scrim');
+ const list=on?`<div style="margin-top:4px"><h3 class="oph" style="margin-bottom:6px">${esc(dkMapName(on.m))}: ${plural(on.g.length,scr?'game or scrim':'game')}</h3><div style="overflow-x:auto"><table class="tbl"><thead><tr><th scope="col">Date</th><th scope="col">Opponent</th><th scope="col" class="num">Score</th><th scope="col">Result</th><th scope="col">Event</th>${scr?'<th scope="col">Type</th>':''}</tr></thead><tbody>${[...on.g].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>{const r=x.a>x.b?'W':x.a<x.b?'L':'D';return `<tr><td>${esc(fmtD(x.date))}</td><td>${esc(x.opp||'')}</td><td class="num">${x.a}-${x.b}</td><td><span class="fm f${r}">${r}</span></td><td class="mu">${esc(x.ev)}</td>${scr?`<td class="mu">${x.kind==='scrim'?'Scrim':'Game'}</td>`:''}</tr>`}).join('')}</tbody></table></div></div>`:'';
+ return `<section class="cd" style="gap:8px;margin-bottom:16px"><div class="row wrap" style="justify-content:space-between;gap:6px"><h2 class="oph">Maps</h2><span class="mu" style="font-size:12.5px">Wins and losses on each map: ${W}-${Lo} in all${an.from||an.to?', in the dates picked on Overview':''}. Click a map to see its ${scr?'games and scrims':'games'}.${on?' <button class="u" data-a="smapc" data-k="">Close</button>':''}</span></div><div class="gdmg">${M.map(card).join('')}</div>${list}</section>`;
+}
+function rdTabB(){return((an.tab||'over')==='sites'?anMapsH():'')+rdTabB1()}
+function rdTabB1(){
  const t=an.tab||'over';if(t==='ev')return evTabB();if(TI_ST[t])return tiStB(TI_ST[t]);if(t==='reg')return an.gmAll?rdRegT():'<p class="mu" role="status">Loading…</p>';
  if(!an.rdG){if(!an.rdErr&&!an.rdBusy&&an.gmAll)rdLoad();return an.rdErr?`<div class="cd"><p>${esc(an.rdErr)}</p></div>`:'<p class="mu" role="status">Loading rounds…</p>'}
  const all=rdAll();
@@ -10874,7 +10891,7 @@ const A={
  sodelyes:async(d,b)=>{b.disabled=true;const r=await sb.from('scout_teams').delete().eq('id',d.id).select();$('#dlg').close();if(r.error||!r.data.length)return toast(r.error?scErr(r.error):'You do not have permission to make that change.');sdirty=false;sco.teams=sco.teams.filter(t=>t.id!==d.id);sco.form=null;sco.page='home';render();toast('Opponent removed')},
  scnote:(d,b)=>scnSave(b),
  scleague:d=>{sco.league=d.l;render()},scnolp:()=>{sco.noLp=!sco.noLp;render()},lplogos:(d,b)=>lpLogos(b),
- scfclear:()=>{sco.f[sco.kind]={};render()},gdmap:d=>{const f=sco.f.m=sco.f.m||{};f.map=d.k&&norm(f.map||'')!==norm(d.k)?d.k:'';render();if(f.map)document.getElementById('scfm')?.scrollIntoView({block:'center'})},gdfix:d=>gdFix(d.id),gdfixgo:(d,b)=>gdFixGo(d.id,d.k,b),
+ scfclear:()=>{sco.f[sco.kind]={};render()},smapc:d=>{an.smap=d.k&&an.smap!==d.k?d.k:'';render()},gdmap:d=>{const f=sco.f.m=sco.f.m||{};f.map=d.k&&norm(f.map||'')!==norm(d.k)?d.k:'';render();if(f.map)document.getElementById('scfm')?.scrollIntoView({block:'center'})},gdfix:d=>gdFix(d.id),gdfixgo:(d,b)=>gdFixGo(d.id,d.k,b),
  scpick:()=>$('#sccsv').click(),
  scimpx:()=>{sco.imp=null;render()},
  scimpgo:async(d,b)=>{const p=sco.imp,L=LIB[p.kind],rows=p.rows.filter(x=>x.status==='new').map(x=>({...x.r,owner_team_id:sco.tid}));b.disabled=true;
